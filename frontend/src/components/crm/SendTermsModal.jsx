@@ -28,12 +28,18 @@ import { TERMS_TEMPLATES, getTemplateForService, createAutoFilledAgreement, useT
 import { useJobs, SURVEYORS } from '../../data/jobs';
 import { adminSurveyorsApi } from '../../api/adminApi';
 
+const extractUkPostcode = (address = '') => {
+  const match = String(address || '').match(/\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/i);
+  return match ? match[1].toUpperCase() : '';
+};
+
 export const SendTermsModal = ({
   isOpen,
   onClose,
   job = null,
   initialTemplateKey = null,
   onTermsSent = null,
+  onSent = null,
 }) => {
   const { addToast } = useToast();
   const { jobs, updateJob } = useJobs();
@@ -122,18 +128,30 @@ export const SendTermsModal = ({
   // Sync state whenever currentJob or initialTemplateKey changes
   useEffect(() => {
     if (currentJob) {
+      const resolvedAddress = currentJob.property || currentJob.propertyAddress || '';
+      const resolvedPostcode = currentJob.postcode || extractUkPostcode(resolvedAddress);
+      const latestQuote = Array.isArray(currentJob.quotes) ? currentJob.quotes[0] : null;
+      const rawFee =
+        currentJob.quote?.baseFee ??
+        latestQuote?.baseFee ??
+        currentJob.baseFee ??
+        (currentJob.totalAmount ? Number(currentJob.totalAmount) / 1.2 : null);
+
       setSelectedJobId(currentJob.id);
       setClientName(currentJob.customer || currentJob.clientName || '');
       setSignerEmail(currentJob.customerEmail || currentJob.clientEmail || '');
-      setClientPhone(currentJob.customerPhone || currentJob.clientPhone || '');
-      setProperty(currentJob.property || currentJob.propertyAddress || '');
-      setLocation(currentJob.location || '');
-      setPostcode(currentJob.postcode || '');
-      const rawFee = currentJob.quote?.baseFee ?? currentJob.baseFee ?? (currentJob.totalAmount ? currentJob.totalAmount / 1.2 : null);
-      setBaseFee(rawFee !== null && !isNaN(Number(rawFee)) ? Number(rawFee) : 0);
-      setSelectedSurveyor(currentJob.surveyor || (SURVEYORS[0]?.name || ''));
+      setClientPhone(currentJob.customerPhone || currentJob.clientPhone || currentJob.phone || '');
+      setProperty(resolvedAddress);
+      setLocation(currentJob.location || currentJob.town || currentJob.city || '');
+      setPostcode(resolvedPostcode);
+      setBaseFee(rawFee !== null && rawFee !== undefined && !isNaN(Number(rawFee)) ? Number(rawFee) : 0);
+      setSelectedSurveyor(
+        (typeof currentJob.surveyor === 'object' ? currentJob.surveyor?.name : currentJob.surveyor) ||
+          surveyorList[0]?.name ||
+          ''
+      );
 
-      const matchedTmpl = getTemplateForService(currentJob.surveyType);
+      const matchedTmpl = getTemplateForService(currentJob.surveyType || currentJob.serviceType);
       setSelectedTemplateKey(initialTemplateKey || matchedTmpl.serviceKey);
 
       // Pre-fill Expert Witness defaults if relevant
@@ -143,11 +161,11 @@ export const SendTermsModal = ({
       if (currentJob.contacts?.solicitor?.ref) {
         setCourtClaimNumber(`Ref: ${currentJob.contacts.solicitor.ref}`);
       }
-      if (currentJob.accessNotes) {
-        setNotes(currentJob.accessNotes);
+      if (currentJob.accessNotes || currentJob.accessInstructions || currentJob.clientAccessNote) {
+        setNotes(currentJob.accessNotes || currentJob.accessInstructions || currentJob.clientAccessNote);
       }
     }
-  }, [currentJob, initialTemplateKey]);
+  }, [currentJob, initialTemplateKey, surveyorList]);
 
   if (!isOpen) return null;
 
@@ -273,19 +291,56 @@ export const SendTermsModal = ({
       });
     }
 
-    // 3. Dispatch backend terms creation & email notification
+    // 3. Dispatch backend terms creation / resend & email notification
     let emailSent = false;
-    if (hasAuthToken() && currentJob?.id) {
+    let emailError = null;
+    let backendSynced = false;
+
+    if (hasAuthToken() && (currentJob?.dbId || currentJob?.id)) {
       try {
-        const resData = await api.post('/terms-and-documents/terms', {
-          jobId: currentJob.dbId || currentJob.id,
-          documentTitle: selectedTemplate.name,
-          clientEmail: signerEmail,
-          clientName,
-        });
-        emailSent = Boolean(resData?.data?.emailSent || resData?.emailSent);
+        const existingTerm =
+          currentJob?.latestTerm ||
+          (Array.isArray(currentJob?.terms)
+            ? currentJob.terms.find((t) => !String(t.documentTitle || '').startsWith('[SUPERSEDED]'))
+            : null);
+
+        let resData;
+        if (existingTerm?.id) {
+          resData = await api.post(`/terms-and-documents/${existingTerm.id}/resend`, {
+            clientEmail: signerEmail.trim(),
+            clientName: clientName.trim(),
+          });
+        } else {
+          resData = await api.post('/terms-and-documents', {
+            jobId: currentJob.dbId || currentJob.id,
+            documentTitle: selectedTemplate.name,
+            serviceType: selectedTemplate.serviceKey,
+            clientEmail: signerEmail.trim(),
+            clientName: clientName.trim(),
+            clientPhone: clientPhone.trim(),
+            propertyAddress: property.trim(),
+            postcode: postcode.trim(),
+            baseFee: Number(baseFee),
+          });
+        }
+
+        backendSynced = true;
+        emailSent = Boolean(resData?.data?.emailSent ?? resData?.emailSent);
+        emailError = resData?.data?.emailError || resData?.emailError || null;
       } catch (err) {
-        console.error('Terms backend sync error:', err.message);
+        const errMsg =
+          err?.response?.data?.message ||
+          err?.data?.message ||
+          err?.message ||
+          'Failed to dispatch Terms of Engagement.';
+        console.error('Terms backend sync error:', errMsg);
+        addToast({
+          type: 'error',
+          title: 'Failed to Dispatch Terms',
+          message: errMsg,
+        });
+        setIsSubmitting(false);
+        return;
       }
     }
 
@@ -298,13 +353,16 @@ export const SendTermsModal = ({
     } else {
       addToast({
         type: 'warning',
-        title: 'Email could not be delivered',
-        message: `Terms ${agreement.refNo} registered in portal, but email could not be delivered to ${signerEmail} (RESEND_API_KEY missing or invalid).`,
+        title: backendSynced ? 'Terms Saved — Email Delivery Issue' : 'Saved Locally Only',
+        message: backendSynced
+          ? `Terms ${agreement.refNo} saved in portal, but email could not be delivered to ${signerEmail}${emailError ? `: ${emailError}` : '.'}`
+          : `Terms ${agreement.refNo} saved locally (no active backend session/job link).`,
       });
     }
 
-    if (onTermsSent) {
-      onTermsSent(agreement);
+    const notifyCallback = onTermsSent || onSent;
+    if (notifyCallback) {
+      await notifyCallback(agreement);
     }
 
     setIsSubmitting(false);
