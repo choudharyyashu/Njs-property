@@ -295,10 +295,11 @@ export const ingestNormalizedLsdLead = async (rawPayload, { ingestionChannel = '
   const isTestEnv = String(process.env.LSD_TEST_MODE || '').toLowerCase() === 'true';
   if (!isTestEnv && normalized.clientEmail && EMAIL_RX.test(normalized.clientEmail)) {
     const welcomeRes = await sendStage1WelcomeEmail({ lead }).catch((err) => ({
+      sent: false,
       skipped: true,
       error: err.message,
     }));
-    emailSent = Boolean(welcomeRes && !welcomeRes.skipped && !welcomeRes.error);
+    emailSent = Boolean(welcomeRes?.sent === true);
   }
 
   // 4. Attach notes if provided
@@ -585,10 +586,11 @@ export const ingestLsdWebhookV02 = async (rawPayload = {}) => {
         }).catch((e) => console.error('[ensureCustomerUser LSD v0.2 error]:', e.message));
 
         const welcomeRes = await sendStage1WelcomeEmail({ lead }).catch((err) => ({
+          sent: false,
           skipped: true,
           error: err.message,
         }));
-        emailSent = Boolean(welcomeRes && !welcomeRes.skipped && !welcomeRes.error);
+        emailSent = Boolean(welcomeRes?.sent === true);
       }
     }
   }
