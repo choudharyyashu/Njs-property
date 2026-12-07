@@ -357,6 +357,15 @@ const LeadRowActions = ({
     );
 };
 
+const getSourceBadgeColor = (val) => {
+  if (val === 'Website') return 'bg-blue-50 text-blue-700 border-blue-200';
+  if (val === 'Referral') return 'bg-purple-50 text-purple-700 border-purple-200';
+  if (val === 'Google Ads') return 'bg-slate-100 text-slate-700 border-slate-200';
+  if (val === 'Partner') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+  if (val === 'Expert Witness form') return 'bg-rose-50 text-rose-700 border-rose-200';
+  return 'bg-slate-100 text-slate-700 border-slate-200';
+};
+
 const LeadTableRow = React.memo(({
   row,
   navigate,
@@ -1152,15 +1161,6 @@ export const AdminLeadsPage = () => {
     const start = (effectivePage - 1) * pageSize;
     return sortedLeads.slice(start, start + pageSize);
   }, [serverMeta, sortedLeads, effectivePage, pageSize]);
-
-  const getSourceBadgeColor = (val) => {
-    if (val === 'Website') return 'bg-blue-50 text-blue-700 border-blue-200';
-    if (val === 'Referral') return 'bg-purple-50 text-purple-700 border-purple-200';
-    if (val === 'Google Ads') return 'bg-slate-100 text-slate-700 border-slate-200';
-    if (val === 'Partner') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-    if (val === 'Expert Witness form') return 'bg-rose-50 text-rose-700 border-rose-200';
-    return 'bg-slate-100 text-slate-700 border-slate-200';
-  };
 
   return (
     <div className="p-4 sm:p-6 w-full max-w-[1800px] mx-auto space-y-6 pb-12">
