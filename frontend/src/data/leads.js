@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api, hasAuthToken } from '../api/apiClient';
+import { buildManualLeadPayload } from '../utils/sentEmailUtils';
 
 // Mock data for CRM & Leads
 // Lead sources: Website, Referral, Local Surveyors Direct, Email Inquiry, Google Ads, Partner, Expert Witness form
@@ -146,15 +147,7 @@ export const useLeads = () => {
     setLeads((prev) => [newLead, ...prev]);
     if (hasAuthToken()) {
       api
-        .post('/crm-and-leads', {
-          clientName: newLead.customerName || '',
-          clientEmail: newLead.customerEmail || '',
-          clientPhone: newLead.customerPhone || null,
-          propertyAddress: newLead.property || newLead.location || '',
-          postcode: newLead.postcode || newLead.location?.split(',')?.pop()?.trim() || '',
-          serviceType: newLead.enquiry || 'RICS Level 2 Home Survey',
-          source: 'WEBSITE',
-        })
+        .post('/crm-and-leads', buildManualLeadPayload(newLead))
         .catch((err) => {
           console.warn('Failed to sync new lead to backend:', err);
         });
