@@ -30,6 +30,8 @@ import {
   ChevronRight,
   Sparkles,
   X,
+  ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { StatCard } from '../../components/common/StatCard';
@@ -40,10 +42,17 @@ import { Modal } from '../../components/common/Modal';
 import { NewLeadModal } from '../../components/crm/NewLeadModal';
 import { SendQuoteModal } from '../../components/crm/SendQuoteModal';
 import { useToast } from '../../components/ToastContext';
-import { adminCrmAndLeadsApi, adminDashboardApi } from '../../api/adminApi';
+import { adminCrmAndLeadsApi, adminDashboardApi, adminSettingsApi } from '../../api/adminApi';
 import { ClientProfileModal } from '../../components/crm/ClientProfileModal';
 import { LEAD_SOURCES, LEAD_STATUSES, useLeads, formatLeadReference } from '../../data/leads';
 import { dispatchAutoQuoteForLead } from '../../services/autoQuoteService';
+import {
+  EMAIL_STATUS_OPTIONS,
+  getEmailStatusBadge,
+  sanitizeEmailPreviewHtml,
+  formatLondonEmailDateTime,
+  buildClientFileUrl,
+} from '../../utils/sentEmailUtils';
 
 // Direct Action Buttons + Portal-based Dropdown Menu for each Lead
 const LeadRowActions = ({
@@ -623,6 +632,18 @@ export const AdminLeadsPage = () => {
   const [selectedRawLog, setSelectedRawLog] = useState(null);
   const [reprocessingLogId, setReprocessingLogId] = useState(null);
 
+  // Sent Email Log tab state (reuses /api/v1/dashboard/sent-log)
+  const [sentEmails, setSentEmails] = useState([]);
+  const [sentEmailMeta, setSentEmailMeta] = useState(null);
+  const [isLoadingSentEmails, setIsLoadingSentEmails] = useState(false);
+  const [sentEmailSearch, setSentEmailSearch] = useState('');
+  const [sentEmailType, setSentEmailType] = useState('');
+  const [sentEmailStatus, setSentEmailStatus] = useState('');
+  const [sentEmailRange, setSentEmailRange] = useState('all');
+  const [sentEmailPage, setSentEmailPage] = useState(1);
+  const [viewingSentEmail, setViewingSentEmail] = useState(null);
+  const [resendingSentEmailId, setResendingSentEmailId] = useState(null);
+
   const clearDashboardFilter = useCallback(() => {
     setCurrentPage(1);
     navigate('/admin/leads', { replace: true });
@@ -630,6 +651,7 @@ export const AdminLeadsPage = () => {
 
   // Fetch CRM leads from MySQL backend API (server-side paginated) and sync with UI
   const refreshLeadsFromBackend = useCallback(async () => {
+    if (activeTab === 'SentEmails') return;
     try {
       setIsLoadingLeads(true);
       const queryParams = {
@@ -747,6 +769,36 @@ export const AdminLeadsPage = () => {
     });
   }, []);
 
+  const fetchSentEmailsForLeadsTab = useCallback(async () => {
+    if (activeTab !== 'SentEmails') return;
+    setIsLoadingSentEmails(true);
+    try {
+      const res = await adminDashboardApi.getSentLog({
+        range: sentEmailRange,
+        ...(sentEmailType ? { type: sentEmailType } : {}),
+        ...(sentEmailStatus ? { status: sentEmailStatus } : {}),
+        ...(sentEmailSearch.trim() ? { search: sentEmailSearch.trim() } : {}),
+        page: sentEmailPage,
+        pageSize: 20,
+      });
+      const data = res?.data || res || {};
+      setSentEmails(data.items || []);
+      setSentEmailMeta({
+        total: data.total ?? 0,
+        page: data.page ?? sentEmailPage,
+        totalPages: Math.max(1, data.totalPages ?? 1),
+      });
+    } catch {
+      addToast({ type: 'error', title: 'Error', message: 'Failed to load Sent Email Log.' });
+    } finally {
+      setIsLoadingSentEmails(false);
+    }
+  }, [activeTab, sentEmailRange, sentEmailType, sentEmailStatus, sentEmailSearch, sentEmailPage, addToast]);
+
+  useEffect(() => {
+    fetchSentEmailsForLeadsTab();
+  }, [fetchSentEmailsForLeadsTab]);
+
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [viewingLead, setViewingLead] = useState(null);
@@ -803,6 +855,7 @@ export const AdminLeadsPage = () => {
         { id: 'Lost', label: 'Lost', count: serverMeta.counts.lost },
         { id: 'NeedsPropertyDetails', label: 'LSD Needs Property Details', count: serverMeta.counts.needsPropertyDetails },
         { id: 'TestLeads', label: 'Test', count: serverMeta.counts.testLeads },
+        { id: 'SentEmails', label: 'Sent Email Log', count: sentEmailMeta?.total },
       ];
     }
     const newCount = leads.filter(isNewLead).length;
@@ -821,8 +874,9 @@ export const AdminLeadsPage = () => {
       { id: 'Lost', label: 'Lost', count: lostCount },
       { id: 'NeedsPropertyDetails', label: 'LSD Needs Property Details', count: needsPropCount },
       { id: 'TestLeads', label: 'Test', count: testLeadCount },
+      { id: 'SentEmails', label: 'Sent Email Log', count: sentEmailMeta?.total },
     ];
-  }, [serverMeta, leads, isNewLead, isQuotedLead, isConvertedLead, isLostLead]);
+  }, [serverMeta, leads, isNewLead, isQuotedLead, isConvertedLead, isLostLead, sentEmailMeta?.total]);
 
   // Unique sources dynamically combined with predefined LEAD_SOURCES
   const availableSources = useMemo(() => {
@@ -1239,8 +1293,211 @@ export const AdminLeadsPage = () => {
         </div>
       )}
 
-      {/* Controls & Filter Toolbar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {activeTab === 'SentEmails' ? (
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-[#0B1F4D] flex items-center gap-2">
+                <Mail className="w-4 h-4 text-[#2563EB]" />
+                Sent Email Log (LSD &amp; Customer Emails)
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Inspect dispatched and failed Welcome/Stage emails, view full HTML content, or open linked Leads.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                <input
+                  type="text"
+                  placeholder="Search name, email, LSD ref..."
+                  value={sentEmailSearch}
+                  onChange={(e) => {
+                    setSentEmailSearch(e.target.value);
+                    setSentEmailPage(1);
+                  }}
+                  className="pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs min-h-[36px]"
+                />
+              </div>
+              <select
+                value={sentEmailType}
+                onChange={(e) => {
+                  setSentEmailType(e.target.value);
+                  setSentEmailPage(1);
+                }}
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs min-h-[36px]"
+              >
+                <option value="">All types</option>
+                <option value="welcome">Welcome email</option>
+                <option value="quote">Quote</option>
+                <option value="terms">Terms</option>
+                <option value="payment_request">Payment request</option>
+                <option value="appointment">Appointment</option>
+                <option value="report">Report</option>
+              </select>
+              <select
+                value={sentEmailStatus}
+                onChange={(e) => {
+                  setSentEmailStatus(e.target.value);
+                  setSentEmailPage(1);
+                }}
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs min-h-[36px]"
+              >
+                {EMAIL_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value || 'all'} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={sentEmailRange}
+                onChange={(e) => {
+                  setSentEmailRange(e.target.value);
+                  setSentEmailPage(1);
+                }}
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs min-h-[36px]"
+              >
+                <option value="all">All time</option>
+                <option value="today">Today</option>
+                <option value="7d">Last 7 days</option>
+                <option value="30d">Last 30 days</option>
+              </select>
+              <button
+                type="button"
+                onClick={fetchSentEmailsForLeadsTab}
+                className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-[#0B1F4D] hover:bg-slate-100 min-h-[36px] cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Refresh
+              </button>
+            </div>
+          </div>
+
+          {isLoadingSentEmails ? (
+            <div className="p-10 text-center text-xs text-slate-500">Loading Sent Email Log...</div>
+          ) : sentEmails.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-500">No sent email records match your filters.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[11px] border-collapse">
+                <thead className="bg-slate-50/90 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px] font-bold">
+                  <tr>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Date (London)</th>
+                    <th className="py-2.5 px-3">Recipient</th>
+                    <th className="py-2.5 px-3">Subject &amp; Template</th>
+                    <th className="py-2.5 px-3">Lead / Reference</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {sentEmails.map((item) => {
+                    const badge = getEmailStatusBadge(item.status, item.rawStatus);
+                    const isFailed = String(item.rawStatus || item.status || '').toUpperCase() === 'FAILED';
+                    const leadUrl = buildClientFileUrl({
+                      leadId: item.leadId,
+                      email: item.recipientEmail,
+                      tab: 'emails',
+                    });
+                    return (
+                      <tr key={item.id} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-3 whitespace-nowrap text-slate-600">
+                          {formatLondonEmailDateTime(item.sentAt)}
+                        </td>
+                        <td className="py-2.5 px-3 max-w-[200px]">
+                          <div className="font-bold text-slate-800 truncate">{item.customer}</div>
+                          <div className="text-[10px] font-mono text-slate-500 truncate">{item.recipientEmail}</div>
+                        </td>
+                        <td className="py-2.5 px-3 max-w-[260px]">
+                          <div className="font-semibold text-slate-800 truncate" title={item.subject || ''}>
+                            {item.subject || '—'}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-500 truncate">{item.templateKey}</div>
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <div className="font-mono font-semibold text-slate-700">{item.reference || '—'}</div>
+                          {item.leadId && leadUrl && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(leadUrl)}
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-[#2563EB] hover:underline cursor-pointer"
+                            >
+                              Lead #{item.leadId} <ExternalLink className="w-3 h-3" />
+                            </button>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.className}`}>
+                            {badge.label}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setViewingSentEmail(item)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0B1F4D] font-bold cursor-pointer"
+                            >
+                              <Eye className="w-3 h-3 text-[#2563EB]" /> View
+                            </button>
+                            {isFailed && (
+                              <button
+                                type="button"
+                                disabled={resendingSentEmailId === item.id}
+                                onClick={async () => {
+                                  setResendingSentEmailId(item.id);
+                                  try {
+                                    const res = await adminSettingsApi.resendEmailLog(item.id);
+                                    const payload = res?.data || res || {};
+                                    addToast({
+                                      type: payload?.sent ? 'success' : 'error',
+                                      title: payload?.sent ? 'Email Resent' : 'Resend Failed',
+                                      message: payload?.sent
+                                        ? `Email resent to ${item.recipientEmail}`
+                                        : payload?.log?.errorMessage || 'Could not resend email.',
+                                    });
+                                    fetchSentEmailsForLeadsTab();
+                                  } catch (err) {
+                                    addToast({
+                                      type: 'error',
+                                      title: 'Resend Failed',
+                                      message: err?.message || 'Could not resend email.',
+                                    });
+                                  } finally {
+                                    setResendingSentEmailId(null);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0B1F4D] hover:bg-[#162E6E] text-white font-bold cursor-pointer disabled:opacity-50"
+                              >
+                                <Send className="w-3 h-3" /> {resendingSentEmailId === item.id ? 'Sending...' : 'Resend'}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {sentEmailMeta && sentEmailMeta.totalPages > 1 && (
+            <div className="p-3.5 bg-slate-50/70 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+              <span>
+                Page {sentEmailMeta.page} of {sentEmailMeta.totalPages} ({sentEmailMeta.total} records)
+              </span>
+              <PaginationControls
+                currentPage={sentEmailPage}
+                totalPages={sentEmailMeta.totalPages}
+                onPageChange={setSentEmailPage}
+              />
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Controls & Filter Toolbar */}
+          <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Search input + Mobile Filter Button */}
         <div className="flex items-center gap-2 flex-1 max-w-xl">
           <div className="relative flex-1">
@@ -1578,6 +1835,112 @@ export const AdminLeadsPage = () => {
           </>
         )}
       </div>
+        </>
+      )}
+
+      {/* Sent Email HTML Preview Modal (Leads Tab) */}
+      {viewingSentEmail && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setViewingSentEmail(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-[#0B1F4D] truncate">
+                  {viewingSentEmail.subject || viewingSentEmail.templateKey || 'Email Preview'}
+                </h3>
+                <p className="text-[11px] text-slate-500 truncate">
+                  To: {viewingSentEmail.customer} ({viewingSentEmail.recipientEmail}) • {formatLondonEmailDateTime(viewingSentEmail.sentAt)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingSentEmail(null)}
+                className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500 cursor-pointer"
+                aria-label="Close sent email preview"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Reference / Lead ID</span>
+                  <span className="font-mono font-bold text-slate-800">
+                    {viewingSentEmail.reference || '—'}
+                    {viewingSentEmail.leadId ? ` (Lead #${viewingSentEmail.leadId})` : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Template</span>
+                  <span className="font-mono text-slate-700 break-all">{viewingSentEmail.templateKey}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Status</span>
+                  {(() => {
+                    const b = getEmailStatusBadge(viewingSentEmail.status, viewingSentEmail.rawStatus);
+                    return <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${b.className}`}>{b.label}</span>;
+                  })()}
+                </div>
+              </div>
+              {viewingSentEmail.errorMessage && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                  <strong>Delivery Error / Note:</strong> {viewingSentEmail.errorMessage}
+                </div>
+              )}
+              {viewingSentEmail.htmlBody ? (
+                <div className="rounded-xl border border-slate-200 overflow-hidden bg-white">
+                  <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500">
+                    Email Content Preview
+                  </div>
+                  <iframe
+                    title="Leads sent email preview"
+                    sandbox=""
+                    srcDoc={sanitizeEmailPreviewHtml(viewingSentEmail.htmlBody)}
+                    className="w-full h-[360px] bg-white border-0"
+                  />
+                </div>
+              ) : (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+                  Full email HTML body was not stored for this entry.
+                </div>
+              )}
+            </div>
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                {viewingSentEmail.leadId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = buildClientFileUrl({
+                        leadId: viewingSentEmail.leadId,
+                        email: viewingSentEmail.recipientEmail,
+                        tab: 'emails',
+                      });
+                      setViewingSentEmail(null);
+                      if (url) navigate(url);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" /> Open Lead / Client File
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingSentEmail(null)}
+                className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* New Lead Modal */}
       <NewLeadModal
