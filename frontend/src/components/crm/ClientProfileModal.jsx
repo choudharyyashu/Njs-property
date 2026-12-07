@@ -28,6 +28,7 @@ import {
   Archive,
   Trash2,
   Pencil,
+  Eye,
 } from 'lucide-react';
 import { useClientProfiles } from '../../data/clientProfiles';
 import { useToast } from '../ToastContext';
@@ -35,6 +36,11 @@ import { useAuth } from '../../auth/AuthContext';
 import { adminCrmAndLeadsApi } from '../../api/adminApi';
 import { AdminStageTracker } from './AdminStageTracker';
 import { useLiveRefresh, triggerLiveRefresh } from '../../hooks/useLiveRefresh';
+import {
+  getEmailStatusBadge,
+  sanitizeEmailPreviewHtml,
+  formatLondonEmailDateTime,
+} from '../../utils/sentEmailUtils';
 
 export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, initialTab = 'overview', asPage = false }) => {
   const navigate = useNavigate();
@@ -64,6 +70,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [editDetailsOpen, setEditDetailsOpen] = useState(false);
   const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '' });
   const [isSavingDetails, setIsSavingDetails] = useState(false);
+  const [previewEmail, setPreviewEmail] = useState(null);
 
   // Keep activeTab in sync when initialTab changes on open
   React.useEffect(() => {
@@ -114,6 +121,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       fetchClientFile();
     } else if (!isOpen) {
       setClientFile(null);
+      setPreviewEmail(null);
     }
   }, [isOpen, asPage, fetchClientFile]);
 
@@ -1637,34 +1645,137 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   No emails logged for this client yet.
                 </div>
               ) : (
-                apiEmails.map((em) => (
+                apiEmails.map((em) => {
+                  const badge = getEmailStatusBadge(em.status);
+                  return (
+                    <div
+                      key={em.id}
+                      className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex items-start justify-between gap-4 flex-wrap"
+                    >
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">
+                            {em.templateKey || 'GENERAL'}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.className}`}>
+                            {badge.label}
+                          </span>
+                          {em.leadId && (
+                            <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                              Lead #{em.leadId}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-slate-500 font-mono">{em.recipientEmail}</span>
+                        </div>
+                        <div className="text-xs font-bold text-[#0B1F4D] truncate">{em.subject || '(No subject)'}</div>
+                        <div className="text-[11px] text-slate-400 font-mono">
+                          {formatLondonEmailDateTime(em.sentAt)} • Provider: {em.provider || 'smtp'}
+                        </div>
+                        {em.errorMessage && (
+                          <div className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1 mt-1">
+                            {em.errorMessage}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewEmail(em)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0B1F4D] text-xs font-bold cursor-pointer shrink-0"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-[#2563EB]" />
+                        <span>View Email</span>
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+
+              {previewEmail && (
+                <div
+                  className="fixed inset-0 z-[96] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+                  onClick={() => setPreviewEmail(null)}
+                >
                   <div
-                    key={em.id}
-                    className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex items-start justify-between gap-4 flex-wrap"
+                    className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">
-                          {em.templateKey || 'GENERAL'}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                            em.status === 'SENT'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-rose-50 text-rose-700 border-rose-200'
-                          }`}
-                        >
-                          {em.status}
-                        </span>
-                        <span className="text-[11px] text-slate-500 font-mono">{em.recipientEmail}</span>
+                    <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-[#0B1F4D] truncate">
+                          {previewEmail.subject || previewEmail.templateKey || 'Email Preview'}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          To: <span className="font-semibold text-slate-700">{client.name || previewEmail.recipientEmail}</span> ({previewEmail.recipientEmail}) • {formatLondonEmailDateTime(previewEmail.sentAt)}
+                        </p>
                       </div>
-                      <div className="text-xs font-bold text-[#0B1F4D] truncate">{em.subject || '(No subject)'}</div>
-                      <div className="text-[11px] text-slate-400 font-mono">
-                        {em.sentAt ? new Date(em.sentAt).toLocaleString('en-GB') : '—'} • Provider: {em.provider || 'smtp'}
+                      <button
+                        type="button"
+                        onClick={() => setPreviewEmail(null)}
+                        className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500 cursor-pointer"
+                        aria-label="Close client email preview"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="p-5 overflow-y-auto space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase block">Template</span>
+                          <span className="font-mono font-semibold text-slate-800 break-all">{previewEmail.templateKey || 'GENERAL'}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase block">Status</span>
+                          {(() => {
+                            const pb = getEmailStatusBadge(previewEmail.status);
+                            return <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${pb.className}`}>{pb.label}</span>;
+                          })()}
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase block">Reference / Provider</span>
+                          <span className="font-mono text-slate-700">
+                            {previewEmail.leadId ? `Lead #${previewEmail.leadId} • ` : ''}
+                            {previewEmail.provider || 'smtp'}
+                          </span>
+                        </div>
                       </div>
+
+                      {previewEmail.errorMessage && (
+                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                          <strong>Delivery Note / Error:</strong> {previewEmail.errorMessage}
+                        </div>
+                      )}
+
+                      {previewEmail.htmlBody ? (
+                        <div className="rounded-xl border border-slate-200 overflow-hidden bg-white">
+                          <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500">
+                            Email Content Preview
+                          </div>
+                          <iframe
+                            title="Client email preview"
+                            sandbox=""
+                            srcDoc={sanitizeEmailPreviewHtml(previewEmail.htmlBody)}
+                            className="w-full h-[360px] bg-white border-0"
+                          />
+                        </div>
+                      ) : (
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+                          Full email HTML body was not stored for this log entry.
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewEmail(null)}
+                        className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                      >
+                        Close
+                      </button>
                     </div>
                   </div>
-                ))
+                </div>
               )}
             </div>
           )}
