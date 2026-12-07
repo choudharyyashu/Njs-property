@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Building2,
@@ -9,7 +9,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { api } from '../../api/apiClient';
+import { api, API_CACHE_UPDATED_EVENT } from '../../api/apiClient';
+import { LIVE_MUTATION_EVENT } from '../../hooks/useLiveRefresh';
 import { useToast } from '../../components/ToastContext';
 import { PageHeader } from '../../components/PageHeader';
 
@@ -25,6 +26,7 @@ export const AdminCrmEntitiesPage = ({ mode = 'contacts' }) => {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const hasLoadedRef = useRef(false);
 
   const [detail, setDetail] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -47,8 +49,10 @@ export const AdminCrmEntitiesPage = ({ mode = 'contacts' }) => {
   const [selectedIds, setSelectedIds] = useState([]);
   const [keeperId, setKeeperId] = useState('');
 
-  const loadItems = useCallback(async () => {
-    setLoading(true);
+  const loadItems = useCallback(async ({ silent = false } = {}) => {
+    if (!silent || !hasLoadedRef.current) {
+      setLoading(true);
+    }
     try {
       const qs = new URLSearchParams({ page: String(page), limit: '20' });
       if (search.trim()) qs.set('search', search.trim());
@@ -56,16 +60,39 @@ export const AdminCrmEntitiesPage = ({ mode = 'contacts' }) => {
       const data = res?.data || res;
       setItems(data.items || []);
       setTotal(data.total || 0);
+      hasLoadedRef.current = true;
     } catch (err) {
-      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to load records' });
+      if (!silent) {
+        addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to load records' });
+      }
     } finally {
       setLoading(false);
     }
   }, [endpoint, page, search, addToast]);
 
   useEffect(() => {
+    hasLoadedRef.current = false;
+  }, [endpoint]);
+
+  useEffect(() => {
     loadItems();
   }, [loadItems]);
+
+  useEffect(() => {
+    const onCacheUpdated = (event) => {
+      const updatedEndpoint = event?.detail?.endpoint || '';
+      if (!updatedEndpoint || updatedEndpoint.startsWith(endpoint)) {
+        loadItems({ silent: true });
+      }
+    };
+    const onMutated = () => loadItems({ silent: true });
+    window.addEventListener(API_CACHE_UPDATED_EVENT, onCacheUpdated);
+    window.addEventListener(LIVE_MUTATION_EVENT, onMutated);
+    return () => {
+      window.removeEventListener(API_CACHE_UPDATED_EVENT, onCacheUpdated);
+      window.removeEventListener(LIVE_MUTATION_EVENT, onMutated);
+    };
+  }, [endpoint, loadItems]);
 
   const openDetail = async (id) => {
     try {

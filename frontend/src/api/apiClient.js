@@ -5,7 +5,7 @@
  */
 
 export function getApiBaseUrl() {
-  const envUrl = import.meta.env.VITE_API_URL;
+  const envUrl = import.meta.env?.VITE_API_URL;
   if (envUrl && /^https?:\/\//i.test(envUrl)) {
     if (typeof window !== 'undefined') {
       const hostname = window.location.hostname;
@@ -36,9 +36,71 @@ export function hasAuthToken() {
   return Boolean(getAuthToken());
 }
 
+export const API_CACHE_UPDATED_EVENT = 'njs_api_cache_updated';
+
+const GET_CACHE_TTL_MS = 180_000; // 3 minutes max stale window
+const GET_REVALIDATE_AFTER_MS = 3_000; // Revalidate silently in background after 3s
+const MAX_CACHE_ENTRIES = 150;
+
+const GET_CACHE = new Map();
+const IN_FLIGHT_GETS = new Map();
+
+function buildCacheKey(authToken, url) {
+  const tokenScope = authToken ? authToken.slice(-24) : 'anon';
+  return `${tokenScope}::${url}`;
+}
+
+function stripRefreshParam(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl, 'http://placeholder.local');
+    if (!parsed.searchParams.has('refresh')) return null;
+    parsed.searchParams.delete('refresh');
+    const qs = parsed.searchParams.toString();
+    const prefix = /^https?:\/\//i.test(rawUrl) ? parsed.origin : '';
+    return `${prefix}${parsed.pathname}${qs ? `?${qs}` : ''}`;
+  } catch {
+    return null;
+  }
+}
+
+function safeSerialize(value) {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return null;
+  }
+}
+
+function writeCacheEntry(cacheKey, data, serialized = safeSerialize(data)) {
+  if (GET_CACHE.has(cacheKey)) {
+    GET_CACHE.delete(cacheKey);
+  } else if (GET_CACHE.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = GET_CACHE.keys().next().value;
+    if (oldestKey !== undefined) GET_CACHE.delete(oldestKey);
+  }
+  GET_CACHE.set(cacheKey, { data, serialized, fetchedAt: Date.now() });
+}
+
+export function clearApiCache(endpointPrefix = null) {
+  if (!endpointPrefix) {
+    GET_CACHE.clear();
+    return;
+  }
+  const normalized = String(endpointPrefix);
+  for (const key of GET_CACHE.keys()) {
+    if (key.includes(normalized)) {
+      GET_CACHE.delete(key);
+    }
+  }
+}
+
 export function setAuthToken(token) {
   if (typeof localStorage !== 'undefined' && token) {
+    const prev = localStorage.getItem('property_group_auth_token');
     localStorage.setItem('property_group_auth_token', token);
+    if (prev !== token) {
+      clearApiCache();
+    }
   }
 }
 
@@ -46,6 +108,7 @@ export function clearAuthToken() {
   if (typeof localStorage !== 'undefined') {
     localStorage.removeItem('property_group_auth_token');
   }
+  clearApiCache();
 }
 
 export class ApiError extends Error {
@@ -110,7 +173,8 @@ export async function checkBackendHealth({ logOnDown = false } = {}) {
   }
 }
 
-export async function apiRequest(endpoint, { method = 'GET', body, headers = {}, token, params } = {}) {
+export async function apiRequest(endpoint, { method = 'GET', body, headers = {}, token, params, cache } = {}) {
+  const upperMethod = String(method || 'GET').toUpperCase();
   const isAuthEndpoint =
     endpoint.includes('/auth/login') ||
     endpoint.includes('/auth/register') ||
@@ -135,7 +199,7 @@ export async function apiRequest(endpoint, { method = 'GET', body, headers = {},
       : null;
 
   const config = {
-    method,
+    method: upperMethod,
     headers: {
       ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       Accept: 'application/json',
@@ -173,84 +237,154 @@ export async function apiRequest(endpoint, { method = 'GET', body, headers = {},
     }
   }
 
-  try {
-    const response = await fetch(url, config);
-    const contentType = response.headers.get('content-type') || '';
-    const isJson = contentType.includes('application/json');
-    const data = isJson ? await response.json() : await response.text();
+  const hasForceRefreshParam = /(?:[?&])refresh=(?:true|1)(?:&|$)/i.test(url);
+  const isCacheExcluded =
+    upperMethod !== 'GET' ||
+    cache === false ||
+    hasForceRefreshParam ||
+    cleanEndpoint.startsWith('/auth') ||
+    cleanEndpoint === '/health';
+  const cacheKey = buildCacheKey(authToken, url);
 
-    // Guard against static SPA hosts returning index.html for unmounted /api routes
-    if (!isJson && (contentType.includes('text/html') || (typeof data === 'string' && /^\s*<!doctype|^\s*<html/i.test(data)))) {
-      throw new ApiError('API endpoint unavailable on static host', 404);
-    }
+  const executeFetch = async () => {
+    try {
+      const response = await fetch(url, config);
+      const contentType = response.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      const data = isJson ? await response.json() : await response.text();
 
-    if (!response.ok) {
-      // Handle Admin 2FA login challenge cleanly without throwing into LoginPage
-      if (
-        response.status === 403 &&
-        cleanEndpoint.startsWith('/auth/login') &&
-        data?.requiresTwoFactor &&
-        data?.pendingToken
-      ) {
-        return data;
+      // Guard against static SPA hosts returning index.html for unmounted /api routes
+      if (!isJson && (contentType.includes('text/html') || (typeof data === 'string' && /^\s*<!doctype|^\s*<html/i.test(data)))) {
+        throw new ApiError('API endpoint unavailable on static host', 404);
       }
 
-      // Handle Admin 2FA enforcement 403s without throwing into page / ErrorBoundary
-      if (
-        response.status === 403 &&
-        (data?.code === 'TWO_FACTOR_SETUP_REQUIRED' || data?.code === 'TWO_FACTOR_VERIFICATION_REQUIRED')
-      ) {
-        if (typeof window !== 'undefined') {
-          const currentPath = `${window.location.pathname || ''}${window.location.search || ''}`;
-          window.dispatchEvent(
-            new CustomEvent('njs_admin_2fa_required', {
-              detail: { code: data.code, returnTo: currentPath },
-            })
-          );
+      if (!response.ok) {
+        // Handle Admin 2FA login challenge cleanly without throwing into LoginPage
+        if (
+          response.status === 403 &&
+          cleanEndpoint.startsWith('/auth/login') &&
+          data?.requiresTwoFactor &&
+          data?.pendingToken
+        ) {
+          return data;
         }
-        return { twoFactorRequired: true, code: data.code };
+
+        // Handle Admin 2FA enforcement 403s without throwing into page / ErrorBoundary
+        if (
+          response.status === 403 &&
+          (data?.code === 'TWO_FACTOR_SETUP_REQUIRED' || data?.code === 'TWO_FACTOR_VERIFICATION_REQUIRED')
+        ) {
+          if (typeof window !== 'undefined') {
+            const currentPath = `${window.location.pathname || ''}${window.location.search || ''}`;
+            window.dispatchEvent(
+              new CustomEvent('njs_admin_2fa_required', {
+                detail: { code: data.code, returnTo: currentPath },
+              })
+            );
+          }
+          return { twoFactorRequired: true, code: data.code };
+        }
+
+        if (
+          response.status === 401 &&
+          typeof window !== 'undefined' &&
+          !cleanEndpoint.startsWith('/auth/login') &&
+          !cleanEndpoint.startsWith('/auth/register') &&
+          !cleanEndpoint.startsWith('/auth/forgot-password') &&
+          !cleanEndpoint.startsWith('/auth/reset-password') &&
+          !cleanEndpoint.startsWith('/auth/activate')
+        ) {
+          clearApiCache();
+          try {
+            localStorage.removeItem('property_group_auth_token');
+            localStorage.removeItem('property_group_user_session');
+            window.dispatchEvent(new CustomEvent('njs_auth_expired'));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+        const errorMessage = data?.message || data || `Request failed with status ${response.status}`;
+        const apiErr = new ApiError(errorMessage, response.status, data?.errors || [], data?.code || null);
+        if (UNREACHABLE_STATUSES.has(response.status) || data?.code === 'BACKEND_UNREACHABLE') {
+          apiErr.isBackendUnreachable = true;
+          notifyBackendUnreachable({ status: response.status, code: data?.code || 'BACKEND_UNREACHABLE', message: errorMessage });
+        }
+        const retryHeader = response.headers.get('Retry-After');
+        if (retryHeader || data?.retryAfter) {
+          apiErr.retryAfter = Number(data?.retryAfter || retryHeader) || null;
+        }
+        throw apiErr;
       }
 
-      if (
-        response.status === 401 &&
-        typeof window !== 'undefined' &&
-        !cleanEndpoint.startsWith('/auth/login') &&
-        !cleanEndpoint.startsWith('/auth/register') &&
-        !cleanEndpoint.startsWith('/auth/forgot-password') &&
-        !cleanEndpoint.startsWith('/auth/reset-password') &&
-        !cleanEndpoint.startsWith('/auth/activate')
-      ) {
-        try {
-          localStorage.removeItem('property_group_auth_token');
-          localStorage.removeItem('property_group_user_session');
-          window.dispatchEvent(new CustomEvent('njs_auth_expired'));
-        } catch {
-          // Ignore storage errors
+      notifyBackendReachable();
+      const payload = data?.data !== undefined ? data.data : data;
+
+      if (upperMethod !== 'GET') {
+        clearApiCache();
+      } else if (hasForceRefreshParam) {
+        const baseCleanUrl = stripRefreshParam(url);
+        if (baseCleanUrl) {
+          writeCacheEntry(buildCacheKey(authToken, baseCleanUrl), payload);
         }
       }
-      const errorMessage = data?.message || data || `Request failed with status ${response.status}`;
-      const apiErr = new ApiError(errorMessage, response.status, data?.errors || [], data?.code || null);
-      if (UNREACHABLE_STATUSES.has(response.status) || data?.code === 'BACKEND_UNREACHABLE') {
-        apiErr.isBackendUnreachable = true;
-        notifyBackendUnreachable({ status: response.status, code: data?.code || 'BACKEND_UNREACHABLE', message: errorMessage });
-      }
-      const retryHeader = response.headers.get('Retry-After');
-      if (retryHeader || data?.retryAfter) {
-        apiErr.retryAfter = Number(data?.retryAfter || retryHeader) || null;
-      }
-      throw apiErr;
-    }
 
-    notifyBackendReachable();
-    return data?.data !== undefined ? data.data : data;
-  } catch (error) {
-    if (error instanceof ApiError) {
-      throw error;
+      return payload;
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+      // Network or offline fallback
+      notifyBackendUnreachable({ status: 0, code: 'BACKEND_UNREACHABLE', message: error?.message });
+      throw new ApiError(error.message || 'Network connection to backend failed', 0, [], 'BACKEND_UNREACHABLE');
     }
-    // Network or offline fallback
-    notifyBackendUnreachable({ status: 0, code: 'BACKEND_UNREACHABLE', message: error?.message });
-    throw new ApiError(error.message || 'Network connection to backend failed', 0, [], 'BACKEND_UNREACHABLE');
+  };
+
+  if (isCacheExcluded) {
+    return executeFetch();
   }
+
+  const cachedEntry = GET_CACHE.get(cacheKey);
+  const now = Date.now();
+
+  if (cachedEntry && now - cachedEntry.fetchedAt < GET_CACHE_TTL_MS) {
+    if (now - cachedEntry.fetchedAt >= GET_REVALIDATE_AFTER_MS && !IN_FLIGHT_GETS.has(cacheKey)) {
+      const bgPromise = executeFetch()
+        .then((freshData) => {
+          const freshSerialized = safeSerialize(freshData);
+          const changed = freshSerialized !== cachedEntry.serialized;
+          writeCacheEntry(cacheKey, freshData, freshSerialized);
+          if (changed && typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent(API_CACHE_UPDATED_EVENT, {
+                detail: { endpoint: cleanEndpoint, url },
+              })
+            );
+          }
+          return freshData;
+        })
+        .catch(() => null)
+        .finally(() => {
+          IN_FLIGHT_GETS.delete(cacheKey);
+        });
+      IN_FLIGHT_GETS.set(cacheKey, bgPromise);
+    }
+    return cachedEntry.data;
+  }
+
+  if (IN_FLIGHT_GETS.has(cacheKey)) {
+    return IN_FLIGHT_GETS.get(cacheKey);
+  }
+
+  const networkPromise = executeFetch()
+    .then((freshData) => {
+      writeCacheEntry(cacheKey, freshData);
+      return freshData;
+    })
+    .finally(() => {
+      IN_FLIGHT_GETS.delete(cacheKey);
+    });
+  IN_FLIGHT_GETS.set(cacheKey, networkPromise);
+  return networkPromise;
 }
 
 export async function downloadProtectedFile(urlOrPath, fallbackFilename = 'document.pdf') {
