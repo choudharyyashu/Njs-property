@@ -79,11 +79,13 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     }
   }, [initialTab, isOpen]);
 
+  const isFetchingFileRef = React.useRef(false);
   const fetchClientFile = React.useCallback(async () => {
     const emailParam = clientEmail || lead?.customerEmail || lead?.email || '';
     const leadParam = lead?.dbId || (typeof lead?.id === 'number' ? lead.id : null);
     const jobParam = jobId || null;
-    if (!emailParam && !leadParam && !jobParam) return;
+    if ((!emailParam && !leadParam && !jobParam) || isFetchingFileRef.current) return;
+    isFetchingFileRef.current = true;
     setIsLoadingFile(true);
     try {
       const res = await adminCrmAndLeadsApi.getClientFile({
@@ -98,6 +100,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     } catch {
       // Fallback to local/lead props if endpoint is unavailable
     } finally {
+      isFetchingFileRef.current = false;
       setIsLoadingFile(false);
     }
   }, [clientEmail, lead?.customerEmail, lead?.email, lead?.dbId, lead?.id, jobId]);
