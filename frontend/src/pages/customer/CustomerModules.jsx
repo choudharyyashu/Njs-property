@@ -324,28 +324,34 @@ export const CustomerTermsPage = () => {
     currentAgreement?.signed ? 4 : 0
   );
 
-  const storedTermsSigned = Boolean(apiTerm?.signed || currentAgreement?.signed || (currentJob?.timelineStep || 0) >= 4);
+  const storedTermsSigned = Boolean(
+    apiTerm
+      ? apiTerm.signed
+      : (currentAgreement?.signed ||
+         (Array.isArray(currentJob?.terms) && currentJob.terms.some((t) => Boolean(t?.signed))) ||
+         currentJob?.termsStatus === 'Signed')
+  );
 
   const storedPaymentClaimed = Boolean(
     apiTerm?.job?.invoices?.some((i) => ['CLAIMED', 'PAID'].includes(String(i.status || '').toUpperCase())) ||
     ['CLAIMED', 'PAID'].includes(String(currentJob?.paymentStatus || '').toUpperCase())
   );
 
-  // Once terms are actually signed in DB/local or job has moved past booking, mark signed.
-  // Never auto-mark signed solely because payment/stage is 5 if apiTerm explicitly reports signed: false!
-  const hasRealApiSignature = Boolean(apiTerm?.signed && (apiTerm?.signatureData || apiTerm?.signedAt));
+  // Use actual DB signing status; never assume an advanced stage means Terms are signed.
+  const hasRealApiSignature = Boolean(apiTerm?.signed);
   const isJobPastBooking = Boolean(
     ['BOOKED', 'PREPARING_REPORT', 'COMPLETE'].includes(apiTerm?.job?.stage) ||
     ['BOOKED', 'PREPARING_REPORT', 'COMPLETE'].includes(apiTracking?.currentStage) ||
     (apiTracking?.currentStep || 0) >= 6
   );
   const isAlreadySigned = Boolean(
-    hasRealApiSignature ||
-    isJobPastBooking ||
-    currentAgreement?.status === 'Signed' ||
-    currentAgreement?.signed === true ||
-    storedTermsSigned ||
-    (!apiTerm && (effectiveStage >= 4 || currentJob?.termsStatus === 'Signed'))
+    apiTerm
+      ? hasRealApiSignature
+      : (
+          currentAgreement?.status === 'Signed' ||
+          currentAgreement?.signed === true ||
+          storedTermsSigned
+        )
   );
 
   // Payment is claimed/paid only when invoice is settled or user claimed bank transfer

@@ -18,7 +18,7 @@ function resolveProgress({ job = null, clientFile = null }) {
     ...(Array.isArray(clientFile?.quotes) ? clientFile.quotes : []),
   ];
   const terms = [
-    ...(Array.isArray(job?.terms) ? job.terms : []),
+    ...jobs.flatMap((j) => (Array.isArray(j?.terms) ? j.terms : [])),
     ...(Array.isArray(clientFile?.terms) ? clientFile.terms : []),
   ];
 
@@ -36,11 +36,13 @@ function resolveProgress({ job = null, clientFile = null }) {
     stages.some((s) =>
       ['QUOTE_ACCEPTED', 'TERMS_SENT', 'TERMS_SIGNED', 'PAID', 'BOOKED', 'INSPECTED', 'DRAFTING', 'IN_PROGRESS', 'QA_REVIEW', 'REPORT_READY', 'RELEASED', 'COMPLETE', 'COMPLETED'].includes(s)
     );
+  const activeTerms = terms.filter(
+    (t) => !String(t?.documentTitle || '').toUpperCase().startsWith('[SUPERSEDED]')
+  );
+  // Step 3 must only be marked signed when Terms are actually signed/executed in DB, never from job stage alone.
   const termsSigned =
-    terms.some((t) => Boolean(t?.signed) || String(t?.status || '').toUpperCase() === 'SIGNED') ||
-    stages.some((s) =>
-      ['TERMS_SIGNED', 'PAID', 'BOOKED', 'INSPECTED', 'DRAFTING', 'IN_PROGRESS', 'QA_REVIEW', 'REPORT_READY', 'RELEASED', 'COMPLETE', 'COMPLETED'].includes(s)
-    );
+    activeTerms.some((t) => Boolean(t?.signed) || String(t?.status || '').toUpperCase() === 'SIGNED') ||
+    jobs.some((j) => j?.termsSigned === true);
   const completed = stages.some((s) => ['RELEASED', 'COMPLETE', 'COMPLETED'].includes(s));
   const preparingReportActive = stages.some((s) =>
     ['INSPECTED', 'DRAFTING', 'IN_PROGRESS', 'QA_REVIEW', 'REPORT_READY'].includes(s)
@@ -64,8 +66,12 @@ function resolveProgress({ job = null, clientFile = null }) {
 
   let activeIdx = STEPS.findIndex((s) => !doneMap[s.key]);
   if (activeIdx === -1) activeIdx = STEPS.length - 1;
-  if (!completed && preparingReportActive) {
-    activeIdx = 4; // Step 5: Inspection complete and preparing report
+  if (completed) {
+    activeIdx = 5; // Step 6: Report issued and completed
+  } else if (preparingReportActive) {
+    activeIdx = 4; // Step 5: Inspection complete and preparing report (manual progression only)
+  } else if (booked) {
+    activeIdx = 3; // Step 4: Booked (must stop at Step 4 until manual Step 5 action)
   }
 
   return { doneMap, activeIdx };

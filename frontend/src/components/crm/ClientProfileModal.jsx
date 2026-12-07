@@ -1556,24 +1556,35 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   <p className="text-xs text-slate-500">No survey jobs linked yet.</p>
                 ) : (
                   <div className="space-y-2">
-                    {apiJobs.map((j) => (
-                      <div key={j.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 flex-wrap text-xs">
-                        <div>
-                          <span className="font-mono font-bold text-[#0B1F4D]">{j.jobRef || `JOB-${j.id}`}</span>
-                          <span className="text-slate-500 ml-2">Stage: {j.stage}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${j.termsSigned ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                            Terms: {j.termsSigned ? 'Signed' : 'Pending'}
-                          </span>
-                          {(j.invoices || []).map((inv) => (
-                            <span key={inv.id} className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 font-mono">
-                              {inv.invoiceRef || `INV-${inv.id}`}: {inv.status}
+                    {apiJobs.map((j) => {
+                      const isTermsSigned =
+                        typeof j.termsSigned === 'boolean'
+                          ? j.termsSigned
+                          : Array.isArray(j.terms) &&
+                            j.terms.some(
+                              (t) =>
+                                Boolean(t?.signed) &&
+                                !String(t?.documentTitle || '').toUpperCase().startsWith('[SUPERSEDED]')
+                            );
+                      return (
+                        <div key={j.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 flex-wrap text-xs">
+                          <div>
+                            <span className="font-mono font-bold text-[#0B1F4D]">{j.jobRef || j.reference || `JOB-${j.id}`}</span>
+                            <span className="text-slate-500 ml-2">Stage: {j.stage}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isTermsSigned ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                              Terms: {isTermsSigned ? 'Signed' : 'Pending'}
                             </span>
-                          ))}
+                            {(j.invoices || []).map((inv) => (
+                              <span key={inv.id} className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 font-mono">
+                                {inv.invoiceRef || inv.invoiceNumber || `INV-${inv.id}`}: {inv.status}
+                              </span>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

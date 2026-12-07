@@ -97,11 +97,11 @@ export const JobDetailsPage = () => {
           } else if (stageUpper === 'QA_REVIEW' || (stageUpper === 'PREPARING_REPORT' && (bj.status === 'QA_Review' || bj.reportPdfUrl || bj.timelineStep === 9))) {
             timelineStep = 9;
             statusStr = 'QA Review';
-          } else if (stageUpper === 'PREPARING_REPORT' || stageUpper === 'DRAFTING') {
-            timelineStep = 8;
+          } else if (stageUpper === 'PREPARING_REPORT' || stageUpper === 'DRAFTING' || stageUpper === 'INSPECTED') {
+            timelineStep = stageUpper === 'INSPECTED' ? 7 : 8;
             statusStr = 'Preparing report';
           } else if (stageUpper === 'BOOKED' || stageUpper === 'CONFIRMED' || stageUpper === 'SCHEDULED') {
-            timelineStep = 7;
+            timelineStep = 6;
             statusStr = 'Booked';
           } else if (termsSigned || stageUpper === 'ACCEPTED') {
             timelineStep = 5;
@@ -480,7 +480,7 @@ export const JobDetailsPage = () => {
       newStatus = 'Accepted';
       newTermsStatus = 'Signed';
     } else if (stepIndex === 3) {
-      newTimelineStep = 7;
+      newTimelineStep = 6;
       newStatus = 'Booked';
       newCanBook = true;
     } else if (stepIndex === 4) {
