@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from '../components/Sidebar';
 import { TopBar } from '../components/TopBar';
@@ -104,7 +104,15 @@ export const AppLayout = () => {
                   </button>
                 </div>
               ) : (
-                <Outlet />
+                <Suspense
+                  fallback={
+                    <div className="flex items-center justify-center py-20" role="status" aria-label="Loading section">
+                      <div className="w-8 h-8 rounded-full border-3 border-slate-200 border-t-[#0B1F4D] animate-spin" />
+                    </div>
+                  }
+                >
+                  <Outlet />
+                </Suspense>
               )}
             </ErrorBoundary>
           </main>

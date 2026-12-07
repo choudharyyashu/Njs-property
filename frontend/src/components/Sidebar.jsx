@@ -77,6 +77,12 @@ export const Sidebar = ({ isOpen, onClose }) => {
 
   // Tablet hover expansion state
   const [isHovered, setIsHovered] = useState(false);
+  // Instant optimistic active path while React Router transitions/loads lazy chunks
+  const [pendingNav, setPendingNav] = useState(null);
+  const effectivePath =
+    pendingNav && pendingNav.from === location.pathname
+      ? pendingNav.to
+      : location.pathname;
 
   // Derive active role from URL path prefix so opening any role's menu shows that role and its menus
   const getActiveRole = () => {
@@ -278,7 +284,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
             const IconComponent = ICON_MAP[item.icon] || Compass;
 
             // Intelligent active matching for nested routes (e.g. /admin/jobs/:id belongs to survey-jobs)
-            const currentPath = location.pathname;
+            const currentPath = effectivePath;
             const isActive =
               currentPath === item.path ||
               (item.id === 'survey-jobs' && (currentPath.startsWith('/admin/jobs') || currentPath.startsWith('/admin/survey-jobs') || currentPath.startsWith('/superadmin/jobs'))) ||
@@ -294,7 +300,12 @@ export const Sidebar = ({ isOpen, onClose }) => {
                 key={item.id}
                 to={item.path}
                 title={item.name}
-                className={`group relative flex items-center min-h-[44px] rounded-xl text-xs font-semibold transition-all duration-200 px-3 py-2.5 ${isActive
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    setPendingNav(item.path === location.pathname ? null : { from: location.pathname, to: item.path });
+                  }
+                }}
+                className={`group relative flex items-center min-h-[44px] rounded-xl text-xs font-semibold transition-colors duration-75 px-3 py-2.5 ${isActive
                   ? 'bg-[#0B1F4D] text-white shadow-md shadow-[#0B1F4D]/25 font-bold'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-[#0B1F4D]'
                   }`}

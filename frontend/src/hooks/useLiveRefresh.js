@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
+import { API_CACHE_UPDATED_EVENT } from '../api/apiClient';
 
 export const LIVE_MUTATION_EVENT = 'njs_data_mutated';
 
@@ -92,6 +93,7 @@ export function useLiveRefresh(
     if (refreshOnFocus) window.addEventListener('focus', handleFocus);
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener(LIVE_MUTATION_EVENT, handleMutation);
+    window.addEventListener(API_CACHE_UPDATED_EVENT, handleMutation);
 
     const pollTimer = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
@@ -110,6 +112,7 @@ export function useLiveRefresh(
       if (refreshOnFocus) window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener(LIVE_MUTATION_EVENT, handleMutation);
+      window.removeEventListener(API_CACHE_UPDATED_EVENT, handleMutation);
       clearInterval(pollTimer);
       clearInterval(labelTimer);
     };
