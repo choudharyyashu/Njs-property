@@ -56,6 +56,7 @@ describe('Phase 4 — Frontend Sent Email Visibility & Manual Lead Mapping', () 
     assert.ok(!sanitized.toLowerCase().includes('onerror='));
     assert.ok(!sanitized.toLowerCase().includes('javascript:'));
     assert.ok(!sanitized.includes('secret.jwt.12345'));
+    assert.ok(sanitized.includes('pointer-events: none !important'));
     assert.ok(sanitized.includes('<p>Hello</p>'));
   });
 

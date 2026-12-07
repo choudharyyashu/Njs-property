@@ -357,6 +357,15 @@ const LeadRowActions = ({
     );
 };
 
+const getSourceBadgeColor = (val) => {
+  if (val === 'Website') return 'bg-blue-50 text-blue-700 border-blue-200';
+  if (val === 'Referral') return 'bg-purple-50 text-purple-700 border-purple-200';
+  if (val === 'Google Ads') return 'bg-slate-100 text-slate-700 border-slate-200';
+  if (val === 'Partner') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+  if (val === 'Expert Witness form') return 'bg-rose-50 text-rose-700 border-rose-200';
+  return 'bg-slate-100 text-slate-700 border-slate-200';
+};
+
 const LeadTableRow = React.memo(({
   row,
   navigate,
@@ -1153,15 +1162,6 @@ export const AdminLeadsPage = () => {
     return sortedLeads.slice(start, start + pageSize);
   }, [serverMeta, sortedLeads, effectivePage, pageSize]);
 
-  const getSourceBadgeColor = (val) => {
-    if (val === 'Website') return 'bg-blue-50 text-blue-700 border-blue-200';
-    if (val === 'Referral') return 'bg-purple-50 text-purple-700 border-purple-200';
-    if (val === 'Google Ads') return 'bg-slate-100 text-slate-700 border-slate-200';
-    if (val === 'Partner') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-    if (val === 'Expert Witness form') return 'bg-rose-50 text-rose-700 border-rose-200';
-    return 'bg-slate-100 text-slate-700 border-slate-200';
-  };
-
   return (
     <div className="p-4 sm:p-6 w-full max-w-[1800px] mx-auto space-y-6 pb-12">
       {/* Page Header */}
@@ -1868,18 +1868,18 @@ export const AdminLeadsPage = () => {
             </div>
             <div className="p-5 overflow-y-auto space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Reference / Lead ID</span>
-                  <span className="font-mono font-bold text-slate-800">
+                  <span className="font-mono font-bold text-slate-800 break-all block">
                     {viewingSentEmail.reference || '—'}
                     {viewingSentEmail.leadId ? ` (Lead #${viewingSentEmail.leadId})` : ''}
                   </span>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Template</span>
                   <span className="font-mono text-slate-700 break-all">{viewingSentEmail.templateKey}</span>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Status</span>
                   {(() => {
                     const b = getEmailStatusBadge(viewingSentEmail.status, viewingSentEmail.rawStatus);
