@@ -41,16 +41,20 @@ export function maskSensitiveHtmlTokens(html = '') {
     .replace(/(\/(?:activate|reset-password)\/)([A-Za-z0-9._-]{12,})/gi, '$1***MASKED***');
 }
 
+const PREVIEW_NON_NAV_STYLE =
+  '<style>a, button, form { pointer-events: none !important; cursor: default !important; }</style>';
+
 export function sanitizeEmailPreviewHtml(html = '') {
   if (!html) return '';
   const masked = maskSensitiveHtmlTokens(html);
-  if (typeof window !== 'undefined' && DOMPurify && typeof DOMPurify.sanitize === 'function') {
-    return DOMPurify.sanitize(masked);
-  }
-  return masked
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript\s*:/gi, 'blocked:');
+  const cleaned =
+    typeof window !== 'undefined' && DOMPurify && typeof DOMPurify.sanitize === 'function'
+      ? DOMPurify.sanitize(masked)
+      : masked
+          .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+          .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+          .replace(/javascript\s*:/gi, 'blocked:');
+  return cleaned ? `${PREVIEW_NON_NAV_STYLE}${cleaned}` : '';
 }
 
 export function formatLondonEmailDateTime(iso) {

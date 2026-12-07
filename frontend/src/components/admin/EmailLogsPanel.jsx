@@ -316,27 +316,27 @@ export function EmailLogsPanel() {
 
             <div className="p-5 overflow-y-auto space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Template</span>
                   <span className="font-mono font-semibold text-slate-800 break-all">{viewingLog.templateKey}</span>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Lead / Reference</span>
-                  <span className="font-mono font-bold text-slate-800">
+                  <span className="font-mono font-bold text-slate-800 break-all block">
                     {viewingLog.reference || '—'}
                     {viewingLog.leadId ? ` (Lead #${viewingLog.leadId})` : ''}
                   </span>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Status</span>
                   {(() => {
                     const b = getEmailStatusBadge(viewingLog.status, viewingLog.rawStatus);
                     return <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${b.className}`}>{b.label}</span>;
                   })()}
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Provider</span>
-                  <span className="font-mono text-slate-700">{viewingLog.provider || '—'}</span>
+                  <span className="font-mono text-slate-700 break-all">{viewingLog.provider || '—'}</span>
                 </div>
               </div>
 

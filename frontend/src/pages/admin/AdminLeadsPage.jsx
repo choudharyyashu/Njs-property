@@ -1868,18 +1868,18 @@ export const AdminLeadsPage = () => {
             </div>
             <div className="p-5 overflow-y-auto space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Reference / Lead ID</span>
-                  <span className="font-mono font-bold text-slate-800">
+                  <span className="font-mono font-bold text-slate-800 break-all block">
                     {viewingSentEmail.reference || '—'}
                     {viewingSentEmail.leadId ? ` (Lead #${viewingSentEmail.leadId})` : ''}
                   </span>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Template</span>
                   <span className="font-mono text-slate-700 break-all">{viewingSentEmail.templateKey}</span>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Status</span>
                   {(() => {
                     const b = getEmailStatusBadge(viewingSentEmail.status, viewingSentEmail.rawStatus);
