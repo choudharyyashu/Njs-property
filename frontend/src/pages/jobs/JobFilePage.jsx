@@ -1419,13 +1419,27 @@ export const JobFilePage = () => {
         onClose={() => setSendTermsOpen(false)}
         job={{
           id: job.id,
+          dbId: job.id,
           jobNo: job.reference,
           customer: job.clientName,
           customerEmail: job.clientEmail,
+          customerPhone: job.clientPhone || '',
           property: job.propertyAddress,
+          postcode: job.postcode || '',
           surveyType: job.serviceType,
+          surveyor: job.surveyor?.name || '',
+          quote: latestQuote
+            ? {
+                baseFee: Number(latestQuote.baseFee || 0),
+                totalAmount: Number(latestQuote.totalAmount || 0),
+              }
+            : null,
+          totalAmount: latestQuote ? Number(latestQuote.totalAmount || 0) : job.totalAmount,
+          terms: job.terms || [],
+          latestTerm,
+          accessNotes: job.accessInstructions || job.clientAccessNote || '',
         }}
-        onSent={async () => {
+        onTermsSent={async () => {
           setSendTermsOpen(false);
           await loadJobFile();
           triggerLiveRefresh();
