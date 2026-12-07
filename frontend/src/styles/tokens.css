@@ -1,0 +1,157 @@
+/**
+ * UK Property Surveying Website Design Tokens
+ * Master Specification Part 3.2 Palette & Spacing Baseline
+ * Enhanced with Premium Glassmorphism, Architectural Shadows & Subtle Gold
+ */
+
+:root {
+  /* Brand Colours */
+  --color-primary-navy: #142A43;
+  --color-primary-dark: #0A1624;
+  --color-primary-deep: #060E18;
+  --color-primary-light: #1E3E63;
+  --color-primary-surface: #244874;
+
+  --color-silver-grey: #AEB7C2;
+  --color-silver-light: #E2E8F0;
+  --color-silver-medium: #CBD5E1;
+  --color-silver-dark: #64748B;
+
+  --color-white: #FFFFFF;
+  --color-light-grey: #F8FAFC;
+  --color-light-grey-alt: #F1F5F9;
+
+  --color-main-text: #1E293B;
+  --color-muted-text: #475569;
+  --color-light-text: #64748B;
+
+  /* Replaced Gold Accent with Architectural Navy/Steel Palette */
+  --color-accent-gold: #142A43;
+  --color-accent-gold-light: #F1F5F9;
+  --color-accent-gold-hover: #0A1624;
+  --color-accent-gold-soft: rgba(20, 42, 67, 0.08);
+  --color-accent-gold-border: rgba(20, 42, 67, 0.18);
+
+  /* Feedback */
+  --color-success: #15803D;
+  --color-success-bg: #F0FDF4;
+  --color-success-border: #BBF7D0;
+
+  --color-danger: #B91C1C;
+  --color-danger-bg: #FEF2F2;
+  --color-danger-border: #FECACA;
+
+  --color-warning: #B45309;
+  --color-warning-bg: #FFFBEB;
+  --color-warning-border: #FDE68A;
+
+  --color-border-subtle: #E2E8F0;
+  --color-border-medium: #CBD5E1;
+  --color-border-dark: #334155;
+
+  /* Glassmorphic Tokens */
+  --glass-bg-dark: rgba(10, 22, 36, 0.78);
+  --glass-bg-card: rgba(255, 255, 255, 0.94);
+  --glass-bg-translucent: rgba(255, 255, 255, 0.08);
+  --glass-bg-hover: rgba(255, 255, 255, 0.14);
+  --glass-border-light: rgba(255, 255, 255, 0.18);
+  --glass-border-gold: rgba(212, 175, 55, 0.3);
+  --glass-blur-sm: blur(8px);
+  --glass-blur-md: blur(14px);
+  --glass-blur-lg: blur(20px);
+
+  /* Gradients */
+  --gradient-navy-hero: linear-gradient(135deg, rgba(6, 14, 24, 0.92) 0%, rgba(10, 22, 36, 0.84) 50%, rgba(20, 42, 67, 0.78) 100%);
+  --gradient-navy-dark: linear-gradient(180deg, #0A1624 0%, #142A43 100%);
+  --gradient-gold: linear-gradient(135deg, #1E3E63 0%, #142A43 100%);
+  --gradient-card-overlay: linear-gradient(180deg, rgba(10, 22, 36, 0) 30%, rgba(10, 22, 36, 0.85) 100%);
+
+  /* Typography */
+  --font-family-serif: 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif;
+  --font-family-base: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-family-heading: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  /* Architectural Luxury Palette */
+  --color-midnight-canvas: #060B13;
+  --color-midnight-surface: #0A1322;
+  --color-midnight-card: #0E1A2D;
+  --color-glass-card: rgba(14, 26, 45, 0.72);
+  --color-glass-card-hover: rgba(20, 36, 62, 0.85);
+  --color-glass-border: rgba(255, 255, 255, 0.14);
+  --color-glass-border-subtle: rgba(255, 255, 255, 0.08);
+  --color-glass-badge: rgba(255, 255, 255, 0.12);
+  --color-glass-pill-bg: rgba(255, 255, 255, 0.10);
+  --color-glass-pill-border: rgba(255, 255, 255, 0.22);
+  --color-luxury-gold: #C5A880;
+
+  --font-size-xs: 0.75rem;     /* 12px */
+  --font-size-sm: 0.875rem;    /* 14px */
+  --font-size-base: 1rem;       /* 16px */
+  --font-size-md: 1.125rem;    /* 18px */
+  --font-size-lg: 1.25rem;     /* 20px */
+  --font-size-xl: 1.5rem;      /* 24px */
+  --font-size-2xl: 1.875rem;   /* 30px */
+  --font-size-3xl: 2.25rem;    /* 36px */
+  --font-size-4xl: 2.75rem;    /* 44px */
+  --font-size-5xl: 3.25rem;    /* 52px */
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+
+  --line-height-tight: 1.15;
+  --line-height-snug: 1.35;
+  --line-height-normal: 1.6;
+  --line-height-relaxed: 1.75;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  /* Borders & Radius */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 9999px;
+
+  /* Elevated Shadows */
+  --shadow-sm: 0 1px 3px 0 rgba(10, 22, 36, 0.06);
+  --shadow-md: 0 4px 6px -1px rgba(10, 22, 36, 0.08), 0 2px 4px -2px rgba(10, 22, 36, 0.04);
+  --shadow-lg: 0 12px 24px -4px rgba(10, 22, 36, 0.1), 0 4px 6px -2px rgba(10, 22, 36, 0.04);
+  --shadow-xl: 0 24px 38px -6px rgba(10, 22, 36, 0.16), 0 8px 12px -4px rgba(10, 22, 36, 0.06);
+  --shadow-gold: 0 4px 14px rgba(20, 42, 67, 0.25);
+
+  /* Layout Containers */
+  --container-max-width: 1260px;
+  --container-narrow-width: 920px;
+  --container-padding: 1.25rem;
+
+  /* Transitions */
+  --transition-fast: 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-normal: 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-slow: 500ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Accessibility Focus Ring */
+  --focus-ring: 0 0 0 3px rgba(20, 42, 67, 0.25);
+  --focus-ring-outline: 2px solid var(--color-primary-navy);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --container-padding: 2.5rem;
+  }
+}

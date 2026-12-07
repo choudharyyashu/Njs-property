@@ -1,0 +1,2117 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  X,
+  Phone,
+  Mail,
+  MapPin,
+  Clock,
+  Plus,
+  AlertTriangle,
+  CheckCircle2,
+  PhoneCall,
+  PhoneIncoming,
+  PhoneOutgoing,
+  ShieldAlert,
+  User,
+  Building,
+  Check,
+  Copy,
+  Receipt,
+  Briefcase,
+  ShieldCheck,
+  Tag,
+  FileText,
+  MessageSquare,
+  History,
+  Archive,
+  Trash2,
+  Pencil,
+} from 'lucide-react';
+import { useClientProfiles } from '../../data/clientProfiles';
+import { useToast } from '../ToastContext';
+import { useAuth } from '../../auth/AuthContext';
+import { adminCrmAndLeadsApi } from '../../api/adminApi';
+import { AdminStageTracker } from './AdminStageTracker';
+import { useLiveRefresh, triggerLiveRefresh } from '../../hooks/useLiveRefresh';
+
+export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, initialTab = 'overview', asPage = false }) => {
+  const navigate = useNavigate();
+  const { addToast } = useToast();
+  const { user } = useAuth();
+  const { profiles, addCallLog, addComplaint, updateComplaint } = useClientProfiles();
+
+  const currentAdminName =
+    user?.name ||
+    [user?.firstName, user?.lastName].filter(Boolean).join(' ') ||
+    '';
+
+  const [activeTab, setActiveTab] = useState(initialTab); // 'overview', 'calls', 'complaints', 'quotes', 'documents'
+  const [isAddingCall, setIsAddingCall] = useState(false);
+  const [isAddingNote, setIsAddingNote] = useState(false);
+  const [noteForm, setNoteForm] = useState({ title: '', body: '' });
+  const [isSavingNote, setIsSavingNote] = useState(false);
+  const [isAddingComplaint, setIsAddingComplaint] = useState(false);
+  const [resolvingComplaintId, setResolvingComplaintId] = useState(null);
+  const [resolutionText, setResolutionText] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [clientFile, setClientFile] = useState(null);
+  const [isLoadingFile, setIsLoadingFile] = useState(false);
+  const [clientActionModal, setClientActionModal] = useState(null); // null | 'archive' | 'delete'
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
+  const [isProcessingClientAction, setIsProcessingClientAction] = useState(false);
+  const [editDetailsOpen, setEditDetailsOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '' });
+  const [isSavingDetails, setIsSavingDetails] = useState(false);
+
+  // Keep activeTab in sync when initialTab changes on open
+  React.useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab, isOpen]);
+
+  const fetchClientFile = React.useCallback(async () => {
+    const emailParam = clientEmail || lead?.customerEmail || lead?.email || '';
+    const leadParam = lead?.dbId || (typeof lead?.id === 'number' ? lead.id : null);
+    const jobParam = jobId || null;
+    if (!emailParam && !leadParam && !jobParam) return;
+    setIsLoadingFile(true);
+    try {
+      const res = await adminCrmAndLeadsApi.getClientFile({
+        email: emailParam || undefined,
+        leadId: leadParam || undefined,
+        jobId: jobParam || undefined,
+      });
+      const payload = res?.data || res;
+      if (payload) {
+        setClientFile(payload);
+      }
+    } catch {
+      // Fallback to local/lead props if endpoint is unavailable
+    } finally {
+      setIsLoadingFile(false);
+    }
+  }, [clientEmail, lead?.customerEmail, lead?.email, lead?.dbId, lead?.id, jobId]);
+
+  React.useEffect(() => {
+    if (!asPage && isOpen) {
+      const params = new URLSearchParams();
+      const emailParam = clientEmail || lead?.customerEmail || lead?.email || '';
+      const leadParam = lead?.dbId || (typeof lead?.id === 'number' ? lead.id : null);
+      if (emailParam) params.set('email', emailParam);
+      if (leadParam) params.set('leadId', String(leadParam));
+      if (jobId) params.set('jobId', String(jobId));
+      if (initialTab && initialTab !== 'overview') params.set('tab', initialTab);
+      onClose?.();
+      navigate(`/admin/client-file${params.toString() ? `?${params.toString()}` : ''}`);
+    }
+  }, [asPage, isOpen, clientEmail, lead?.customerEmail, lead?.email, lead?.dbId, lead?.id, jobId, initialTab, onClose, navigate]);
+
+  React.useEffect(() => {
+    if (isOpen && asPage) {
+      fetchClientFile();
+    } else if (!isOpen) {
+      setClientFile(null);
+    }
+  }, [isOpen, asPage, fetchClientFile]);
+
+  useLiveRefresh(fetchClientFile, {
+    enabled: Boolean(isOpen && asPage),
+    intervalMs: 30000,
+  });
+
+  // Form states for new Call Note
+  const [callForm, setCallForm] = useState({
+    direction: 'Inbound',
+    staff: currentAdminName,
+    duration: '5 mins',
+    subject: '',
+    notes: '',
+  });
+
+  // Form states for new Complaint
+  const [complaintForm, setComplaintForm] = useState({
+    category: 'Report Delivery Delay',
+    severity: 'Medium',
+    subject: '',
+    description: '',
+    assignedTo: currentAdminName,
+  });
+
+  if (!isOpen) return null;
+
+  // Retrieve client profile or fallback to lead's real information
+  const existingProfile = clientEmail ? profiles[clientEmail] : null;
+  const apiClient = clientFile?.client;
+  const apiLeads = clientFile?.leads || [];
+  const apiJobs = clientFile?.jobs || [];
+  const apiQuotes = clientFile?.quotes || [];
+  const apiCallLogs = clientFile?.callLogs || [];
+  const apiComplaints = clientFile?.complaints || [];
+  const apiMessages = clientFile?.messages || [];
+  const apiDocuments = clientFile?.documents || [];
+  const apiEmails = clientFile?.emails || [];
+  const apiTimeline = clientFile?.activityTimeline || [];
+
+  const requestedLeadId = lead?.dbId || (typeof lead?.id === 'number' ? lead.id : null);
+  const requestedJobId = jobId || null;
+  const primaryLead = (requestedLeadId ? apiLeads.find((l) => l.id === requestedLeadId) : null) || apiLeads[0] || null;
+  const primaryJob = (requestedJobId ? apiJobs.find((j) => j.id === requestedJobId) : null) || apiJobs[0] || null;
+  const primaryLeadId = primaryLead?.id || requestedLeadId || null;
+  const primaryJobId = primaryJob?.id || requestedJobId || null;
+
+  const resolvedEmail = apiClient?.email || clientEmail || existingProfile?.email || lead?.customerEmail || '';
+  const emailLocalPart = resolvedEmail && resolvedEmail.includes('@') ? resolvedEmail.split('@')[0] : '';
+  const cleanDisplayName = (val) => {
+    const s = String(val || '').trim();
+    return s && s.toLowerCase() !== 'client' && s.toLowerCase() !== 'unnamed client' ? s : '';
+  };
+  const hasExplicitName = Boolean(cleanDisplayName(lead?.customerName) || cleanDisplayName(lead?.name));
+  const resolvedClientName =
+    isLoadingFile && !clientFile && !hasExplicitName
+      ? ''
+      : cleanDisplayName(apiClient?.name) ||
+        cleanDisplayName(primaryLead?.clientName) ||
+        cleanDisplayName(primaryJob?.clientName) ||
+        cleanDisplayName(existingProfile?.name) ||
+        cleanDisplayName(lead?.customerName) ||
+        cleanDisplayName(lead?.name) ||
+        emailLocalPart ||
+        '';
+
+  const parseQuoteAmount = (q) => {
+    if (!q) return null;
+    const raw = q.totalAmount ?? q.totalFee ?? q.fee ?? q.baseFee ?? q.amount;
+    if (raw === null || raw === undefined || raw === '') return null;
+    const n = Number(String(raw).replace(/[^0-9.-]/g, ''));
+    return Number.isFinite(n) ? n : null;
+  };
+  const formatQuoteMoney = (val) => (val === null || val === undefined ? '—' : `£${val.toFixed(2)}`);
+
+  const paidOrAcceptedQuotes = apiQuotes.filter((q) => {
+    const st = String(q.status || '').toUpperCase();
+    return st === 'PAID' || st === 'ACCEPTED';
+  });
+  const totalSettledAmount =
+    apiQuotes.length > 0
+      ? paidOrAcceptedQuotes.reduce((sum, q) => sum + (parseQuoteAmount(q) ?? 0), 0)
+      : null;
+
+  const client = {
+    id:
+      apiClient?.id ||
+      existingProfile?.id ||
+      (lead?.ref || lead?.id ? `CLT-${String(lead.id).replace(/[^0-9]/g, '').slice(-4) || '1001'}` : 'CLT-1001'),
+    name: resolvedClientName,
+    email: resolvedEmail,
+    phone: apiClient?.phone || existingProfile?.phone || lead?.customerPhone || lead?.phone || '',
+    address:
+      apiClient?.address ||
+      apiJobs[0]?.propertyAddress ||
+      apiLeads[0]?.propertyAddress ||
+      apiQuotes[0]?.propertyAddress ||
+      (apiLeads[0]?.postcode && apiLeads[0].postcode !== 'N/A' ? `Postcode: ${apiLeads[0].postcode}` : '') ||
+      (apiQuotes[0]?.postcode && apiQuotes[0].postcode !== 'N/A' ? `Postcode: ${apiQuotes[0].postcode}` : '') ||
+      existingProfile?.address ||
+      (lead?.property ? `${lead.property}${lead.location ? ', ' + lead.location : ''}` : lead?.address || ''),
+    clientType: existingProfile?.clientType || 'Residential Survey Client',
+    status: existingProfile?.status || 'Active Client',
+    totalSpent:
+      totalSettledAmount !== null
+        ? formatQuoteMoney(totalSettledAmount)
+        : existingProfile?.totalSpent ||
+          (lead?.estimatedValue !== undefined && lead?.estimatedValue !== null && !String(lead.estimatedValue).toLowerCase().includes('pending')
+            ? String(lead.estimatedValue)
+            : '—'),
+    activeJobs: apiJobs.length > 0 ? apiJobs.map((j) => j.jobRef || `JOB-${j.id}`) : existingProfile?.activeJobs || (lead?.id ? [lead.id] : []),
+  };
+
+  const profileKey = client.email || (lead?.id ? String(lead.id) : 'unassigned');
+
+  const mappedDbCalls = apiCallLogs.map((c) => ({
+    id: `db-call-${c.id}`,
+    direction: 'Inbound',
+    staff: c.handlerName || 'Admin',
+    duration: c.durationMinutes ? `${c.durationMinutes} mins` : '—',
+    subject: c.callerName ? `Call with ${c.callerName}` : 'Telephone Call',
+    notes: c.summary,
+    timestamp: c.createdAt ? new Date(c.createdAt).toLocaleString('en-GB') : '',
+    tags: ['Call Log', 'DB'],
+  }));
+
+  const mappedDbComplaints = apiComplaints.map((c) => ({
+    id: c.id,
+    category: c.category || 'GENERAL',
+    severity: c.severity || 'MEDIUM',
+    status: c.status === 'RESOLVED' ? 'Resolved' : c.status === 'OPEN' ? 'Open' : c.status,
+    subject: c.title,
+    description: c.description,
+    assignedTo: 'Admin',
+    loggedAt: c.createdAt ? new Date(c.createdAt).toLocaleString('en-GB') : '',
+    resolvedAt: c.resolvedAt ? new Date(c.resolvedAt).toLocaleString('en-GB') : null,
+    resolutionNotes: c.resolutionNotes || '',
+    isDb: true,
+  }));
+
+  const calls = clientFile ? mappedDbCalls : existingProfile?.calls || [];
+  const complaints = clientFile ? mappedDbComplaints : existingProfile?.complaints || [];
+
+  const openComplaintsCount = complaints.filter(
+    (c) => c.status === 'Open' || c.status === 'Under Investigation'
+  ).length;
+
+  const handleCopy = (text, label) => {
+    navigator.clipboard?.writeText(text);
+    addToast({
+      type: 'info',
+      title: 'Copied to Clipboard',
+      message: `${label} copied: ${text}`,
+    });
+  };
+
+  const handleCreateCall = async (e) => {
+    e.preventDefault();
+    if (!callForm.notes.trim()) return;
+
+    const durationMins = parseInt(String(callForm.duration || '').replace(/[^0-9]/g, ''), 10) || null;
+    try {
+      await adminCrmAndLeadsApi.addCallLog({
+        leadId: primaryLeadId,
+        jobId: primaryJobId,
+        callerName: client.name || client.email || 'Client',
+        summary: callForm.subject.trim()
+          ? `${callForm.subject.trim()}: ${callForm.notes.trim()}`
+          : callForm.notes.trim(),
+        durationMinutes: durationMins,
+      });
+      await fetchClientFile();
+      triggerLiveRefresh();
+    } catch {
+      addCallLog(profileKey, {
+        clientName: client.name,
+        clientPhone: client.phone,
+        clientAddress: client.address,
+        direction: callForm.direction,
+        staff: callForm.staff,
+        duration: callForm.duration,
+        subject: callForm.subject.trim() || `${callForm.direction} Telephone Call`,
+        notes: callForm.notes.trim(),
+        tags: ['Call Log', callForm.direction],
+      });
+    }
+
+    setCallForm({
+      direction: 'Inbound',
+      staff: currentAdminName,
+      duration: '5 mins',
+      subject: '',
+      notes: '',
+    });
+    setIsAddingCall(false);
+
+    addToast({
+      type: 'success',
+      title: 'Call Note Recorded',
+      message: `Call log with ${client.name || 'client'} has been saved.`,
+    });
+  };
+
+  const handleCreateNote = async (e) => {
+    e.preventDefault();
+    if (!noteForm.body.trim() || isSavingNote) return;
+    setIsSavingNote(true);
+    try {
+      await adminCrmAndLeadsApi.addClientNote({
+        leadId: primaryLeadId,
+        jobId: primaryJobId,
+        title: noteForm.title.trim() || undefined,
+        note: noteForm.body.trim(),
+      });
+      await fetchClientFile();
+      triggerLiveRefresh();
+      setNoteForm({ title: '', body: '' });
+      setIsAddingNote(false);
+      addToast({
+        type: 'success',
+        title: 'Private Note Added',
+        message: `Internal note saved to ${client.name}'s activity timeline (hidden from customer).`,
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Could Not Save Note',
+        message: err?.response?.data?.message || err?.message || 'Failed to save internal note.',
+      });
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
+  const handleCreateComplaint = async (e) => {
+    e.preventDefault();
+    if (!complaintForm.description.trim()) return;
+
+    try {
+      await adminCrmAndLeadsApi.addComplaint({
+        leadId: primaryLeadId,
+        jobId: primaryJobId,
+        title: complaintForm.subject.trim() || `${complaintForm.category} Issue`,
+        category: complaintForm.category,
+        severity: String(complaintForm.severity || 'MEDIUM').toUpperCase(),
+        description: complaintForm.description.trim(),
+      });
+      await fetchClientFile();
+      triggerLiveRefresh();
+    } catch {
+      addComplaint(profileKey, {
+        clientName: client.name,
+        clientPhone: client.phone,
+        clientAddress: client.address,
+        category: complaintForm.category,
+        severity: complaintForm.severity,
+        status: 'Open',
+        subject: complaintForm.subject.trim() || `${complaintForm.category} Issue`,
+        description: complaintForm.description.trim(),
+        assignedTo: complaintForm.assignedTo,
+      });
+    }
+
+    setComplaintForm({
+      category: 'Report Delivery Delay',
+      severity: 'Medium',
+      subject: '',
+      description: '',
+      assignedTo: currentAdminName,
+    });
+    setIsAddingComplaint(false);
+
+    addToast({
+      type: 'warning',
+      title: 'Complaint Formally Logged',
+      message: `Complaint ticket registered for ${client.name || 'client'}.`,
+    });
+  };
+
+  const handleResolveComplaint = async (complaintId) => {
+    if (!resolutionText.trim()) return;
+
+    try {
+      await adminCrmAndLeadsApi.resolveComplaint(complaintId, resolutionText.trim());
+      await fetchClientFile();
+      triggerLiveRefresh();
+    } catch {
+      updateComplaint(profileKey, complaintId, {
+        status: 'Resolved',
+        resolutionNotes: resolutionText.trim(),
+      });
+    }
+
+    setResolvingComplaintId(null);
+    setResolutionText('');
+
+    addToast({
+      type: 'success',
+      title: 'Complaint Resolved',
+      message: `Complaint ticket ${complaintId} marked as Resolved.`,
+    });
+  };
+
+  const filteredCalls = calls.filter((c) => {
+    if (!searchQuery) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      c.subject?.toLowerCase().includes(q) ||
+      c.notes?.toLowerCase().includes(q) ||
+      c.staff?.toLowerCase().includes(q)
+    );
+  });
+
+  const getInitials = (name) => {
+    if (!name) return 'CL';
+    return name
+      .split(' ')
+      .map((part) => part[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+  };
+
+  if (!isOpen || !asPage) return null;
+
+  return (
+    <div className={asPage ? 'p-4 sm:p-6 max-w-7xl mx-auto space-y-5' : 'fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200'}>
+      {asPage && (
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => onClose?.()}
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-600 hover:text-[#0B1F4D] cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back
+          </button>
+          <span className="text-xs font-semibold text-slate-500">Full Client File View</span>
+        </div>
+      )}
+      <div className={asPage ? 'bg-white rounded-3xl shadow-sm border border-slate-200/80 w-full overflow-hidden flex flex-col' : 'bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-4xl overflow-hidden flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-200'}>
+        
+        {/* ================= HEADER SECTION ================= */}
+        <div className="bg-[#0B1F4D] text-white p-5 sm:p-6 shrink-0 relative overflow-hidden">
+          {/* Subtle background glow */}
+          <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+
+          {/* Top Bar: Avatar, Names, Badges, and Close Button */}
+          <div className="flex items-start justify-between gap-4 relative z-10">
+            <div className="flex items-start gap-4">
+              {/* Client Avatar with gradient and ring */}
+              <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-extrabold text-lg shadow-md ring-2 ring-white/20 shrink-0">
+                {getInitials(client.name)}
+              </div>
+
+              {/* Client Name & High-level Badges */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h2 className="text-xl font-bold tracking-tight text-white leading-tight">
+                    {isLoadingFile && !client.name ? 'Loading client...' : client.name || 'Unnamed Client'}
+                  </h2>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/15 text-slate-100 border border-white/10">
+                    {client.clientType || 'Residential Client'}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    {client.status || 'Active Client'}
+                  </span>
+                </div>
+
+                {/* Contact Pill Row */}
+                <div className="flex items-center gap-2.5 pt-1.5 text-xs text-slate-200 flex-wrap">
+                  {client.email && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(client.email, 'Email')}
+                      title="Click to copy email"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors cursor-pointer text-[11px]"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-blue-300" />
+                      <span className="font-mono">{client.email}</span>
+                      <Copy className="w-2.5 h-2.5 text-slate-400 opacity-70" />
+                    </button>
+                  )}
+
+                  {client.phone && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(client.phone, 'Phone number')}
+                      title="Click to copy phone"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors cursor-pointer text-[11px]"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-emerald-300" />
+                      <span>{client.phone}</span>
+                      <Copy className="w-2.5 h-2.5 text-slate-400 opacity-70" />
+                    </button>
+                  )}
+
+                  {client.address && (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 text-[11px] max-w-xs truncate">
+                      <MapPin className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                      <span className="truncate">{client.address}</span>
+                    </div>
+                  )}
+
+                  {client.clientType === 'COMPANY' && client.clientCompanyName && (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/30 border border-indigo-300/30 text-indigo-100 text-[11px] font-bold">
+                      <Building className="w-3.5 h-3.5 shrink-0" />
+                      <span>Company: {client.clientCompanyName}</span>
+                    </div>
+                  )}
+
+                  {Array.isArray(client.additionalClients) && client.additionalClients.length > 0 && (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-300/30 text-emerald-100 text-[11px] font-bold">
+                      <User className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        +{client.additionalClients.length} Additional: {client.additionalClients.map((a) => a.name).join(', ')}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Admin-only Edit / Archive / Delete & Close Modal Buttons */}
+            <div className="flex items-center gap-2 shrink-0">
+              {user?.role === 'ADMIN' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditForm({
+                        name: client.name || '',
+                        phone: client.phone || '',
+                        email: client.email || '',
+                        propertyAddress: client.address || '',
+                        postcode: client.postcode || '',
+                        clientType: client.clientType || 'INDIVIDUAL',
+                        clientCompanyName: client.clientCompanyName || '',
+                        clientCompanyNumber: client.clientCompanyNumber || '',
+                        clientCompanyAddress: client.clientCompanyAddress || '',
+                        additionalClients: Array.isArray(client.additionalClients) ? client.additionalClients : [],
+                      });
+                      setEditDetailsOpen(true);
+                    }}
+                    title="Edit client & property details"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[11px] font-bold transition-all cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Edit Details</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteConfirmInput('');
+                      setClientActionModal('archive');
+                    }}
+                    title="Archive client / duplicate lead"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-100 text-[11px] font-bold transition-all cursor-pointer"
+                  >
+                    <Archive className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Archive</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteConfirmInput('');
+                      setClientActionModal('delete');
+                    }}
+                    title="Permanently delete client / test account"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-300/30 text-rose-100 text-[11px] font-bold transition-all cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Delete</span>
+                  </button>
+                </>
+              )}
+              <button
+                onClick={onClose}
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-all cursor-pointer shrink-0"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* ================= NAVIGATION TABS BAR ================= */}
+        <div className="bg-slate-50 border-b border-slate-200 px-5 sm:px-6 shrink-0 flex items-center justify-between gap-3 overflow-x-auto">
+          <div className="flex items-center gap-1 sm:gap-2 whitespace-nowrap">
+            {/* Tab 0: Overview */}
+            <button
+              onClick={() => setActiveTab('overview')}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
+                activeTab === 'overview'
+                  ? 'border-emerald-600 text-emerald-600'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Building
+                className={`w-4 h-4 ${
+                  activeTab === 'overview' ? 'text-emerald-600' : 'text-slate-400'
+                }`}
+              />
+              <span>Overview</span>
+            </button>
+
+            {/* Tab 1: Communication History (Calls & Messages) */}
+            <button
+              onClick={() => setActiveTab('calls')}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
+                activeTab === 'calls'
+                  ? 'border-[#2563EB] text-[#2563EB]'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <PhoneCall className={`w-4 h-4 ${activeTab === 'calls' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
+              <span>Communication History</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                  activeTab === 'calls'
+                    ? 'bg-blue-100 text-blue-700'
+                    : 'bg-slate-200 text-slate-600'
+                }`}
+              >
+                {calls.length + apiMessages.length}
+              </span>
+            </button>
+
+            {/* Tab 2: Complaints */}
+            <button
+              onClick={() => setActiveTab('complaints')}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
+                activeTab === 'complaints'
+                  ? 'border-rose-600 text-rose-600'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <AlertTriangle
+                className={`w-4 h-4 ${
+                  activeTab === 'complaints' ? 'text-rose-600' : 'text-slate-400'
+                }`}
+              />
+              <span>Complaints</span>
+              {openComplaintsCount > 0 ? (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500 text-white animate-pulse">
+                  {openComplaintsCount} Active
+                </span>
+              ) : (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                    activeTab === 'complaints'
+                      ? 'bg-rose-100 text-rose-700'
+                      : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {complaints.length}
+                </span>
+              )}
+            </button>
+
+            {/* Tab 3: Quotes */}
+            <button
+              onClick={() => setActiveTab('quotes')}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
+                activeTab === 'quotes'
+                  ? 'border-indigo-600 text-indigo-600'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Receipt
+                className={`w-4 h-4 ${
+                  activeTab === 'quotes' ? 'text-indigo-600' : 'text-slate-400'
+                }`}
+              />
+              <span>Quotes</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-200 text-slate-600">
+                {apiQuotes.length}
+              </span>
+            </button>
+
+            {/* Tab 4: Documents / Terms / Invoices */}
+            <button
+              onClick={() => setActiveTab('documents')}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
+                activeTab === 'documents'
+                  ? 'border-amber-600 text-amber-600'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <FileText
+                className={`w-4 h-4 ${
+                  activeTab === 'documents' ? 'text-amber-600' : 'text-slate-400'
+                }`}
+              />
+              <span>Docs / Terms / Invoices</span>
+            </button>
+
+            {/* Tab 5: Emails */}
+            <button
+              onClick={() => setActiveTab('emails')}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
+                activeTab === 'emails'
+                  ? 'border-sky-600 text-sky-600'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Mail className={`w-4 h-4 ${activeTab === 'emails' ? 'text-sky-600' : 'text-slate-400'}`} />
+              <span>Emails</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                  activeTab === 'emails' ? 'bg-sky-100 text-sky-700' : 'bg-slate-200 text-slate-600'
+                }`}
+              >
+                {apiEmails.length}
+              </span>
+            </button>
+
+            {/* Tab 6: Activity Timeline */}
+            <button
+              onClick={() => setActiveTab('timeline')}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
+                activeTab === 'timeline'
+                  ? 'border-violet-600 text-violet-600'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <History className={`w-4 h-4 ${activeTab === 'timeline' ? 'text-violet-600' : 'text-slate-400'}`} />
+              <span>Activity Timeline</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                  activeTab === 'timeline' ? 'bg-violet-100 text-violet-700' : 'bg-slate-200 text-slate-600'
+                }`}
+              >
+                {apiTimeline.length}
+              </span>
+            </button>
+          </div>
+
+          <div className="hidden sm:flex items-center text-xs text-slate-400 font-mono shrink-0">
+            {isLoadingFile ? (
+              <span className="text-blue-600 font-semibold">Syncing...</span>
+            ) : (
+              <>REF: <strong className="text-slate-700 ml-1 font-bold">{client.id}</strong></>
+            )}
+          </div>
+        </div>
+
+        {/* Admin Progress Tracker (Quote Requested -> Proposal Issued -> Terms -> Paid -> Booked -> Released) */}
+        <div className="px-5 sm:px-6 pt-4 bg-slate-50/40">
+          <AdminStageTracker clientFile={clientFile} title="Client Progress Tracker" />
+        </div>
+
+        {/* ================= CONTENT BODY ================= */}
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 bg-slate-50/40">
+          
+          {/* ================================================= */}
+          {/* TAB 1: CALL & COMMUNICATION NOTES                 */}
+          {/* ================================================= */}
+          {activeTab === 'calls' && (
+            <div className="space-y-4">
+              {/* Action Toolbar */}
+              <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between flex-wrap gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <PhoneCall className="w-4 h-4 text-[#2563EB]" />
+                    Call &amp; Telephone Discussion Logs
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Chronological record of inbound client queries, outbound updates, and staff notes.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddingCall(false);
+                      setIsAddingNote((prev) => !prev);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>{isAddingNote ? 'Close Note' : 'Add Note (Private)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddingNote(false);
+                      setIsAddingCall((prev) => !prev);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+                  >
+                    <PhoneCall className="w-3.5 h-3.5" />
+                    <span>{isAddingCall ? 'Close Call Form' : 'Log Call'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Form to add a simple private internal note */}
+              {isAddingNote && (
+                <form
+                  onSubmit={handleCreateNote}
+                  className="p-5 bg-amber-50/60 rounded-2xl border-2 border-amber-200 shadow-sm space-y-3 animate-in fade-in slide-in-from-top-3 duration-200"
+                >
+                  <div className="flex items-center justify-between pb-2 border-b border-amber-200/70">
+                    <span className="text-xs font-bold text-amber-950 uppercase tracking-wider flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-amber-700" />
+                      Add Internal Note (Private — Hidden From Customer)
+                    </span>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Note Title (optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Access update / Vendor key info / Internal reminder"
+                      value={noteForm.title}
+                      onChange={(e) => setNoteForm((p) => ({ ...p, title: e.target.value }))}
+                      className="w-full px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Internal Note *
+                    </label>
+                    <textarea
+                      rows="3"
+                      required
+                      placeholder="Write a private staff note (appears on Activity Timeline, never visible to customer)..."
+                      value={noteForm.body}
+                      onChange={(e) => setNoteForm((p) => ({ ...p, body: e.target.value }))}
+                      className="w-full p-3 bg-white border border-amber-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingNote(false)}
+                      className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSavingNote || !noteForm.body.trim()}
+                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                    >
+                      {isSavingNote ? 'Saving...' : 'Save Private Note'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Form to log new call note */}
+              {isAddingCall && (
+                <form
+                  onSubmit={handleCreateCall}
+                  className="p-5 bg-white rounded-2xl border-2 border-blue-200/90 shadow-sm space-y-4 animate-in fade-in slide-in-from-top-3 duration-200"
+                >
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <span className="text-xs font-bold text-[#0B1F4D] uppercase tracking-wider flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-[#2563EB]" />
+                      Record New Call Entry (Auto Timestamped)
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+                      {new Date().toLocaleDateString('en-GB')} at {new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Call Direction *
+                      </label>
+                      <select
+                        value={callForm.direction}
+                        onChange={(e) => setCallForm({ ...callForm, direction: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                      >
+                        <option value="Inbound">Inbound (Client called us)</option>
+                        <option value="Outbound">Outbound (We phoned client)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Logged By Staff Member *
+                      </label>
+                      <select
+                        value={callForm.staff}
+                        onChange={(e) => setCallForm({ ...callForm, staff: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                      >
+                        {currentAdminName ? (
+                          <option value={currentAdminName}>{currentAdminName} (Admin)</option>
+                        ) : (
+                          <option value="">Select staff member</option>
+                        )}
+                        <option value="NJS Operations Desk">NJS Operations Desk</option>
+                        <option value="Assigned Surveyor">Assigned Surveyor</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Call Duration
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 5 mins"
+                        value={callForm.duration}
+                        onChange={(e) => setCallForm({ ...callForm, duration: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Subject / Reason for Call
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Client called asking about surveyor arrival window"
+                      value={callForm.subject}
+                      onChange={(e) => setCallForm({ ...callForm, subject: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Call Discussion Notes &amp; Client Feedback *
+                    </label>
+                    <textarea
+                      rows="3"
+                      required
+                      placeholder="Detailed record of what the client said, questions raised, instructions given, and follow-up agreed..."
+                      value={callForm.notes}
+                      onChange={(e) => setCallForm({ ...callForm, notes: e.target.value })}
+                      className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingCall(false)}
+                      className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#162E6E] shadow-sm cursor-pointer"
+                    >
+                      Save Call Log
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Call history list */}
+              {calls.length === 0 ? (
+                <div className="p-10 text-center bg-white rounded-2xl border border-slate-200/90">
+                  <PhoneCall className="w-10 h-10 text-slate-300 mx-auto mb-2.5" />
+                  <p className="text-sm font-bold text-slate-800">No telephone call notes logged yet</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Click &quot;Log Call Note&quot; above to record an inbound or outbound call with {client.name}.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {calls.map((call) => (
+                    <div
+                      key={call.id}
+                      className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-slate-300 transition-all space-y-3"
+                    >
+                      {/* Top Header of Call Card */}
+                      <div className="flex items-center justify-between flex-wrap gap-2.5">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${
+                              call.direction === 'Inbound'
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200/80'
+                                : 'bg-blue-50 text-blue-800 border border-blue-200/80'
+                            }`}
+                          >
+                            {call.direction === 'Inbound' ? (
+                              <PhoneIncoming className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <PhoneOutgoing className="w-3.5 h-3.5 text-blue-600" />
+                            )}
+                            {call.direction} Call
+                          </span>
+
+                          <span className="text-sm font-bold text-slate-900">{call.subject}</span>
+                        </div>
+
+                        <div className="flex items-center gap-3 text-xs text-slate-500">
+                          <span className="flex items-center gap-1.5 font-medium text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60">
+                            <Clock className="w-3.5 h-3.5 text-slate-400" />
+                            {call.timestamp}
+                          </span>
+                          <span className="font-medium bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60">
+                            Duration: {call.duration}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Content of Note */}
+                      <div className="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70 text-xs text-slate-700 leading-relaxed font-normal">
+                        {call.notes}
+                      </div>
+
+                      {/* Footer of Call Card */}
+                      <div className="flex items-center justify-between text-xs text-slate-500 pt-1 flex-wrap gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Logged by:</span>
+                          <strong className="text-slate-800 font-semibold">{call.staff}</strong>
+                        </div>
+
+                        {call.tags && call.tags.length > 0 && (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {call.tags.map((tag, idx) => (
+                              <span
+                                key={idx}
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium border border-slate-200/60"
+                              >
+                                <Tag className="w-2.5 h-2.5 text-slate-400" />
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================================================= */}
+          {/* TAB 2: DEDICATED COMPLAINTS REGISTER              */}
+          {/* ================================================= */}
+          {activeTab === 'complaints' && (
+            <div className="space-y-4">
+              {/* Action Toolbar */}
+              <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between flex-wrap gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 text-rose-600" />
+                    Dedicated Client Complaints &amp; Escalations Log
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Formal record of client grievances, delay disputes, surveyor conduct, and resolution outcomes.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => setIsAddingComplaint(!isAddingComplaint)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isAddingComplaint ? 'Close Form' : 'Log New Complaint'}</span>
+                </button>
+              </div>
+
+              {/* Form to log complaint */}
+              {isAddingComplaint && (
+                <form
+                  onSubmit={handleCreateComplaint}
+                  className="p-5 bg-white rounded-2xl border-2 border-rose-200 shadow-sm space-y-4 animate-in fade-in slide-in-from-top-3 duration-200"
+                >
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <span className="text-xs font-bold text-rose-900 uppercase tracking-wider flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-600" />
+                      Register Formal Customer Complaint
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+                      {new Date().toLocaleDateString('en-GB')} at {new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Complaint Category *
+                      </label>
+                      <select
+                        value={complaintForm.category}
+                        onChange={(e) => setComplaintForm({ ...complaintForm, category: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                      >
+                        <option value="Report Delivery Delay">Report Delivery Delay</option>
+                        <option value="Valuation Discrepancy">Valuation Discrepancy</option>
+                        <option value="Surveyor Punctuality / Conduct">Surveyor Punctuality / Conduct</option>
+                        <option value="Booking Reschedule">Booking Reschedule</option>
+                        <option value="Quote Pricing Query">Quote Pricing Query</option>
+                        <option value="Access & Key Problem">Access &amp; Key Problem</option>
+                        <option value="General Dissatisfaction">General Dissatisfaction</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Severity Level *
+                      </label>
+                      <select
+                        value={complaintForm.severity}
+                        onChange={(e) => setComplaintForm({ ...complaintForm, severity: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                      >
+                        <option value="Low">Low (Informational query)</option>
+                        <option value="Medium">Medium (Discontent / Delay)</option>
+                        <option value="High">High (Threatening cancellation / legal)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Assigned Handler *
+                      </label>
+                      <select
+                        value={complaintForm.assignedTo}
+                        onChange={(e) => setComplaintForm({ ...complaintForm, assignedTo: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                      >
+                        {currentAdminName ? (
+                          <option value={currentAdminName}>{currentAdminName} (Admin Lead)</option>
+                        ) : (
+                          <option value="">Select handler</option>
+                        )}
+                        <option value="NJS Operations Desk">NJS Operations Desk</option>
+                        <option value="Assigned Surveyor">Assigned Surveyor</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Complaint Headline / Summary
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Brief headline e.g. Inspection slot moved without 24hr prior notice"
+                      value={complaintForm.subject}
+                      onChange={(e) => setComplaintForm({ ...complaintForm, subject: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Full Complaint Details (What the client said) *
+                    </label>
+                    <textarea
+                      rows="3"
+                      required
+                      placeholder="State exact grievances raised by the customer, time issues, or report accuracy disputes..."
+                      value={complaintForm.description}
+                      onChange={(e) => setComplaintForm({ ...complaintForm, description: e.target.value })}
+                      className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingComplaint(false)}
+                      className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 shadow-sm cursor-pointer"
+                    >
+                      Register Complaint
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Complaints List */}
+              {complaints.length === 0 ? (
+                <div className="p-10 text-center bg-white rounded-2xl border border-slate-200/90">
+                  <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2.5" />
+                  <p className="text-sm font-bold text-slate-800">Clean Service Record</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    No customer complaints or service disputes have been registered for {client.name}.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  {complaints.map((c) => (
+                    <div
+                      key={c.id}
+                      className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3 hover:border-slate-300 transition-all"
+                    >
+                      {/* Top Bar of Complaint Card */}
+                      <div className="flex items-center justify-between flex-wrap gap-2.5">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <span className="font-mono font-bold text-xs text-[#0B1F4D] bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/70">
+                            {c.id}
+                          </span>
+
+                          <span className="text-sm font-bold text-slate-900">{c.category}</span>
+
+                          {/* Severity badge */}
+                          <span
+                            className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${
+                              c.severity === 'High'
+                                ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                                : c.severity === 'Medium'
+                                ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                : 'bg-blue-100 text-blue-800 border border-blue-200'
+                            }`}
+                          >
+                            {c.severity} Severity
+                          </span>
+                        </div>
+
+                        {/* Status badge */}
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${
+                              c.status === 'Resolved'
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                : c.status === 'Under Investigation'
+                                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                : 'bg-rose-50 text-rose-800 border border-rose-200'
+                            }`}
+                          >
+                            {c.status === 'Resolved' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                            {c.status}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Complaint narrative */}
+                      <div className="bg-rose-50/40 p-3.5 rounded-xl border border-rose-100/80 text-xs text-slate-800 leading-relaxed">
+                        <div className="text-xs font-bold text-rose-950 mb-1">{c.subject}</div>
+                        <p className="text-slate-700">{c.description}</p>
+                      </div>
+
+                      {/* Resolution details if resolved */}
+                      {c.status === 'Resolved' && c.resolutionNotes && (
+                        <div className="bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-200/70 text-xs space-y-1.5">
+                          <div className="flex items-center justify-between font-bold text-emerald-950 text-xs">
+                            <span className="flex items-center gap-1.5">
+                              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                              Official Resolution Outcome:
+                            </span>
+                            <span className="font-mono text-slate-500 font-normal text-[11px]">{c.resolvedAt}</span>
+                          </div>
+                          <p className="text-slate-700 leading-relaxed">{c.resolutionNotes}</p>
+                        </div>
+                      )}
+
+                      {/* Action to resolve if open */}
+                      {c.status !== 'Resolved' && (
+                        <div className="pt-1">
+                          {resolvingComplaintId === c.id ? (
+                            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+                              <label className="block text-xs font-bold text-slate-800">
+                                Enter Resolution Summary &amp; Corrective Action Taken *
+                              </label>
+                              <textarea
+                                rows="2"
+                                placeholder="Explain how the grievance was resolved with the client (e.g. issued revised report, discount extended, apology call made)..."
+                                value={resolutionText}
+                                onChange={(e) => setResolutionText(e.target.value)}
+                                className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                              />
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setResolvingComplaintId(null)}
+                                  className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleResolveComplaint(c.id)}
+                                  className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer shadow-xs"
+                                >
+                                  Confirm Resolution
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResolvingComplaintId(c.id);
+                                setResolutionText('');
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 text-xs font-bold transition-colors cursor-pointer border border-slate-200/80"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>Mark as Resolved</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Footer Info */}
+                      <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
+                        <span>
+                          Logged on: <strong className="text-slate-700 font-mono">{c.loggedAt}</strong>
+                        </span>
+                        <span>
+                          Assigned to: <strong className="text-slate-700">{c.assignedTo}</strong>
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================================================= */}
+          {/* TAB 3: OVERVIEW & SURVEYS                         */}
+          {/* ================================================= */}
+          {activeTab === 'overview' && (
+            <div className="space-y-4">
+              {/* 3 Metric Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
+                  <div className="flex items-center justify-between text-slate-400 mb-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider">Account Classification</span>
+                    <User className="w-4 h-4 text-blue-500" />
+                  </div>
+                  <div className="text-sm font-bold text-[#0B1F4D] mt-1">{client.clientType}</div>
+                  <div className="text-xs text-slate-500 mt-0.5">UK Residential Registry</div>
+                </div>
+
+                <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
+                  <div className="flex items-center justify-between text-slate-400 mb-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider">Total Fees Settled</span>
+                    <Receipt className="w-4 h-4 text-emerald-500" />
+                  </div>
+                  <div className="text-sm font-extrabold text-emerald-700 font-mono mt-1">
+                    {client.totalSpent}
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5">Paid via Bank Transfer (BACS)</div>
+                </div>
+
+                <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
+                  <div className="flex items-center justify-between text-slate-400 mb-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider">Active Survey Jobs</span>
+                    <Briefcase className="w-4 h-4 text-indigo-500" />
+                  </div>
+                  <div className="text-sm font-bold text-[#2563EB] font-mono mt-1">
+                    {client.activeJobs?.join(', ') || 'None in progress'}
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5">RICS Standard SLA</div>
+                </div>
+              </div>
+
+              {/* LSD Enquiry Cost vs LSD Estimate vs Actual Survey Quotation */}
+              {(() => {
+                const lsdLead = apiLeads.find(
+                  (l) => l.source === 'Local Surveyors Direct' || String(l.source || '').toUpperCase() === 'LSD' || l.lsdFee != null
+                );
+                const rawLsdFee = clientFile?.client?.lsdFee ?? lsdLead?.lsdFee ?? lead?.lsdFee ?? null;
+                const rawLsdEstimate =
+                  clientFile?.client?.lsdEstimate ??
+                  lsdLead?.sourceData?.lsdEstimate ??
+                  lsdLead?.sourceData?.lsdEstimate2 ??
+                  lead?.sourceData?.lsdEstimate ??
+                  null;
+                const latestQuoteTotal = apiQuotes[0]?.totalAmount ?? null;
+                if (!lsdLead && rawLsdFee == null && rawLsdEstimate == null) return null;
+
+                return (
+                  <div className="p-4 bg-amber-50/70 rounded-2xl border border-amber-200/90 shadow-2xs">
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                      <span className="text-[11px] font-black uppercase tracking-wider text-amber-900">
+                        Local Surveyors Direct (LSD) Cost &amp; Quotation Breakdown
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950 text-[10px] font-bold">
+                        LSD Enquiry
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div className="p-3 bg-white rounded-xl border border-amber-200/70">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          LSD Enquiry Cost
+                        </div>
+                        <div className="text-sm font-black font-mono text-amber-900 mt-1">
+                          {rawLsdFee != null && !Number.isNaN(Number(rawLsdFee))
+                            ? `£${Number(rawLsdFee).toFixed(2)}`
+                            : 'Not recorded'}
+                        </div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">Original LSD lead fee</div>
+                      </div>
+                      <div className="p-3 bg-white rounded-xl border border-amber-200/70">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          LSD Estimate
+                        </div>
+                        <div className="text-sm font-black font-mono text-slate-800 mt-1">
+                          {rawLsdEstimate != null && !Number.isNaN(Number(rawLsdEstimate))
+                            ? `£${Number(rawLsdEstimate).toFixed(2)}`
+                            : '—'}
+                        </div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">Indicative LSD estimate</div>
+                      </div>
+                      <div className="p-3 bg-white rounded-xl border border-amber-200/70">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Actual Survey Quotation
+                        </div>
+                        <div className="text-sm font-black font-mono text-emerald-700 mt-1">
+                          {latestQuoteTotal != null && !Number.isNaN(Number(latestQuoteTotal))
+                            ? `£${Number(latestQuoteTotal).toFixed(2)} inc. VAT`
+                            : 'Pending Quote'}
+                        </div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">NJS issued quotation</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Inspected Property Card */}
+              <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Primary Inspected Property Address
+                  </span>
+                  <span className="text-xs text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                    Inspection Ready
+                  </span>
+                </div>
+                <div className="text-sm font-bold text-[#0B1F4D] flex items-center gap-2 pt-1">
+                  <Building className="w-4 h-4 text-blue-600" />
+                  {client.address || 'No property address recorded'}
+                </div>
+                <p className="text-xs text-slate-500">
+                  Estate Agent has confirmed key access. Surveyor allocated for inspection window.
+                </p>
+              </div>
+
+              {/* Client Summary Information */}
+              <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  Client Communication &amp; Pipeline Summary
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <span className="text-slate-600">Latest Quote / Fee:</span>
+                    <strong className="text-slate-900 font-mono font-bold">
+                      {apiQuotes[0]
+                        ? `${apiQuotes[0].reference || apiQuotes[0].quoteRef || `QUO-${apiQuotes[0].id}`} (${formatQuoteMoney(parseQuoteAmount(apiQuotes[0]))})`
+                        : '—'}
+                    </strong>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <span className="text-slate-600">Current Job Stage / Source:</span>
+                    <strong className="text-slate-900 font-mono font-bold">
+                      {apiJobs[0]?.stage || '—'} • {apiLeads[0]?.source || 'Direct'}
+                    </strong>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <span className="text-slate-600">Communication Entries:</span>
+                    <strong className="text-slate-900 font-mono font-bold">
+                      {calls.length} calls, {apiMessages.length} msgs
+                    </strong>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 flex items-center justify-between">
+                    <span className="text-slate-600">Active Complaints:</span>
+                    <strong className={`font-mono font-bold ${openComplaintsCount > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                      {openComplaintsCount} active ({complaints.length} total)
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================= */}
+          {/* TAB 4: QUOTES                                     */}
+          {/* ================================================= */}
+          {activeTab === 'quotes' && (
+            <div className="space-y-3">
+              {apiQuotes.length === 0 ? (
+                <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
+                  No quotations recorded for this client yet.
+                </div>
+              ) : (
+                apiQuotes.map((q) => {
+                  const quoteTotal = parseQuoteAmount(q);
+                  return (
+                    <div key={q.id} className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between gap-4 flex-wrap">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-[#0B1F4D]">{q.reference || q.quoteRef || `QT-${q.id}`}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                            {q.status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 mt-1">
+                          {q.serviceType || q.surveyType || q.job?.serviceType || q.job?.surveyType || 'Survey'} • {q.propertyAddress || q.job?.propertyAddress || client.address || '—'}
+                        </p>
+                        <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                          Issued: {q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-GB') : '—'}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-extrabold font-mono text-emerald-700">
+                          {formatQuoteMoney(quoteTotal)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {/* ================================================= */}
+          {/* TAB 5: DOCUMENTS / TERMS / INVOICES               */}
+          {/* ================================================= */}
+          {activeTab === 'documents' && (
+            <div className="space-y-4">
+              {/* Jobs Terms & Invoices Status */}
+              <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5">
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  Terms &amp; Invoice Status by Job
+                </h4>
+                {apiJobs.length === 0 ? (
+                  <p className="text-xs text-slate-500">No survey jobs linked yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {apiJobs.map((j) => (
+                      <div key={j.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 flex-wrap text-xs">
+                        <div>
+                          <span className="font-mono font-bold text-[#0B1F4D]">{j.jobRef || `JOB-${j.id}`}</span>
+                          <span className="text-slate-500 ml-2">Stage: {j.stage}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${j.termsSigned ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                            Terms: {j.termsSigned ? 'Signed' : 'Pending'}
+                          </span>
+                          {(j.invoices || []).map((inv) => (
+                            <span key={inv.id} className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 font-mono">
+                              {inv.invoiceRef || `INV-${inv.id}`}: {inv.status}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Uploaded Documents */}
+              <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5">
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  Stored Documents ({apiDocuments.length})
+                </h4>
+                {apiDocuments.length === 0 ? (
+                  <p className="text-xs text-slate-500">No documents uploaded yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {apiDocuments.map((doc) => (
+                      <div key={doc.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-800 truncate">{doc.originalName}</div>
+                          <div className="text-[11px] text-slate-500 font-mono">
+                            {doc.type} • v{doc.version || 1} • {doc.visibleToCustomer ? 'Visible to Customer' : 'Internal'}
+                          </div>
+                        </div>
+                        <span className="text-[11px] text-slate-400 font-mono shrink-0">
+                          {doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('en-GB') : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Messages preview if any */}
+              {apiMessages.length > 0 && (
+                <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <MessageSquare className="w-3.5 h-3.5 text-blue-600" />
+                    Recent Portal Messages ({apiMessages.length})
+                  </h4>
+                  <div className="space-y-2">
+                    {apiMessages.slice(0, 5).map((m) => (
+                      <div key={m.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs">
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 mb-0.5">
+                          <span className="font-bold text-slate-700">{m.sender?.name || 'User'}</span>
+                          <span className="font-mono">{m.createdAt ? new Date(m.createdAt).toLocaleString('en-GB') : ''}</span>
+                        </div>
+                        <p className="text-slate-700">{m.content}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================================================= */}
+          {/* TAB 6: EMAILS (FROM EMAILLOG)                     */}
+          {/* ================================================= */}
+          {activeTab === 'emails' && (
+            <div className="space-y-3">
+              {apiEmails.length === 0 ? (
+                <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
+                  No emails logged for this client yet.
+                </div>
+              ) : (
+                apiEmails.map((em) => (
+                  <div
+                    key={em.id}
+                    className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex items-start justify-between gap-4 flex-wrap"
+                  >
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">
+                          {em.templateKey || 'GENERAL'}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            em.status === 'SENT'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}
+                        >
+                          {em.status}
+                        </span>
+                        <span className="text-[11px] text-slate-500 font-mono">{em.recipientEmail}</span>
+                      </div>
+                      <div className="text-xs font-bold text-[#0B1F4D] truncate">{em.subject || '(No subject)'}</div>
+                      <div className="text-[11px] text-slate-400 font-mono">
+                        {em.sentAt ? new Date(em.sentAt).toLocaleString('en-GB') : '—'} • Provider: {em.provider || 'smtp'}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* ================================================= */}
+          {/* TAB 7: ACTIVITY TIMELINE                          */}
+          {/* ================================================= */}
+          {activeTab === 'timeline' && (
+            <div className="space-y-2.5">
+              {apiTimeline.length === 0 ? (
+                <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
+                  No activity events recorded for this client yet.
+                </div>
+              ) : (
+                apiTimeline.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-violet-50 text-violet-800 border border-violet-200 font-bold">
+                          {ev.type}
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-semibold uppercase">{ev.actorType || 'SYSTEM'}</span>
+                      </div>
+                      <p className="text-xs font-medium text-slate-800">{ev.summary}</p>
+                    </div>
+                    <span className="text-[11px] text-slate-400 font-mono shrink-0">
+                      {ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : '—'}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* ================= FOOTER SECTION ================= */}
+        <div className="p-4 sm:px-6 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span className="font-mono bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200 font-semibold">
+              {client.id}
+            </span>
+            <span className="hidden sm:inline text-slate-400">•</span>
+            <span className="hidden sm:inline">
+              {calls.length} Call {calls.length === 1 ? 'Entry' : 'Entries'}
+            </span>
+            <span className="hidden sm:inline text-slate-400">•</span>
+            <span className="hidden sm:inline">
+              {complaints.length} {complaints.length === 1 ? 'Complaint' : 'Complaints'}
+            </span>
+          </div>
+
+          <button
+            onClick={onClose}
+            className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+          >
+            Close Profile
+          </button>
+        </div>
+
+      </div>
+
+      {/* Admin-only Archive / Permanent Delete Confirmation Modal */}
+      {editDetailsOpen && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          onClick={() => !isSavingDetails && setEditDetailsOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-[#0B1F4D] text-white flex items-center justify-between shrink-0">
+              <h4 className="text-sm font-black">Edit Client, Company &amp; Additional Clients</h4>
+              <button
+                type="button"
+                disabled={isSavingDetails}
+                onClick={() => setEditDetailsOpen(false)}
+                className="p-1 rounded-lg hover:bg-white/15 text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setIsSavingDetails(true);
+                try {
+                  await adminCrmAndLeadsApi.updateClientFileDetails({
+                    email: client.email || undefined,
+                    newEmail: editForm.email.trim() || undefined,
+                    name: editForm.name.trim(),
+                    phone: editForm.phone.trim(),
+                    propertyAddress: editForm.propertyAddress.trim(),
+                    postcode: editForm.postcode.trim(),
+                    clientType: editForm.clientType || 'INDIVIDUAL',
+                    clientCompanyName: editForm.clientCompanyName || '',
+                    clientCompanyNumber: editForm.clientCompanyNumber || '',
+                    clientCompanyAddress: editForm.clientCompanyAddress || '',
+                    additionalClients: (editForm.additionalClients || []).filter((a) => a?.name?.trim()),
+                    leadId: lead?.dbId || lead?.id || undefined,
+                    jobId: jobId || undefined,
+                  });
+                  addToast({ type: 'success', title: 'Details Updated', message: 'Client, company, and additional client details saved.' });
+                  setEditDetailsOpen(false);
+                  await fetchClientFile();
+                  triggerLiveRefresh();
+                } catch (err) {
+                  addToast({
+                    type: 'error',
+                    title: 'Update Failed',
+                    message: err?.response?.data?.message || err?.message || 'Could not update client details.',
+                  });
+                } finally {
+                  setIsSavingDetails(false);
+                }
+              }}
+              className="p-5 space-y-3 text-xs overflow-y-auto"
+            >
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Client Type</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditForm((p) => ({ ...p, clientType: 'INDIVIDUAL' }))}
+                    className={`py-2 px-3 rounded-xl border font-bold cursor-pointer ${
+                      (editForm.clientType || 'INDIVIDUAL') !== 'COMPANY'
+                        ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
+                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    Individual
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditForm((p) => ({ ...p, clientType: 'COMPANY' }))}
+                    className={`py-2 px-3 rounded-xl border font-bold cursor-pointer ${
+                      editForm.clientType === 'COMPANY'
+                        ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
+                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    Company
+                  </button>
+                </div>
+              </div>
+
+              {editForm.clientType === 'COMPANY' && (
+                <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                  <div>
+                    <label className="block font-bold text-indigo-950 mb-1">Company Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={editForm.clientCompanyName || ''}
+                      onChange={(e) => setEditForm((p) => ({ ...p, clientCompanyName: e.target.value }))}
+                      placeholder="e.g. Acme Property Holdings Ltd"
+                      className="w-full px-3 py-1.5 bg-white border border-indigo-200 rounded-lg"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-bold text-indigo-950 mb-1">Company Reg No.</label>
+                      <input
+                        type="text"
+                        value={editForm.clientCompanyNumber || ''}
+                        onChange={(e) => setEditForm((p) => ({ ...p, clientCompanyNumber: e.target.value }))}
+                        placeholder="Optional"
+                        className="w-full px-3 py-1.5 bg-white border border-indigo-200 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-indigo-950 mb-1">Company Address</label>
+                      <input
+                        type="text"
+                        value={editForm.clientCompanyAddress || ''}
+                        onChange={(e) => setEditForm((p) => ({ ...p, clientCompanyAddress: e.target.value }))}
+                        placeholder="Registered / billing address"
+                        className="w-full px-3 py-1.5 bg-white border border-indigo-200 rounded-lg"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Primary Contact Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.name}
+                  onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Telephone</label>
+                  <input
+                    type="text"
+                    value={editForm.phone}
+                    onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Email Address</label>
+                  <input
+                    type="email"
+                    value={editForm.email}
+                    onChange={(e) => setEditForm((p) => ({ ...p, email: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">Property Address</label>
+                  <input
+                    type="text"
+                    value={editForm.propertyAddress}
+                    onChange={(e) => setEditForm((p) => ({ ...p, propertyAddress: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Postcode</label>
+                  <input
+                    type="text"
+                    value={editForm.postcode}
+                    onChange={(e) => setEditForm((p) => ({ ...p, postcode: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              {/* Additional Clients (Spouse / Partner / Co-Buyer) */}
+              <div className="pt-2 border-t border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800">Additional Clients (Husband / Wife / Partner)</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditForm((p) => ({
+                        ...p,
+                        additionalClients: [
+                          ...(p.additionalClients || []),
+                          { name: '', relationship: 'Partner / Spouse', email: '', phone: '' },
+                        ],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> Add Client
+                  </button>
+                </div>
+                {(editForm.additionalClients || []).map((ac, idx) => (
+                  <div key={idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <input
+                        type="text"
+                        placeholder="Full name *"
+                        value={ac.name || ''}
+                        onChange={(e) => {
+                          const next = [...(editForm.additionalClients || [])];
+                          next[idx] = { ...next[idx], name: e.target.value };
+                          setEditForm((p) => ({ ...p, additionalClients: next }));
+                        }}
+                        className="flex-1 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Relationship (e.g. Wife)"
+                        value={ac.relationship || ''}
+                        onChange={(e) => {
+                          const next = [...(editForm.additionalClients || [])];
+                          next[idx] = { ...next[idx], relationship: e.target.value };
+                          setEditForm((p) => ({ ...p, additionalClients: next }));
+                        }}
+                        className="w-36 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = (editForm.additionalClients || []).filter((_, i) => i !== idx);
+                          setEditForm((p) => ({ ...p, additionalClients: next }));
+                        }}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        title="Remove"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="email"
+                        placeholder="Email"
+                        value={ac.email || ''}
+                        onChange={(e) => {
+                          const next = [...(editForm.additionalClients || [])];
+                          next[idx] = { ...next[idx], email: e.target.value };
+                          setEditForm((p) => ({ ...p, additionalClients: next }));
+                        }}
+                        className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Phone"
+                        value={ac.phone || ''}
+                        onChange={(e) => {
+                          const next = [...(editForm.additionalClients || [])];
+                          next[idx] = { ...next[idx], phone: e.target.value };
+                          setEditForm((p) => ({ ...p, additionalClients: next }));
+                        }}
+                        className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isSavingDetails}
+                  onClick={() => setEditDetailsOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingDetails}
+                  className="px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-blue-900 text-white font-black cursor-pointer disabled:opacity-50"
+                >
+                  {isSavingDetails ? 'Saving...' : 'Save Details'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {clientActionModal && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          onClick={() => !isProcessingClientAction && setClientActionModal(null)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={`px-5 py-4 text-white flex items-center justify-between ${clientActionModal === 'delete' ? 'bg-rose-700' : 'bg-amber-600'}`}>
+              <h4 className="text-sm font-black">
+                {clientActionModal === 'delete' ? 'Permanently Delete Client Record?' : 'Archive Client Record?'}
+              </h4>
+              <button
+                type="button"
+                disabled={isProcessingClientAction}
+                onClick={() => setClientActionModal(null)}
+                className="p-1 rounded-lg hover:bg-white/15 text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 text-xs text-slate-700">
+              {clientActionModal === 'archive' ? (
+                <p>
+                  This will mark all leads for <strong>{client.name}</strong> ({client.email || 'no email'}) as <strong>Lost / Historical</strong> and cancel active jobs while preserving audit &amp; email history.
+                </p>
+              ) : (
+                <>
+                  <p className="text-rose-800 font-semibold">
+                    Warning: This permanently deletes leads, jobs, quotes, invoices, terms, notes, and customer portal access for <strong>{client.name}</strong> ({client.email || 'no email'}). This cannot be undone.
+                  </p>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Type <span className="font-mono text-rose-700">DELETE</span> to confirm:
+                    </label>
+                    <input
+                      type="text"
+                      value={deleteConfirmInput}
+                      onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                      placeholder="DELETE"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+                </>
+              )}
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isProcessingClientAction}
+                  onClick={() => setClientActionModal(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isProcessingClientAction || (clientActionModal === 'delete' && deleteConfirmInput.trim().toUpperCase() !== 'DELETE')}
+                  onClick={async () => {
+                    setIsProcessingClientAction(true);
+                    try {
+                      const payload = {
+                        email: client.email || undefined,
+                        leadId: lead?.dbId || lead?.id || undefined,
+                        jobId: jobId || undefined,
+                        ...(clientActionModal === 'delete' ? { confirmText: deleteConfirmInput.trim().toUpperCase() } : {}),
+                      };
+                      if (clientActionModal === 'archive') {
+                        await adminCrmAndLeadsApi.archiveClientFile(payload);
+                        addToast({ type: 'success', title: 'Client Archived', message: `${client.name} has been archived.` });
+                      } else {
+                        await adminCrmAndLeadsApi.deleteClientFile(payload);
+                        addToast({ type: 'success', title: 'Client Deleted', message: `${client.name} has been permanently deleted.` });
+                      }
+                      setClientActionModal(null);
+                      triggerLiveRefresh();
+                      onClose();
+                    } catch (err) {
+                      addToast({
+                        type: 'error',
+                        title: 'Action Failed',
+                        message: err?.response?.data?.message || err?.message || 'Could not complete client action.',
+                      });
+                    } finally {
+                      setIsProcessingClientAction(false);
+                    }
+                  }}
+                  className={`px-4 py-2 rounded-xl font-black text-white disabled:opacity-50 cursor-pointer ${
+                    clientActionModal === 'delete' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
+                  }`}
+                >
+                  {isProcessingClientAction
+                    ? 'Processing...'
+                    : clientActionModal === 'delete'
+                      ? 'Permanently Delete'
+                      : 'Confirm Archive'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

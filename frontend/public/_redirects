@@ -1,0 +1,29 @@
+# Retired services redirects (provisional mapping subject to client confirmation)
+/construction/*    /services/building-survey-level-3  301!
+/construction      /services/building-survey-level-3  301!
+/real-estate/*     /services/valuation-report         301!
+/real-estate       /services/valuation-report         301!
+
+# Legacy / shortcut public aliases
+/which-survey      /what-survey-do-i-need             301!
+/what-survey       /what-survey-do-i-need             301!
+/about             /about-us                          301!
+/quote             /request-quote                     301!
+
+# Portal & auth SPA routes (serve clean app shell)
+/portal            /app.html   200
+/login/*           /app.html   200
+/login             /app.html   200
+/register          /app.html   200
+/activate          /app.html   200
+/forgot-password   /app.html   200
+/reset-password    /app.html   200
+/profile           /app.html   200
+/change-password   /app.html   200
+/admin/*           /app.html   200
+/customer/*        /app.html   200
+/surveyor/*        /app.html   200
+/staff/*           /app.html   200
+
+# Unknown routes return proper HTTP 404
+/*                 /404.html   404

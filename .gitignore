@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Local / sensitive config & data
+*.local.json
+backend/data/
+backend/uploads/
+backend/backups/
+
+# Build & test outputs
+dist/
+build/
+.vite/
+test-results/
+playwright-report/
+coverage/
+
+# Archives & backups
+*.zip
+*.tar.gz
+*.7z
+*.sql.bak
+
+# Logs & OS files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+.DS_Store
+Thumbs.db

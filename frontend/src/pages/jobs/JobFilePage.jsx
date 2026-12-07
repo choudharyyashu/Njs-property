@@ -1,0 +1,1487 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Download,
+  Edit3,
+  FileSignature,
+  FileText,
+  History,
+  Key,
+  Mail,
+  MessageSquare,
+  PhoneCall,
+  Plus,
+  PoundSterling,
+  Send,
+  ShieldAlert,
+  StickyNote,
+  Upload,
+  User,
+} from 'lucide-react';
+import { api, downloadProtectedFile } from '../../api/apiClient';
+import { adminSurveyJobsApi } from '../../api/adminApi';
+import { useToast } from '../../components/ToastContext';
+import { StatusPill } from '../../components/common/StatusPill';
+import { SendTermsModal } from '../../components/crm/SendTermsModal';
+import { useLiveRefresh, triggerLiveRefresh } from '../../hooks/useLiveRefresh';
+import { LiveFreshnessBadge } from '../../components/common/LiveFreshnessBadge';
+import { ClientProfileModal } from '../../components/crm/ClientProfileModal';
+import { AdminStageTracker } from '../../components/crm/AdminStageTracker';
+import { RescheduleModal } from '../../components/crm/RescheduleModal';
+import { UploadSendReportModal } from '../../components/crm/UploadSendReportModal';
+
+const TABS = [
+  { id: 'summary', label: 'Summary' },
+  { id: 'quote', label: 'Quote' },
+  { id: 'terms', label: 'Terms' },
+  { id: 'payments', label: 'Payments' },
+  { id: 'access', label: 'Appointment & Access' },
+  { id: 'contacts', label: 'Contacts' },
+  { id: 'notes', label: 'Notes' },
+  { id: 'documents', label: 'Documents' },
+  { id: 'emails', label: 'Emails' },
+  { id: 'messages', label: 'Messages' },
+  { id: 'complaints', label: 'Complaints / Call Log' },
+  { id: 'timeline', label: 'Timeline' },
+];
+
+const DOC_TYPES = [
+  'SURVEY_INSTRUCTION',
+  'REPORT_DRAFT',
+  'REPORT_FINAL',
+  'SIGNED_TERMS',
+  'PAYMENT_PROOF',
+  'SITE_PHOTO',
+  'OTHER',
+];
+
+const ACCESS_ARRANGEMENTS = [
+  { value: '', label: 'Select arrangement...' },
+  { value: 'KEYS', label: 'Keys collected from agent' },
+  { value: 'LOCKBOX', label: 'Lockbox / Key safe' },
+  { value: 'OWNER_PRESENT', label: 'Owner / Vendor present' },
+  { value: 'AGENT_ACCOMPANIED', label: 'Estate agent accompanied' },
+  { value: 'TENANT_PRESENT', label: 'Tenant present' },
+  { value: 'OTHER', label: 'Other' },
+];
+
+function InlineEditField({
+  label,
+  value,
+  field,
+  type = 'text',
+  options = null,
+  placeholder = 'Click to edit...',
+  onSave,
+  className = '',
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value ?? '');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setDraft(value ?? '');
+  }, [value]);
+
+  const commit = async () => {
+    setEditing(false);
+    const prev = value ?? '';
+    if (String(draft ?? '') === String(prev)) return;
+    setSaving(true);
+    try {
+      await onSave(field, draft);
+    } catch {
+      setDraft(prev);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && type !== 'textarea') {
+      e.preventDefault();
+      commit();
+    } else if (e.key === 'Escape') {
+      setDraft(value ?? '');
+      setEditing(false);
+    }
+  };
+
+  return (
+    <div className={`group ${className}`}>
+      {label && (
+        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
+          <span>{label}</span>
+          {saving && <span className="text-[#2563EB] lowercase font-normal">saving...</span>}
+        </div>
+      )}
+      {editing ? (
+        options ? (
+          <select
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            className="w-full px-2.5 py-1.5 text-sm border border-[#2563EB] rounded-lg bg-white text-[#0B1F4D] focus:outline-none"
+          >
+            {options.map((opt) => (
+              <option key={String(opt.value)} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        ) : type === 'textarea' ? (
+          <textarea
+            autoFocus
+            rows={3}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={handleKeyDown}
+            className="w-full px-2.5 py-1.5 text-sm border border-[#2563EB] rounded-lg bg-white text-[#0B1F4D] focus:outline-none"
+          />
+        ) : (
+          <input
+            autoFocus
+            type={type}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={handleKeyDown}
+            className="w-full px-2.5 py-1.5 text-sm border border-[#2563EB] rounded-lg bg-white text-[#0B1F4D] focus:outline-none"
+          />
+        )
+      ) : (
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          data-inline-field={field}
+          className="w-full text-left px-2 py-1 -mx-2 rounded-lg hover:bg-blue-50/70 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+          title="Click to edit inline"
+        >
+          <span className={`text-sm ${value ? 'text-[#0B1F4D] font-semibold' : 'text-slate-400 italic'}`}>
+            {options
+              ? options.find((o) => String(o.value) === String(value ?? ''))?.label || value || placeholder
+              : value || placeholder}
+          </span>
+          <Edit3 className="w-3.5 h-3.5 text-slate-400 opacity-0 group-hover:opacity-100 shrink-0" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export const JobFilePage = () => {
+  const { jobId } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { addToast } = useToast();
+
+  const [activeTab, setActiveTab] = useState('summary');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [job, setJob] = useState(null);
+  const [companies, setCompanies] = useState([]);
+  const [surveyors, setSurveyors] = useState([]);
+  const [contacts, setContacts] = useState([]);
+  const [emails, setEmails] = useState([]);
+  const [emailTrackingInfo, setEmailTrackingInfo] = useState({ provider: 'resend', openTrackingAvailable: true });
+  const [previewEmail, setPreviewEmail] = useState(null);
+
+  // Modals
+  const [sendTermsOpen, setSendTermsOpen] = useState(false);
+  const [clientModalOpen, setClientModalOpen] = useState(false);
+  const [clientModalTab, setClientModalTab] = useState('calls');
+
+  // Notes form
+  const [noteType, setNoteType] = useState('INTERNAL');
+  const [noteContent, setNoteContent] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
+
+  // Manual payment form
+  const [payAmount, setPayAmount] = useState('');
+  const [payMethod, setPayMethod] = useState('BACS_TRANSFER');
+  const [payRef, setPayRef] = useState('');
+  const [payNotes, setPayNotes] = useState('');
+  const [savingPayment, setSavingPayment] = useState(false);
+
+  // Document upload form
+  const [docFile, setDocFile] = useState(null);
+  const [docType, setDocType] = useState('OTHER');
+  const [docVisible, setDocVisible] = useState(false);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [confirmingInspection, setConfirmingInspection] = useState(false);
+  const [rearrangeOpen, setRearrangeOpen] = useState(false);
+  const [uploadReportOpen, setUploadReportOpen] = useState(false);
+  const [activityTimeline, setActivityTimeline] = useState([]);
+  const [timelineFilter, setTimelineFilter] = useState('ALL');
+
+  const backPath = location.pathname.startsWith('/staff') ? '/staff/survey-jobs' : '/admin/jobs';
+
+  const loadJobFile = useCallback(async () => {
+    if (!jobId) return;
+    setLoading((prev) => (job ? prev : true));
+    setError(null);
+    try {
+      const res = await api.get(`/survey-jobs/${jobId}/file`);
+      const data = res?.data || res;
+      if (!data?.job) {
+        throw new Error('Job file not found');
+      }
+      setJob(data.job);
+      setCompanies(data.companies || []);
+      setSurveyors(data.surveyors || []);
+      setContacts(data.contacts || []);
+      setEmails(data.emails || []);
+      setActivityTimeline(data.activityTimeline || []);
+      if (data.emailTrackingInfo) setEmailTrackingInfo(data.emailTrackingInfo);
+    } catch (err) {
+      setError(err?.message || 'Failed to load job file');
+    } finally {
+      setLoading(false);
+    }
+  }, [jobId]);
+
+  const { updatedLabel, isRefreshing, refreshNow } = useLiveRefresh(loadJobFile, {
+    intervalMs: 20000,
+    enabled: Boolean(jobId),
+  });
+
+  const handleInlineSave = async (field, rawValue) => {
+    const prevJob = job;
+    let payloadValue = rawValue;
+    if (field === 'surveyorId' || field === 'companyId' || field === 'contactId' || field === 'propertyId' || field === 'agentCompanyId' || field === 'agentContactId') {
+      payloadValue = rawValue ? Number(rawValue) : null;
+    } else if (field === 'fee') {
+      payloadValue = Number(rawValue);
+      if (!Number.isFinite(payloadValue) || payloadValue < 0) {
+        addToast({ type: 'error', title: 'Error', message: 'Fee must be a valid non-negative number' });
+        throw new Error('Invalid fee');
+      }
+    }
+
+    // Optimistic update for direct job fields
+    if (field !== 'fee') {
+      setJob((prev) => ({ ...prev, [field]: payloadValue }));
+    }
+
+    try {
+      await api.patch(`/survey-jobs/${jobId}/inline`, { [field]: payloadValue });
+      addToast({ type: 'success', title: 'Saved', message: 'Saved & logged to audit timeline' });
+      await loadJobFile();
+    } catch (err) {
+      setJob(prevJob);
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to save inline change' });
+      throw err;
+    }
+  };
+
+  const handleAddNote = async (e) => {
+    e.preventDefault();
+    if (!noteContent.trim()) return;
+    setSavingNote(true);
+    try {
+      await api.post(`/survey-jobs/${jobId}/notes`, { noteType, content: noteContent.trim() });
+      setNoteContent('');
+      addToast({ type: 'success', title: 'Note Saved', message: `${noteType === 'ACCESS' ? 'Access' : 'Internal'} note saved` });
+      await loadJobFile();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to add note' });
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const handlePaymentEmail = async (isReminder) => {
+    try {
+      await api.post(`/survey-jobs/${jobId}/payments/${isReminder ? 'reminder' : 'request'}`, {});
+      addToast({ type: 'success', title: 'Email Sent', message: isReminder ? 'Payment reminder sent & logged' : 'Payment request sent & logged' });
+      await loadJobFile();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to send payment email' });
+    }
+  };
+
+  const handleAddManualPayment = async (e) => {
+    e.preventDefault();
+    if (!payAmount || Number(payAmount) <= 0) {
+      addToast({ type: 'error', title: 'Error', message: 'Enter a valid payment amount' });
+      return;
+    }
+    setSavingPayment(true);
+    try {
+      await api.post(`/survey-jobs/${jobId}/payments/manual`, {
+        amount: Number(payAmount),
+        method: payMethod,
+        reference: payRef || job.reference,
+        notes: payNotes,
+      });
+      setPayAmount('');
+      setPayRef('');
+      setPayNotes('');
+      addToast({ type: 'success', title: 'Payment Recorded', message: 'Manual payment recorded' });
+      await loadJobFile();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to record payment' });
+    } finally {
+      setSavingPayment(false);
+    }
+  };
+
+  const handleVerifyPaid = async (invoiceId) => {
+    try {
+      await api.post(`/quotations-and-payments/invoices/${invoiceId}/settle-bacs`, {});
+      addToast({ type: 'success', title: 'Invoice Paid', message: 'Invoice verified & marked PAID' });
+      await loadJobFile();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to verify payment' });
+    }
+  };
+
+  const handleUploadDocument = async (e) => {
+    e.preventDefault();
+    if (!docFile) {
+      addToast({ type: 'error', title: 'Error', message: 'Please choose a file first' });
+      return;
+    }
+    setUploadingDoc(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', docFile);
+      fd.append('jobId', String(job.id));
+      fd.append('type', docType);
+      fd.append('visibleToCustomer', String(docVisible));
+      await api.post('/documents/upload', fd);
+      setDocFile(null);
+      setDocVisible(false);
+      addToast({ type: 'success', title: 'Uploaded', message: 'Document uploaded' });
+      await loadJobFile();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to upload document' });
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const handleConfirmInspectionWentAhead = async () => {
+    if (!job?.id || confirmingInspection) return;
+    setConfirmingInspection(true);
+    try {
+      const res = await adminSurveyJobsApi.confirmInspectionWentAhead(job.id);
+      const data = res?.data || res;
+      addToast({
+        type: 'success',
+        title: 'Inspection Confirmed',
+        message: data?.emailSent
+          ? 'Client notified via email & portal notification (4-5 working days for report).'
+          : 'Inspection went ahead confirmed & client notification logged.',
+      });
+      await loadJobFile();
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Action Failed',
+        message: err?.message || 'Could not confirm inspection went ahead.',
+      });
+    } finally {
+      setConfirmingInspection(false);
+    }
+  };
+
+  if (loading && !job) {
+    return (
+      <div className="p-8 max-w-6xl mx-auto">
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500">
+          Loading Job File...
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !job) {
+    return (
+      <div className="p-8 max-w-4xl mx-auto space-y-4">
+        <button
+          type="button"
+          onClick={() => navigate(backPath)}
+          className="inline-flex items-center gap-2 text-sm font-bold text-[#0B1F4D] hover:underline cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Jobs
+        </button>
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl p-6">{error}</div>
+      </div>
+    );
+  }
+
+  const latestQuote = job.quotes?.[0] || null;
+  const currentFee = latestQuote ? Number(latestQuote.baseFee).toFixed(2) : '';
+  const latestInvoice = job.invoices?.[0] || null;
+  const latestTerm = job.terms?.[0] || null;
+  const internalNotes = (job.jobNotes || []).filter((n) => n.noteType !== 'ACCESS');
+  const accessNotes = (job.jobNotes || []).filter((n) => n.noteType === 'ACCESS');
+  const allMessages = (job.conversations || []).flatMap((c) => c.messages || []);
+
+  return (
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-5">
+      {/* Top Bar */}
+      {job.isHistorical && (
+        <div className="p-3 rounded-xl bg-slate-100 border border-slate-300 text-xs text-slate-700 flex items-center justify-between gap-3">
+          <span>
+            <strong>Imported Historical Record (SurveyBooker)</strong> — read-only by default to preserve historical accuracy.
+            {job.needsReview ? ' Flagged for review.' : ''}
+          </span>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => navigate(backPath)}
+          className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-600 hover:text-[#0B1F4D] cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Jobs
+        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {['INSPECTED', 'DRAFTING', 'QA_REVIEW', 'COMPLETE'].includes(String(job.stage || '').toUpperCase()) && (
+            <button
+              type="button"
+              onClick={() => setUploadReportOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{String(job.stage || '').toUpperCase() === 'COMPLETE' ? 'Preview / Re-send Report' : 'Upload / Preview / Send Report'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleConfirmInspectionWentAhead}
+            disabled={confirmingInspection}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>{confirmingInspection ? 'Sending...' : 'Confirm Inspection Went Ahead'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setRearrangeOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold shadow-xs transition-colors cursor-pointer"
+          >
+            <Calendar className="w-3.5 h-3.5 text-rose-600" />
+            <span>Rearrange Inspection</span>
+          </button>
+          <LiveFreshnessBadge updatedLabel={updatedLabel} isRefreshing={isRefreshing} onRefresh={refreshNow} />
+          <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">
+            {job.reference}
+          </span>
+          <StatusPill status={job.stage} />
+          <span className="text-xs px-2.5 py-1 rounded-lg bg-blue-50 text-[#0B1F4D] font-semibold">
+            Source: {job.lead?.source || 'DIRECT'}
+          </span>
+        </div>
+      </div>
+
+      {/* Clear Admin Progress Tracker */}
+      <AdminStageTracker job={job} title="Survey Progress Tracker" />
+
+      {/* Summary Header Card — Client Name First + Inline Editable */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div>
+            <InlineEditField
+              label="Client Name"
+              field="clientName"
+              value={job.clientName}
+              onSave={handleInlineSave}
+            />
+            <div className="text-xs text-slate-500 mt-1">{job.clientEmail}</div>
+          </div>
+
+          <div>
+            <InlineEditField
+              label="Property Address"
+              field="propertyAddress"
+              value={job.propertyAddress}
+              onSave={handleInlineSave}
+            />
+            <InlineEditField
+              label="Postcode"
+              field="postcode"
+              value={job.postcode}
+              onSave={handleInlineSave}
+              className="mt-2"
+            />
+          </div>
+
+          <div>
+            <InlineEditField
+              label="Survey Service"
+              field="serviceType"
+              value={job.serviceType}
+              onSave={handleInlineSave}
+            />
+            <InlineEditField
+              label="Base Fee (£ ex VAT)"
+              field="fee"
+              type="number"
+              value={currentFee}
+              placeholder="Set fee..."
+              onSave={handleInlineSave}
+              className="mt-2"
+            />
+          </div>
+
+          <div>
+            <InlineEditField
+              label="Assigned Surveyor"
+              field="surveyorId"
+              value={job.surveyorId ?? ''}
+              options={[
+                { value: '', label: 'Unassigned' },
+                ...surveyors.map((s) => ({ value: s.id, label: s.name })),
+              ]}
+              onSave={handleInlineSave}
+            />
+            <InlineEditField
+              label="Inspection Date"
+              field="inspectionDate"
+              type="date"
+              value={job.inspectionDate ? new Date(job.inspectionDate).toISOString().slice(0, 10) : ''}
+              onSave={handleInlineSave}
+              className="mt-2"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 12-Tab Workspace */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="px-4 pt-3 border-b border-slate-200 bg-slate-50/80 flex items-center gap-1 overflow-x-auto">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`px-3.5 py-2.5 text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap -mb-px transition-colors cursor-pointer ${
+                activeTab === t.id
+                  ? 'border-[#2563EB] text-[#0B1F4D] bg-white rounded-t-lg'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="p-5 sm:p-6">
+          {/* 1. SUMMARY */}
+          {activeTab === 'summary' && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                <h3 className="text-sm font-bold text-[#0B1F4D] flex items-center gap-2">
+                  <User className="w-4 h-4 text-[#2563EB]" /> Client Summary
+                </h3>
+                <InlineEditField label="Client Name" field="clientName" value={job.clientName} onSave={handleInlineSave} />
+                <InlineEditField label="Client Email" field="clientEmail" type="email" value={job.clientEmail} onSave={handleInlineSave} />
+                <InlineEditField label="Client Phone" field="clientPhone" type="tel" value={job.clientPhone} onSave={handleInlineSave} />
+              </div>
+
+              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                <h3 className="text-sm font-bold text-[#0B1F4D] flex items-center gap-2">
+                  <PoundSterling className="w-4 h-4 text-[#2563EB]" /> Commercials & Status
+                </h3>
+                <div className="text-xs text-slate-600">
+                  <strong>Latest Quote:</strong>{' '}
+                  {latestQuote ? `${latestQuote.reference} (£${Number(latestQuote.totalAmount).toFixed(2)} inc VAT — ${latestQuote.status})` : 'No quote yet'}
+                </div>
+                <div className="text-xs text-slate-600">
+                  <strong>Terms:</strong> {latestTerm ? (latestTerm.signed ? 'Signed' : 'Sent / Pending') : 'Not Sent'}
+                </div>
+                <div className="text-xs text-slate-600">
+                  <strong>Payment:</strong> {latestInvoice ? `${latestInvoice.status} (£${Number(latestInvoice.total).toFixed(2)})` : 'No Invoice'}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                <h3 className="text-sm font-bold text-[#0B1F4D] flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-[#2563EB]" /> Key Dates
+                </h3>
+                <div className="text-xs text-slate-600">
+                  <strong>Created:</strong> {new Date(job.createdAt).toLocaleString('en-GB')}
+                </div>
+                <div className="text-xs text-slate-600">
+                  <strong>Inspection:</strong>{' '}
+                  {job.inspectionDate ? new Date(job.inspectionDate).toLocaleDateString('en-GB') : 'Not booked'}{' '}
+                  {job.inspectionTime ? `(${job.inspectionTime})` : ''}
+                </div>
+                <div className="text-xs text-slate-600">
+                  <strong>QA Approved:</strong> {job.qaApprovedAt ? new Date(job.qaApprovedAt).toLocaleString('en-GB') : 'Pending'}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. QUOTE */}
+          {activeTab === 'quote' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <div>
+                  <h3 className="text-sm font-bold text-[#0B1F4D]">Quotation & Fee Revisions</h3>
+                  <p className="text-xs text-slate-500">
+                    Editing the base fee on an issued quote creates a new revision without altering paid invoices.
+                  </p>
+                </div>
+                <div className="w-48">
+                  <InlineEditField
+                    label="Base Fee (£ ex VAT)"
+                    field="fee"
+                    type="number"
+                    value={currentFee}
+                    onSave={handleInlineSave}
+                  />
+                </div>
+              </div>
+              {job.quotes?.length ? (
+                <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+                  {job.quotes.map((q) => (
+                    <div key={q.id} className="p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
+                      <div>
+                        <div className="font-mono text-sm font-bold text-[#0B1F4D]">{q.reference}</div>
+                        <div className="text-xs text-slate-500">
+                          Base £{Number(q.baseFee).toFixed(2)} + VAT £{Number(q.vatAmount).toFixed(2)} ={' '}
+                          <strong>£{Number(q.totalAmount).toFixed(2)}</strong>
+                        </div>
+                      </div>
+                      <StatusPill status={q.status} />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-sm text-slate-500">No quotations recorded for this job yet.</div>
+              )}
+            </div>
+          )}
+
+          {/* 3. TERMS */}
+          {activeTab === 'terms' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[#0B1F4D] flex items-center gap-2">
+                    <FileSignature className="w-4 h-4 text-[#2563EB]" /> Terms of Engagement
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Current status: <strong>{latestTerm ? (latestTerm.signed ? 'Signed' : 'Pending Customer Signature') : 'Not Sent'}</strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSendTermsOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#142e6e] cursor-pointer"
+                >
+                  {latestTerm ? 'Re-send Terms to Sign' : 'Send Terms to Sign'}
+                </button>
+              </div>
+              {(job.terms || []).map((t) => (
+                <div key={t.id} className="p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="font-semibold text-sm text-[#0B1F4D]">{t.documentTitle}</div>
+                    <div className="text-xs text-slate-500 font-mono">{t.reference}</div>
+                    {t.signedAt && (
+                      <div className="text-xs text-emerald-700 mt-1">
+                        Signed on {new Date(t.signedAt).toLocaleString('en-GB')}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <StatusPill status={t.signed ? 'SIGNED' : 'PENDING'} />
+                    {t.signed && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const signedDoc = (job.documents || []).find((d) => d.type === 'SIGNED_TERMS');
+                          if (signedDoc) {
+                            downloadProtectedFile(`/documents/${signedDoc.id}/download`, signedDoc.originalName);
+                          } else {
+                            addToast({ type: 'info', title: 'Terms PDF', message: 'Signed terms PDF is available via Documents once generated' });
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-[#0B1F4D] hover:bg-slate-50 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Signed PDF
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* 4. PAYMENTS */}
+          {activeTab === 'payments' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => handlePaymentEmail(false)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#142e6e] cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" /> Send Payment Request
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePaymentEmail(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 text-[#0B1F4D] text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                >
+                  <Mail className="w-3.5 h-3.5" /> Send Payment Reminder
+                </button>
+              </div>
+
+              {/* Invoices List */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Invoices</h4>
+                {(job.invoices || []).length === 0 ? (
+                  <p className="text-sm text-slate-500">No invoices created yet.</p>
+                ) : (
+                  job.invoices.map((inv) => (
+                    <div key={inv.id} className="p-4 rounded-xl border border-slate-200 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="font-mono text-sm font-bold text-[#0B1F4D]">{inv.invoiceNumber}</div>
+                          <div className="text-xs text-slate-500">
+                            Total: <strong>£{Number(inv.total).toFixed(2)}</strong> • Ref:{' '}
+                            <span className="font-mono">{inv.bacsReference || job.reference}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusPill status={inv.status} />
+                          {inv.status !== 'PAID' && (
+                            <button
+                              type="button"
+                              onClick={() => handleVerifyPaid(inv.id)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Verify and Mark Paid
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {inv.payments?.length > 0 && (
+                        <div className="pt-2 border-t border-slate-100 space-y-1">
+                          {inv.payments.map((p) => (
+                            <div key={p.id} className="text-xs text-slate-600 flex justify-between">
+                              <span>
+                                {new Date(p.date).toLocaleDateString('en-GB')} — {p.method} ({p.reference || 'N/A'})
+                              </span>
+                              <span className="font-bold">£{Number(p.amount).toFixed(2)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Manual Payment Form */}
+              <form onSubmit={handleAddManualPayment} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B1F4D] flex items-center gap-1.5">
+                  <CreditCard className="w-4 h-4 text-[#2563EB]" /> Add Manual Payment
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <input
+                    type="number"
+                    step="0.01"
+                    placeholder="Amount (£)"
+                    value={payAmount}
+                    onChange={(e) => setPayAmount(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    required
+                  />
+                  <select
+                    value={payMethod}
+                    onChange={(e) => setPayMethod(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  >
+                    <option value="BACS_TRANSFER">BACS Transfer</option>
+                    <option value="CARD_MANUAL">Card (Manual)</option>
+                    <option value="CHEQUE">Cheque</option>
+                    <option value="CASH">Cash</option>
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="Reference"
+                    value={payRef}
+                    onChange={(e) => setPayRef(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingPayment}
+                    className="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold hover:bg-blue-700 cursor-pointer disabled:opacity-50"
+                  >
+                    {savingPayment ? 'Saving...' : 'Add Payment'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* 5. APPOINTMENT & ACCESS (STAFF/SURVEYOR ONLY) */}
+          {activeTab === 'access' && (
+            <div className="space-y-6">
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium flex items-center gap-2">
+                <Key className="w-4 h-4 shrink-0" />
+                Access, keyholder, estate agent, and parking details are visible to Surveyor & Admin only (never exposed to customers).
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Inspection Schedule</h4>
+                  <InlineEditField
+                    label="Inspection Date"
+                    field="inspectionDate"
+                    type="date"
+                    value={job.inspectionDate ? new Date(job.inspectionDate).toISOString().slice(0, 10) : ''}
+                    onSave={handleInlineSave}
+                  />
+                  <InlineEditField
+                    label="Inspection Time"
+                    field="inspectionTime"
+                    value={job.inspectionTime}
+                    placeholder="e.g. 10:00 AM - 12:30 PM"
+                    onSave={handleInlineSave}
+                  />
+                  <InlineEditField
+                    label="Assigned Surveyor"
+                    field="surveyorId"
+                    value={job.surveyorId ?? ''}
+                    options={[{ value: '', label: 'Unassigned' }, ...surveyors.map((s) => ({ value: s.id, label: s.name }))]}
+                    onSave={handleInlineSave}
+                  />
+                </div>
+
+                <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Keyholder & Access</h4>
+                  <InlineEditField
+                    label="Access Arrangement"
+                    field="accessArrangement"
+                    value={job.accessArrangement ?? ''}
+                    options={ACCESS_ARRANGEMENTS}
+                    onSave={handleInlineSave}
+                  />
+                  <InlineEditField label="Keyholder Name" field="keyholderName" value={job.keyholderName} onSave={handleInlineSave} />
+                  <InlineEditField label="Keyholder Phone" field="keyholderPhone" value={job.keyholderPhone} onSave={handleInlineSave} />
+                  <InlineEditField label="Keyholder Email" field="keyholderEmail" value={job.keyholderEmail} onSave={handleInlineSave} />
+                </div>
+
+                <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5" /> Agency & Parking
+                  </h4>
+                  <InlineEditField
+                    label="Link Agency (Add Agency)"
+                    field="companyId"
+                    value={job.companyId ?? ''}
+                    options={[
+                      { value: '', label: 'No linked agency' },
+                      ...companies.map((c) => ({
+                        value: c.id,
+                        label: c.branchName ? `${c.name} (${c.branchName})` : c.name,
+                      })),
+                    ]}
+                    onSave={handleInlineSave}
+                  />
+                  <InlineEditField
+                    label="Parking Details"
+                    field="parkingDetails"
+                    type="textarea"
+                    value={job.parkingDetails}
+                    onSave={handleInlineSave}
+                  />
+                  <InlineEditField
+                    label="Key Collection / Lockbox Details"
+                    field="keyCollectionDetails"
+                    type="textarea"
+                    value={job.keyCollectionDetails}
+                    onSave={handleInlineSave}
+                  />
+                  <InlineEditField
+                    label="Special Access Instructions"
+                    field="accessInstructions"
+                    type="textarea"
+                    value={job.accessInstructions}
+                    onSave={handleInlineSave}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 6. CONTACTS */}
+          {activeTab === 'contacts' && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Client</h4>
+                <InlineEditField
+                  label="Linked CRM Contact"
+                  field="contactId"
+                  value={job.contactId ?? ''}
+                  options={[
+                    { value: '', label: 'Select CRM Contact...' },
+                    ...contacts.map((c) => ({ value: c.id, label: `${c.name}${c.email ? ` (${c.email})` : ''}` })),
+                  ]}
+                  onSave={handleInlineSave}
+                />
+                <InlineEditField label="Name" field="clientName" value={job.clientName} onSave={handleInlineSave} />
+                <InlineEditField label="Email" field="clientEmail" type="email" value={job.clientEmail} onSave={handleInlineSave} />
+                <InlineEditField label="Phone" field="clientPhone" type="tel" value={job.clientPhone} onSave={handleInlineSave} />
+              </div>
+
+              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Estate Agent / Agency</h4>
+                <InlineEditField
+                  label="Linked Agency (Company)"
+                  field="agentCompanyId"
+                  value={job.agentCompanyId ?? job.companyId ?? ''}
+                  options={[
+                    { value: '', label: 'Select Agency / Company...' },
+                    ...companies.map((c) => ({
+                      value: c.id,
+                      label: c.branchName ? `${c.name} (${c.branchName})` : c.name,
+                    })),
+                  ]}
+                  onSave={handleInlineSave}
+                />
+                <InlineEditField label="Agent Name" field="estateAgentName" value={job.estateAgentName} onSave={handleInlineSave} />
+                <InlineEditField label="Agent Phone" field="estateAgentPhone" value={job.estateAgentPhone} onSave={handleInlineSave} />
+                <InlineEditField label="Agent Email" field="estateAgentEmail" value={job.estateAgentEmail} onSave={handleInlineSave} />
+              </div>
+
+              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Vendor / Keyholder</h4>
+                <InlineEditField label="Vendor Name" field="vendorName" value={job.vendorName} onSave={handleInlineSave} />
+                <InlineEditField label="Vendor Phone" field="vendorPhone" value={job.vendorPhone} onSave={handleInlineSave} />
+                <InlineEditField label="Keyholder Name" field="keyholderName" value={job.keyholderName} onSave={handleInlineSave} />
+              </div>
+            </div>
+          )}
+
+          {/* 7. NOTES (STAFF ONLY) */}
+          {activeTab === 'notes' && (
+            <div className="space-y-6">
+              <form onSubmit={handleAddNote} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <StickyNote className="w-4 h-4 text-[#2563EB]" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#0B1F4D]">Add Staff-Only Note</span>
+                  <select
+                    value={noteType}
+                    onChange={(e) => setNoteType(e.target.value)}
+                    className="px-2.5 py-1 text-xs border border-slate-300 rounded-lg bg-white font-semibold"
+                  >
+                    <option value="INTERNAL">Internal Note (Admin/Staff only)</option>
+                    <option value="ACCESS">Client Keys / Access Note (Surveyor/Admin only)</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={3}
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                  placeholder="Write note (never visible to customers)..."
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={savingNote}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#142e6e] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> {savingNote ? 'Saving...' : 'Add Note'}
+                </button>
+              </form>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Internal Notes ({internalNotes.length})</h4>
+                  {internalNotes.length === 0 ? (
+                    <p className="text-sm text-slate-400">No internal notes yet.</p>
+                  ) : (
+                    internalNotes.map((n) => (
+                      <div key={n.id} className="p-3.5 rounded-xl border border-slate-200 bg-white">
+                        <div className="text-xs text-slate-400 flex justify-between mb-1">
+                          <span className="font-bold text-[#0B1F4D]">{n.authorName}</span>
+                          <span>{new Date(n.createdAt).toLocaleString('en-GB')}</span>
+                        </div>
+                        <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.content}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Client Keys / Access Notes ({accessNotes.length})</h4>
+                  <InlineEditField
+                    label="Primary Keys / Access Summary"
+                    field="clientAccessNote"
+                    type="textarea"
+                    value={job.clientAccessNote}
+                    onSave={handleInlineSave}
+                  />
+                  {accessNotes.map((n) => (
+                    <div key={n.id} className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
+                      <div className="text-xs text-slate-400 flex justify-between mb-1">
+                        <span className="font-bold text-[#0B1F4D]">{n.authorName}</span>
+                        <span>{new Date(n.createdAt).toLocaleString('en-GB')}</span>
+                      </div>
+                      <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.content}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 8. DOCUMENTS */}
+          {activeTab === 'documents' && (
+            <div className="space-y-6">
+              <form onSubmit={handleUploadDocument} className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-end gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Document Type</label>
+                  <select
+                    value={docType}
+                    onChange={(e) => setDocType(e.target.value)}
+                    className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  >
+                    {DOC_TYPES.map((dt) => (
+                      <option key={dt} value={dt}>
+                        {dt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex-1 min-w-[200px]">
+                  <label className="block text-xs font-bold text-slate-600 mb-1">File</label>
+                  <input
+                    type="file"
+                    onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+                    className="w-full text-sm"
+                  />
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 py-2">
+                  <input
+                    type="checkbox"
+                    checked={docVisible}
+                    onChange={(e) => setDocVisible(e.target.checked)}
+                  />
+                  Visible to customer
+                </label>
+                <button
+                  type="submit"
+                  disabled={uploadingDoc}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#142e6e] cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" /> {uploadingDoc ? 'Uploading...' : 'Upload Document'}
+                </button>
+              </form>
+
+              {(job.documents || []).length === 0 ? (
+                <p className="text-sm text-slate-500">No documents uploaded for this job yet.</p>
+              ) : (
+                <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+                  {job.documents.map((doc) => (
+                    <div key={doc.id} className="p-3.5 flex flex-wrap items-center justify-between gap-3 bg-white">
+                      <div className="flex items-center gap-3">
+                        <FileText className="w-4 h-4 text-[#2563EB]" />
+                        <div>
+                          <div className="text-sm font-semibold text-[#0B1F4D]">{doc.originalName}</div>
+                          <div className="text-xs text-slate-500">
+                            {doc.type} • {doc.visibleToCustomer ? 'Visible to customer' : 'Internal only'} •{' '}
+                            {new Date(doc.createdAt).toLocaleString('en-GB')}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => downloadProtectedFile(`/documents/${doc.id}/download`, doc.originalName)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-[#0B1F4D] hover:bg-slate-50 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Download
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 9. EMAILS (P40) */}
+          {activeTab === 'emails' && (
+            <div className="space-y-4">
+              {!emailTrackingInfo.openTrackingAvailable && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  Active provider is <strong>SMTP</strong>: open tracking unavailable (SENT/FAILED statuses only).
+                </div>
+              )}
+              {emails.length === 0 ? (
+                <div className="p-8 text-center border border-dashed border-slate-300 rounded-xl bg-slate-50/50">
+                  <Mail className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                  <h3 className="text-sm font-bold text-[#0B1F4D]">No Emails Sent Yet</h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Outgoing emails for this job or linked lead will appear here with delivery/open status.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+                  {emails.map((em) => (
+                    <div key={em.id} className="p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">
+                            {em.templateKey}
+                          </span>
+                          <StatusPill status={em.status} />
+                          <span className="text-xs text-slate-500">{em.recipientEmail}</span>
+                        </div>
+                        <div className="text-sm font-bold text-[#0B1F4D]">{em.subject || '(No subject)'}</div>
+                        <div className="text-[11px] text-slate-500 flex flex-wrap gap-3">
+                          <span>Sent: {new Date(em.sentAt).toLocaleString('en-GB')}</span>
+                          {em.deliveredAt && <span>Delivered: {new Date(em.deliveredAt).toLocaleString('en-GB')}</span>}
+                          {em.openedAt && <span>Opened: {new Date(em.openedAt).toLocaleString('en-GB')}</span>}
+                          {em.clickedAt && <span>Clicked: {new Date(em.clickedAt).toLocaleString('en-GB')}</span>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {em.htmlBody && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewEmail(em)}
+                            className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-[#0B1F4D] hover:bg-slate-50 cursor-pointer"
+                          >
+                            View Content
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.post(`/settings/email-logs/${em.id}/resend`, {});
+                              addToast({ type: 'success', title: 'Email Resent', message: 'Email resend processed' });
+                              await loadJobFile();
+                            } catch (err) {
+                              addToast({ type: 'error', title: 'Error', message: err?.message || 'Resend failed' });
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#142e6e] cursor-pointer"
+                        >
+                          Resend
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {previewEmail && (
+                <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+                  <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-extrabold text-[#0B1F4D]">{previewEmail.subject}</h4>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewEmail(null)}
+                        className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div
+                      className="border border-slate-200 rounded-xl p-4 text-sm"
+                      dangerouslySetInnerHTML={{ __html: previewEmail.htmlBody }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 10. MESSAGES */}
+          {activeTab === 'messages' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <MessageSquare className="w-4 h-4" /> Portal Messages ({allMessages.length})
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/messages')}
+                  className="text-xs font-bold text-[#2563EB] hover:underline cursor-pointer"
+                >
+                  Open Admin Inbox →
+                </button>
+              </div>
+              {allMessages.length === 0 ? (
+                <p className="text-sm text-slate-500">No portal messages for this job yet.</p>
+              ) : (
+                allMessages.map((m) => (
+                  <div key={m.id} className="p-3.5 rounded-xl border border-slate-200">
+                    <div className="text-xs text-slate-400 flex justify-between mb-1">
+                      <span className="font-bold text-[#0B1F4D]">
+                        {m.senderName} ({m.role})
+                      </span>
+                      <span>{new Date(m.createdAt).toLocaleString('en-GB')}</span>
+                    </div>
+                    <p className="text-sm text-slate-700">{m.content}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* 11. COMPLAINTS / CALL LOG */}
+          {activeTab === 'complaints' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setClientModalTab('calls');
+                    setClientModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#0B1F4D] hover:bg-slate-200 cursor-pointer"
+                >
+                  <PhoneCall className="w-3.5 h-3.5" /> Log Call / View Client File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setClientModalTab('complaints');
+                    setClientModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 text-xs font-bold text-rose-800 hover:bg-rose-100 cursor-pointer"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5" /> Log Complaint
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Call Logs ({job.callLogs?.length || 0})</h4>
+                  {(job.callLogs || []).map((c) => (
+                    <div key={c.id} className="p-3 rounded-xl border border-slate-200 text-xs">
+                      <div className="font-bold text-[#0B1F4D]">
+                        {c.callerName} • {new Date(c.callTime).toLocaleString('en-GB')}
+                      </div>
+                      <p className="text-slate-600 mt-1">{c.summary}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Complaints ({job.complaints?.length || 0})</h4>
+                  {(job.complaints || []).map((cmp) => (
+                    <div key={cmp.id} className="p-3 rounded-xl border border-rose-200 bg-rose-50/30 text-xs">
+                      <div className="flex justify-between font-bold text-rose-900">
+                        <span>{cmp.title}</span>
+                        <span>{cmp.status}</span>
+                      </div>
+                      <p className="text-slate-700 mt-1">{cmp.description}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 12. UNIFIED ACTIVITY TIMELINE */}
+          {activeTab === 'timeline' && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <History className="w-4 h-4" /> Activity Timeline ({activityTimeline.length}) — UK Time (Europe/London)
+                </h4>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    ['ALL', 'All'],
+                    ['EMAILS', 'Emails'],
+                    ['PAYMENTS', 'Payments'],
+                    ['TERMS', 'Terms'],
+                    ['MESSAGES', 'Messages'],
+                    ['NOTES', 'Notes'],
+                  ].map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setTimelineFilter(k)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                        timelineFilter === k
+                          ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {(() => {
+                const filtered = activityTimeline.filter((ev) => {
+                  if (timelineFilter === 'ALL') return true;
+                  const t = String(ev.type || '');
+                  if (timelineFilter === 'EMAILS') return t.includes('EMAIL');
+                  if (timelineFilter === 'PAYMENTS') return t.includes('PAYMENT') || t.includes('QUOTE');
+                  if (timelineFilter === 'TERMS') return t.includes('TERMS');
+                  if (timelineFilter === 'MESSAGES') return t.includes('MESSAGE') || t.includes('CALL');
+                  if (timelineFilter === 'NOTES') return t.includes('NOTE') || t.includes('FIELD') || t.includes('COMPLAINT');
+                  return true;
+                });
+
+                const resolveTargetTab = (type = '') => {
+                  if (type.includes('EMAIL')) return 'emails';
+                  if (type.includes('PAYMENT')) return 'payments';
+                  if (type.includes('TERMS')) return 'terms';
+                  if (type.includes('QUOTE')) return 'quote';
+                  if (type.includes('MESSAGE')) return 'messages';
+                  if (type.includes('DOCUMENT') || type.includes('REPORT')) return 'documents';
+                  if (type.includes('NOTE')) return 'notes';
+                  return null;
+                };
+
+                const renderIcon = (type = '') => {
+                  if (type.includes('EMAIL')) return <Mail className="w-3.5 h-3.5 text-blue-600" />;
+                  if (type.includes('PAYMENT') || type.includes('QUOTE')) return <PoundSterling className="w-3.5 h-3.5 text-emerald-600" />;
+                  if (type.includes('TERMS')) return <FileSignature className="w-3.5 h-3.5 text-indigo-600" />;
+                  if (type.includes('MESSAGE')) return <MessageSquare className="w-3.5 h-3.5 text-sky-600" />;
+                  if (type.includes('NOTE')) return <StickyNote className="w-3.5 h-3.5 text-amber-600" />;
+                  return <History className="w-3.5 h-3.5 text-slate-500" />;
+                };
+
+                if (filtered.length === 0) {
+                  return <p className="text-sm text-slate-500">No activity events match this filter.</p>;
+                }
+
+                return (
+                  <div className="space-y-2">
+                    {filtered.map((ev) => {
+                      const targetTab = resolveTargetTab(ev.type);
+                      return (
+                        <div
+                          key={ev.id}
+                          onClick={() => targetTab && setActiveTab(targetTab)}
+                          className={`p-3 rounded-xl border border-slate-200 flex items-start justify-between gap-3 ${
+                            targetTab ? 'hover:bg-slate-50 cursor-pointer' : ''
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <div className="mt-0.5 p-1.5 rounded-lg bg-slate-100">{renderIcon(ev.type)}</div>
+                            <div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs font-bold text-[#0B1F4D]">{ev.type}</span>
+                                {ev.emailStatus && (
+                                  <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
+                                    {ev.emailStatus}
+                                  </span>
+                                )}
+                                {ev.reconstructed && (
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-semibold">
+                                    reconstructed
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-slate-700 mt-0.5">{ev.summary}</div>
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                By <span className="font-semibold">{ev.actorName || ev.actorType}</span> ({ev.actorType})
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-[11px] text-slate-500 whitespace-nowrap flex items-center gap-1 font-mono">
+                            <Clock className="w-3 h-3" />
+                            {ev.createdAtUk || new Date(ev.createdAt).toLocaleString('en-GB', { timeZone: 'Europe/London' })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Re-used Modals */}
+      <SendTermsModal
+        isOpen={sendTermsOpen}
+        onClose={() => setSendTermsOpen(false)}
+        job={{
+          id: job.id,
+          jobNo: job.reference,
+          customer: job.clientName,
+          customerEmail: job.clientEmail,
+          property: job.propertyAddress,
+          surveyType: job.serviceType,
+        }}
+        onSent={async () => {
+          setSendTermsOpen(false);
+          await loadJobFile();
+          triggerLiveRefresh();
+        }}
+      />
+
+      <ClientProfileModal
+        isOpen={clientModalOpen}
+        onClose={() => {
+          setClientModalOpen(false);
+          loadJobFile();
+        }}
+        clientEmail={job.clientEmail}
+        lead={{
+          ...(job.leadId ? { id: job.leadId, dbId: job.leadId } : {}),
+          customerEmail: job.clientEmail,
+          customerName: job.clientName,
+        }}
+        jobId={job.id}
+        initialTab={clientModalTab}
+      />
+
+      <RescheduleModal
+        isOpen={rearrangeOpen}
+        onClose={() => setRearrangeOpen(false)}
+        job={{
+          id: job.reference || job.id,
+          dbId: job.id,
+          jobNo: job.reference,
+          customer: job.clientName,
+          customerEmail: job.clientEmail,
+          property: job.propertyAddress,
+          surveyType: job.serviceType,
+          surveyor: job.surveyor?.name || 'Pending Allocation',
+          surveyorId: job.surveyorId,
+          date: job.inspectionDate ? new Date(job.inspectionDate).toISOString().split('T')[0] : '',
+          timeSlot: job.inspectionTime || '09:00 AM - 12:00 PM',
+          accessArrangements: job.keyCollectionDetails || '',
+        }}
+        onRescheduled={async () => {
+          setRearrangeOpen(false);
+          await loadJobFile();
+          triggerLiveRefresh();
+        }}
+      />
+
+      <UploadSendReportModal
+        isOpen={uploadReportOpen}
+        onClose={() => setUploadReportOpen(false)}
+        job={job}
+        onSent={async () => {
+          setUploadReportOpen(false);
+          await loadJobFile();
+          triggerLiveRefresh();
+        }}
+      />
+    </div>
+  );
+};

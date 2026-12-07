@@ -1,0 +1,1274 @@
+@import './tokens.css';
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden !important;
+  max-width: 100vw;
+}
+
+body {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overflow-x: hidden !important;
+  max-width: 100vw;
+  position: relative;
+}
+
+/* Box sizing and base reset scoped to public website */
+.site-wrapper,
+.site-wrapper *,
+.site-wrapper *::before,
+.site-wrapper *::after {
+  box-sizing: border-box;
+}
+
+/* Site wrapper baseline for public website */
+.site-wrapper {
+  background-color: var(--color-white);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
+  color: var(--color-main-text);
+  overflow-x: hidden !important;
+  width: 100%;
+  max-width: 100vw;
+}
+
+@layer base {
+/* Default Headings in public website */
+.site-wrapper h1,
+.site-wrapper h2,
+.site-wrapper h3,
+.site-wrapper h4,
+.site-wrapper h5,
+.site-wrapper h6 {
+  font-family: var(--font-family-heading);
+  color: var(--color-primary-navy);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.site-wrapper h1 {
+  font-size: var(--font-size-3xl);
+  letter-spacing: -0.025em;
+}
+
+.site-wrapper h2 {
+  font-size: var(--font-size-2xl);
+  letter-spacing: -0.02em;
+}
+
+.site-wrapper h3 {
+  font-size: var(--font-size-xl);
+}
+
+.site-wrapper h4 {
+  font-size: var(--font-size-lg);
+}
+
+.site-wrapper p {
+  color: var(--color-main-text);
+  margin-bottom: var(--space-4);
+}
+
+.site-wrapper p:last-child {
+  margin-bottom: 0;
+}
+
+.site-wrapper a {
+  color: var(--color-primary-navy);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.site-wrapper a:hover {
+  color: var(--color-primary-light);
+}
+
+.site-wrapper img,
+.site-wrapper svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.site-wrapper ul,
+.site-wrapper ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.site-wrapper button,
+.site-wrapper input,
+.site-wrapper select,
+.site-wrapper textarea {
+  font: inherit;
+  color: inherit;
+}
+}
+
+/* Accessibility Skip Link */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 1rem;
+  background-color: var(--color-primary-navy);
+  color: var(--color-white);
+  padding: var(--space-3) var(--space-5);
+  z-index: 9999;
+  border-radius: var(--radius-sm);
+  font-weight: var(--font-weight-semibold);
+  transition: top var(--transition-fast);
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 1rem;
+  outline: 3px solid var(--color-accent-gold);
+}
+
+/* Accessible focus visible outlines */
+.site-wrapper :focus-visible {
+  outline: 2px solid var(--color-primary-navy);
+  outline-offset: 3px;
+}
+
+/* Containers */
+.site-wrapper .container {
+  width: 100%;
+  max-width: var(--container-max-width);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: var(--container-padding);
+  padding-right: var(--container-padding);
+}
+
+.site-wrapper .container-narrow {
+  width: 100%;
+  max-width: var(--container-narrow-width);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: var(--container-padding);
+  padding-right: var(--container-padding);
+}
+
+/* Sections - Generous, airy breathing room */
+.site-wrapper .section {
+  padding-top: 4.5rem;
+  padding-bottom: 4.5rem;
+}
+
+.site-wrapper .section-alt {
+  background-color: #F8FAFC;
+}
+
+.site-wrapper .section-navy {
+  background-color: var(--color-primary-navy);
+  color: var(--color-white);
+}
+
+.site-wrapper .section-navy h1,
+.site-wrapper .section-navy h2,
+.site-wrapper .section-navy h3,
+.site-wrapper .section-navy p {
+  color: var(--color-white) !important;
+}
+
+/* -------------------------------------------------------------
+   Dark Theme Context Overrides
+   Prevents dark navy/slate text from rendering inside dark sections
+   ------------------------------------------------------------- */
+
+/* 1. Header Topbar */
+.site-wrapper .header-topbar,
+.site-wrapper .header-topbar .topbar-item,
+.site-wrapper .header-topbar .topbar-item span,
+.site-wrapper .header-topbar .topbar-item a {
+  color: #E2E8F0 !important;
+}
+
+.site-wrapper .header-topbar .topbar-item a:hover {
+  color: #FFFFFF !important;
+}
+
+/* 2. Hero Slider (Left Column) */
+.site-wrapper .hero-content-column h1,
+.site-wrapper .hero-title {
+  color: #FFFFFF !important;
+}
+
+.site-wrapper .hero-content-column p,
+.site-wrapper .hero-subtitle {
+  color: #E2E8F0 !important;
+}
+
+.site-wrapper .hero-features-list .hero-feature-item,
+.site-wrapper .hero-features-list .hero-feature-item span {
+  color: #E2E8F0 !important;
+}
+
+.site-wrapper .hero-slider-controls .slider-counter {
+  color: #CBD5E1 !important;
+}
+
+.site-wrapper .hero-unified-pill .pill-section span {
+  color: #FFFFFF !important;
+}
+
+/* 3. Expert Witness Banner */
+.site-wrapper .expert-card-title,
+.site-wrapper .expert-witness-banner-section h2 {
+  color: #FFFFFF !important;
+}
+
+.site-wrapper .expert-card-desc,
+.site-wrapper .expert-witness-banner-section p {
+  color: #CBD5E1 !important;
+}
+
+.site-wrapper .expert-panel-heading,
+.site-wrapper .expert-witness-banner-section h4 {
+  color: #FFFFFF !important;
+}
+
+.site-wrapper .expert-dispute-item,
+.site-wrapper .expert-dispute-item span {
+  color: #E2E8F0 !important;
+}
+
+.site-wrapper .duty-notice {
+  color: #94A3B8 !important;
+}
+
+/* 4. Final CTA Banner (Clean White Section) */
+.site-wrapper .final-cta-title,
+.site-wrapper .final-cta-section h2 {
+  color: #0A1628 !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper .final-cta-desc,
+.site-wrapper .final-cta-section p {
+  color: #475569 !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper .final-cta-eyebrow {
+  color: #64748B !important;
+}
+
+.site-wrapper .final-cta-footer-note,
+.site-wrapper .final-cta-footer-note span {
+  color: #64748B !important;
+}
+
+/* 5. Site Footer */
+.site-wrapper .site-footer {
+  color: #94A3B8 !important;
+}
+
+.site-wrapper .site-footer h1,
+.site-wrapper .site-footer h2,
+.site-wrapper .site-footer h3,
+.site-wrapper .site-footer h4,
+.site-wrapper .site-footer .footer-heading {
+  color: #FFFFFF !important;
+}
+
+.site-wrapper .site-footer p {
+  color: #94A3B8 !important;
+}
+
+.site-wrapper .site-footer .footer-links a {
+  color: #94A3B8 !important;
+}
+
+.site-wrapper .site-footer .footer-links a:hover {
+  color: #FFFFFF !important;
+}
+
+.site-wrapper .site-footer .footer-bottom,
+.site-wrapper .site-footer .footer-bottom a,
+.site-wrapper .site-footer .footer-bottom-links a {
+  color: #94A3B8 !important;
+}
+
+.site-wrapper .site-footer .footer-bottom a:hover,
+.site-wrapper .site-footer .footer-bottom-links a:hover {
+  color: #FFFFFF !important;
+}
+
+.site-wrapper .site-footer .footer-copyright {
+  color: #94A3B8 !important;
+}
+
+.site-wrapper .site-footer .footer-badge-box {
+  color: #94A3B8 !important;
+}
+
+.site-wrapper .site-footer .footer-badge-box strong {
+  color: #FFFFFF !important;
+}
+
+/* 6. Subpage Page Headers & Breadcrumbs */
+.site-wrapper .page-header h1 {
+  color: #FFFFFF !important;
+}
+
+.site-wrapper .page-header p,
+.site-wrapper .page-header-desc {
+  color: #CBD5E1 !important;
+}
+
+.site-wrapper .breadcrumbs,
+.site-wrapper .breadcrumbs a {
+  color: #CBD5E1 !important;
+}
+
+.site-wrapper .breadcrumbs a:hover,
+.site-wrapper .breadcrumb-current {
+  color: #FFFFFF !important;
+}
+
+/* Global Universal High-Contrast Badge Rules */
+.badge,
+.badge-gold,
+.badge-default,
+.badge-navy,
+.site-wrapper .badge,
+.site-wrapper .page-header .badge,
+.site-wrapper .page-header .badge-gold,
+.site-wrapper .page-header .badge-default,
+.service-header-hero .badge,
+.page-header .badge,
+.card-floating-badge,
+.site-wrapper .card-floating-badge,
+.luxury-card-badge {
+  color: #FFFFFF !important;
+  background-color: rgba(14, 26, 45, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7) !important;
+}
+
+/* Universal Luxury Canvas Typography Overrides (Fixes Dark-on-Dark Headings) */
+.site-wrapper .luxury-site-canvas h1,
+.site-wrapper .luxury-site-canvas h2,
+.site-wrapper .luxury-site-canvas h3,
+.site-wrapper .luxury-site-canvas h4,
+.luxury-site-canvas h1,
+.luxury-site-canvas h2,
+.luxury-site-canvas h3,
+.luxury-site-canvas h4,
+.luxury-pillar-title {
+  color: #FFFFFF !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5) !important;
+}
+
+.site-wrapper #expertise h2,
+.site-wrapper #expertise .luxury-section-title,
+#expertise .luxury-section-title {
+  color: #0A1628 !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper #expertise .luxury-section-eyebrow,
+#expertise .luxury-section-eyebrow {
+  color: #64748B !important;
+}
+
+.site-wrapper #expertise p.luxury-section-sub,
+.site-wrapper #expertise .luxury-section-sub,
+#expertise .luxury-section-sub {
+  color: #475569 !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper .final-cta-section h2,
+.site-wrapper .final-cta-section .final-cta-title,
+.final-cta-section h2,
+.final-cta-section .final-cta-title {
+  color: #0A1628 !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper .final-cta-section p,
+.site-wrapper .final-cta-section .final-cta-desc,
+.final-cta-section p,
+.final-cta-section .final-cta-desc {
+  color: #475569 !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper .final-cta-section .final-cta-eyebrow,
+.final-cta-section .final-cta-eyebrow {
+  color: #64748B !important;
+}
+
+.site-wrapper .luxury-site-canvas p,
+.luxury-site-canvas p,
+.luxury-pillar-text {
+  color: #CBD5E1 !important;
+}
+
+/* =============================================================
+   UNIVERSAL HIGH-CONTRAST DARK TYPOGRAPHY FOR WHITE/LIGHT CARDS & FORMS
+   (Fixes all Light-on-Light text across the website)
+   ============================================================= */
+.site-wrapper .luxury-site-canvas .hero-card h1,
+.site-wrapper .luxury-site-canvas .hero-card h2,
+.site-wrapper .luxury-site-canvas .hero-card h3,
+.site-wrapper .luxury-site-canvas .hero-card h4,
+.site-wrapper .luxury-site-canvas .expert-witness-form h1,
+.site-wrapper .luxury-site-canvas .expert-witness-form h2,
+.site-wrapper .luxury-site-canvas .expert-witness-form h3,
+.site-wrapper .luxury-site-canvas .expert-witness-form h4,
+.site-wrapper .luxury-site-canvas .expert-process-card h1,
+.site-wrapper .luxury-site-canvas .expert-process-card h2,
+.site-wrapper .luxury-site-canvas .expert-process-card h3,
+.site-wrapper .luxury-site-canvas .expert-process-card h4,
+.site-wrapper .luxury-site-canvas .expert-audience-card h3,
+.site-wrapper .luxury-site-canvas .expert-audience-card h4,
+.site-wrapper .luxury-site-canvas .expert-credentials-notice h3,
+.site-wrapper .luxury-site-canvas .expert-credentials-notice h4,
+.site-wrapper .luxury-site-canvas .compact-quote-form h1,
+.site-wrapper .luxury-site-canvas .compact-quote-form h2,
+.site-wrapper .luxury-site-canvas .compact-quote-form h3,
+.site-wrapper .luxury-site-canvas .compact-quote-form h4,
+.site-wrapper .luxury-site-canvas .service-regional-card h4,
+.site-wrapper .luxury-site-canvas .service-regional-card h4 span,
+.site-wrapper .luxury-site-canvas .service-comparison-card strong,
+.site-wrapper .luxury-site-canvas .hero-card-title,
+.site-wrapper .luxury-site-canvas .contact-detail-grid h3,
+.site-wrapper .luxury-site-canvas .contact-detail-grid h4,
+.site-wrapper .luxury-site-canvas .contact-faq-item button,
+.site-wrapper .luxury-site-canvas .contact-faq-item button span,
+.site-wrapper .contact-detail-grid h3,
+.site-wrapper .contact-detail-grid h4,
+.hero-card .hero-card-title,
+.compact-quote-form .hero-card-title,
+.expert-witness-form .hero-card-title,
+.expert-process-card h3,
+.expert-process-card h4,
+.expert-audience-card h4,
+.expert-credentials-notice h4,
+.service-regional-card h4,
+.service-regional-card h4 span,
+.service-comparison-card strong,
+.contact-faq-item button span {
+  color: #0F172A !important;
+  text-shadow: none !important;
+  font-family: var(--font-family-serif), 'Playfair Display', Georgia, serif !important;
+  font-weight: 700 !important;
+}
+
+.site-wrapper .luxury-site-canvas .expert-process-card h4,
+.site-wrapper .luxury-site-canvas .expert-audience-card h4,
+.site-wrapper .luxury-site-canvas .expert-credentials-notice h4,
+.site-wrapper .luxury-site-canvas .service-regional-card h4,
+.site-wrapper .luxury-site-canvas .service-regional-card h4 span,
+.site-wrapper .luxury-site-canvas .service-comparison-card strong,
+.site-wrapper .luxury-site-canvas .service-suitability-pill span,
+.site-wrapper .luxury-site-canvas .contact-faq-item button span,
+.expert-process-card h4,
+.expert-audience-card h4,
+.expert-credentials-notice h4,
+.service-regional-card h4,
+.service-regional-card h4 span,
+.service-comparison-card strong,
+.service-suitability-pill span,
+.contact-faq-item button span {
+  font-family: var(--font-family-base), 'Plus Jakarta Sans', system-ui, sans-serif !important;
+  font-size: 0.95rem !important;
+  line-height: 1.4 !important;
+}
+
+.site-wrapper .luxury-site-canvas .hero-card p,
+.site-wrapper .luxury-site-canvas .compact-quote-form p,
+.site-wrapper .luxury-site-canvas .expert-witness-form p,
+.site-wrapper .luxury-site-canvas .expert-process-card p,
+.site-wrapper .luxury-site-canvas .expert-audience-card p,
+.site-wrapper .luxury-site-canvas .expert-credentials-notice p,
+.site-wrapper .luxury-site-canvas .service-regional-card p,
+.site-wrapper .luxury-site-canvas .service-comparison-card p,
+.site-wrapper .luxury-site-canvas .hero-card-desc,
+.site-wrapper .luxury-site-canvas .contact-detail-grid .contact-card p,
+.site-wrapper .luxury-site-canvas .contact-faq-item .contact-faq-answer,
+.site-wrapper .contact-detail-grid .contact-card p,
+.hero-card p,
+.compact-quote-form p,
+.hero-card-desc,
+.expert-witness-form p,
+.expert-process-card p,
+.expert-audience-card p,
+.expert-credentials-notice p,
+.service-regional-card p,
+.service-comparison-card p,
+.contact-faq-answer {
+  color: #334155 !important;
+  text-shadow: none !important;
+  font-weight: 500 !important;
+}
+
+/* Privacy Notice Card & Complaints Handling Procedure (CHP) High-Contrast Overrides */
+.site-wrapper .luxury-site-canvas .privacy-notice-card,
+.site-wrapper .privacy-notice-card,
+.privacy-notice-card,
+.site-wrapper .luxury-site-canvas .complaints-procedure-card,
+.site-wrapper .complaints-procedure-card,
+.complaints-procedure-card,
+.site-wrapper .luxury-site-canvas #privacy,
+.site-wrapper .luxury-site-canvas #complaints {
+  color: #0F172A !important;
+}
+
+.site-wrapper .luxury-site-canvas .privacy-notice-card h1,
+.site-wrapper .luxury-site-canvas .privacy-notice-card h2,
+.site-wrapper .luxury-site-canvas .privacy-notice-card h3,
+.site-wrapper .luxury-site-canvas .privacy-notice-card h4,
+.site-wrapper .privacy-notice-card h2,
+.site-wrapper .privacy-notice-card h4,
+.privacy-notice-card h2,
+.privacy-notice-card h4,
+.site-wrapper .luxury-site-canvas .complaints-procedure-card h1,
+.site-wrapper .luxury-site-canvas .complaints-procedure-card h2,
+.site-wrapper .luxury-site-canvas .complaints-procedure-card h3,
+.site-wrapper .luxury-site-canvas .complaints-procedure-card h4,
+.site-wrapper .complaints-procedure-card h2,
+.site-wrapper .complaints-procedure-card h4,
+.complaints-procedure-card h2,
+.complaints-procedure-card h4 {
+  color: #0F172A !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper .luxury-site-canvas .privacy-notice-card p,
+.site-wrapper .privacy-notice-card p,
+.privacy-notice-card p,
+.site-wrapper .luxury-site-canvas .complaints-procedure-card p,
+.site-wrapper .complaints-procedure-card p,
+.complaints-procedure-card p {
+  color: #1E293B !important;
+  text-shadow: none !important;
+  font-weight: 500 !important;
+}
+
+.site-wrapper .luxury-site-canvas .privacy-notice-card span,
+.site-wrapper .privacy-notice-card span,
+.privacy-notice-card span,
+.site-wrapper .luxury-site-canvas .complaints-procedure-card span,
+.site-wrapper .complaints-procedure-card span,
+.complaints-procedure-card span {
+  text-shadow: none !important;
+}
+
+.site-wrapper .luxury-site-canvas .privacy-notice-card .privacy-subcard,
+.privacy-notice-card .privacy-subcard {
+  background-color: #F8FAFC !important;
+  border: 1px solid #E2E8F0 !important;
+}
+
+.site-wrapper .luxury-site-canvas .privacy-notice-card .privacy-subcard h4,
+.privacy-notice-card .privacy-subcard h4 {
+  color: #0F172A !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper .luxury-site-canvas .privacy-notice-card .privacy-subcard p,
+.privacy-notice-card .privacy-subcard p {
+  color: #1E293B !important;
+  text-shadow: none !important;
+}
+
+/* Contact Page Left Column White Info Cards (Address, Hours, RICS Practice Notice) & Universal White Cards */
+.site-wrapper .luxury-site-canvas .contact-detail-grid p:not(.contact-lead-text),
+.site-wrapper .contact-detail-grid p:not(.contact-lead-text),
+.site-wrapper .luxury-site-canvas div[style*="255, 255, 255"] p,
+.site-wrapper .luxury-site-canvas .bg-white p {
+  color: #1E293B !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper .luxury-site-canvas div[style*="255, 255, 255"] h1,
+.site-wrapper .luxury-site-canvas div[style*="255, 255, 255"] h2,
+.site-wrapper .luxury-site-canvas div[style*="255, 255, 255"] h3,
+.site-wrapper .luxury-site-canvas div[style*="255, 255, 255"] h4,
+.site-wrapper .luxury-site-canvas div[style*="255, 255, 255"] strong,
+.site-wrapper .luxury-site-canvas .bg-white h1,
+.site-wrapper .luxury-site-canvas .bg-white h2,
+.site-wrapper .luxury-site-canvas .bg-white h3,
+.site-wrapper .luxury-site-canvas .bg-white h4,
+.site-wrapper .luxury-site-canvas .instant-quote-widget h2,
+.site-wrapper .luxury-site-canvas .instant-quote-widget h3,
+.site-wrapper .luxury-site-canvas .instant-quote-widget h4,
+.site-wrapper .luxury-site-canvas .instant-quote-widget .widget-title {
+  color: #0F172A !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper .luxury-site-canvas .instant-quote-widget p,
+.site-wrapper .luxury-site-canvas .instant-quote-widget .widget-subtitle {
+  color: #475569 !important;
+  text-shadow: none !important;
+}
+
+/* Dark Hero Breadcrumb Links Fix (About Us / Which Survey) */
+.site-wrapper nav[aria-label="Breadcrumb"] a {
+  color: #CBD5E1 !important;
+}
+.site-wrapper nav[aria-label="Breadcrumb"] a:hover {
+  color: #FFFFFF !important;
+}
+
+/* Keep explicit Tailwind text-white links readable on dark sections */
+.site-wrapper .luxury-site-canvas a.text-white,
+.site-wrapper .luxury-site-canvas a.text-white span {
+  color: #FFFFFF !important;
+}
+
+.site-wrapper .luxury-site-canvas .contact-detail-grid .contact-lead-text,
+.site-wrapper .contact-detail-grid .contact-lead-text,
+.contact-detail-grid .contact-lead-text,
+.contact-lead-text {
+  color: #CBD5E1 !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper .luxury-site-canvas .hero-card label,
+.site-wrapper .luxury-site-canvas .compact-quote-form label,
+.site-wrapper .luxury-site-canvas .expert-witness-form label,
+.site-wrapper .luxury-site-canvas .form-label-compact,
+.site-wrapper .luxury-site-canvas .form-label,
+.site-wrapper .luxury-site-canvas .form-label span,
+.site-wrapper .contact-detail-grid label,
+.hero-card label,
+.compact-quote-form label,
+.expert-witness-form label,
+.form-label,
+.form-label span,
+.form-label-compact {
+  color: #0F172A !important;
+  text-shadow: none !important;
+  font-weight: 700 !important;
+}
+
+.site-wrapper .luxury-site-canvas .form-help-text,
+.site-wrapper .luxury-site-canvas .form-optional-badge,
+.site-wrapper .luxury-site-canvas .expert-form-reassurance,
+.form-help-text,
+.form-optional-badge,
+.expert-form-reassurance {
+  color: #475569 !important;
+  text-shadow: none !important;
+  font-weight: 500 !important;
+}
+
+/* Service Quote Sidebar (Keeps white text on dark navy glass) */
+.site-wrapper .luxury-site-canvas .service-quote-sidebar .compact-quote-form h3,
+.site-wrapper .luxury-site-canvas .service-quote-sidebar .compact-quote-form .hero-card-title {
+  color: #FFFFFF !important;
+  text-shadow: none !important;
+}
+.site-wrapper .luxury-site-canvas .service-quote-sidebar .compact-quote-form p,
+.site-wrapper .luxury-site-canvas .service-quote-sidebar .compact-quote-form .hero-card-desc {
+  color: #CBD5E1 !important;
+}
+.site-wrapper .luxury-site-canvas .service-quote-sidebar .compact-quote-form label,
+.site-wrapper .luxury-site-canvas .service-quote-sidebar .compact-quote-form .form-label-compact {
+  color: #F1F5F9 !important;
+}
+
+/* Homepage Dedicated Quote Section (Keeps white text on dark manor glass) */
+.site-wrapper .luxury-site-canvas .quote-suite-card-wrap .compact-quote-form h3,
+.site-wrapper .luxury-site-canvas .quote-suite-card-wrap .compact-quote-form .hero-card-title {
+  color: #FFFFFF !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4) !important;
+}
+.site-wrapper .luxury-site-canvas .quote-suite-card-wrap .compact-quote-form p,
+.site-wrapper .luxury-site-canvas .quote-suite-card-wrap .compact-quote-form .hero-card-desc {
+  color: #CBD5E1 !important;
+}
+.site-wrapper .luxury-site-canvas .quote-suite-card-wrap .compact-quote-form label,
+.site-wrapper .luxury-site-canvas .quote-suite-card-wrap .compact-quote-form .form-label-compact {
+  color: #F1F5F9 !important;
+}
+
+/* Responsive typography & unified section spacing scale (py-12 mobile, py-16 desktop) */
+.site-wrapper .section {
+  padding-top: 3rem;
+  padding-bottom: 3rem;
+}
+
+@media (min-width: 768px) {
+  .site-wrapper h1 {
+    font-size: var(--font-size-4xl);
+  }
+
+  .site-wrapper h2 {
+    font-size: var(--font-size-3xl);
+  }
+
+  .site-wrapper .section {
+    padding-top: 4rem;
+    padding-bottom: 4rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .site-wrapper h1 {
+    font-size: var(--font-size-5xl);
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .site-wrapper *,
+  .site-wrapper *::before,
+  .site-wrapper *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Visually Hidden Utility for Screen Readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Service Card Badges High-Contrast Fix */
+.site-wrapper .card-floating-badge,
+.card-floating-badge {
+  color: #FFFFFF !important;
+  background: rgba(10, 22, 36, 0.92) !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
+  font-weight: 700 !important;
+}
+
+/* Luxury Editorial Typography */
+.font-serif,
+.editorial-title,
+.hero-editorial-title {
+  font-family: var(--font-family-serif), Georgia, serif !important;
+}
+
+.text-silver {
+  color: #CBD5E1 !important;
+}
+
+.text-silver-muted {
+  color: #94A3B8 !important;
+}
+
+.bg-midnight {
+  background-color: var(--color-midnight-canvas) !important;
+}
+
+
+/* ==========================================================================
+   Survey Selector High-Contrast Overrides (Fix invisible text on white canvas)
+   ========================================================================== */
+.site-wrapper .selector-layout-card {
+  background: #FFFFFF !important;
+}
+
+.site-wrapper .selector-group-title,
+.selector-group-title {
+  color: #0F172A !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper button.selector-option-btn,
+.site-wrapper .selector-option-btn,
+.selector-option-btn {
+  color: #1E293B !important;
+  text-shadow: none !important;
+  background: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
+}
+
+.site-wrapper button.selector-option-btn span,
+.site-wrapper .selector-option-btn span,
+.selector-option-btn span {
+  color: #1E293B !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper button.selector-option-btn:hover,
+.site-wrapper .selector-option-btn:hover,
+.selector-option-btn:hover {
+  background: #F1F5F9 !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+.site-wrapper button.selector-option-btn:hover span,
+.site-wrapper .selector-option-btn:hover span,
+.selector-option-btn:hover span {
+  color: #0F172A !important;
+  text-shadow: none !important;
+}
+
+.site-wrapper button.selector-option-btn.is-selected,
+.site-wrapper .selector-option-btn.is-selected,
+.selector-option-btn.is-selected {
+  background: #EFF6FF !important;
+  border-color: #0284C7 !important;
+  color: #0369A1 !important;
+  font-weight: 700 !important;
+}
+
+.site-wrapper button.selector-option-btn.is-selected span,
+.site-wrapper .selector-option-btn.is-selected span,
+.selector-option-btn.is-selected span {
+  color: #0369A1 !important;
+  text-shadow: none !important;
+  font-weight: 700 !important;
+}
+
+.site-wrapper button.selector-toggle-btn,
+.site-wrapper .selector-toggle-btn,
+.selector-toggle-btn {
+  color: #334155 !important;
+  text-shadow: none !important;
+  background: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
+}
+
+.site-wrapper button.selector-toggle-btn:hover,
+.site-wrapper .selector-toggle-btn:hover,
+.selector-toggle-btn:hover {
+  background: #F1F5F9 !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+.site-wrapper button.selector-toggle-btn.is-selected,
+.site-wrapper .selector-toggle-btn.is-selected,
+.selector-toggle-btn.is-selected {
+  background: #EFF6FF !important;
+  border-color: #0284C7 !important;
+  color: #0369A1 !important;
+  text-shadow: none !important;
+  font-weight: 700 !important;
+}
+
+/* ==========================================================================
+   Sample Report Download Card High-Contrast & Premium Layout Overrides
+   ========================================================================== */
+.site-wrapper .luxury-site-canvas .sample-report-download-card,
+.sample-report-download-card {
+  background-color: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 18px !important;
+  padding: 1.5rem 1.75rem !important;
+  margin-top: 0 !important;
+  margin-bottom: 2rem !important;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 1.5rem !important;
+}
+
+.sample-report-left {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  flex: 1;
+}
+
+.sample-report-icon-box {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background-color: #F0F9FF;
+  border: 1px solid #BAE6FD;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.site-wrapper .luxury-site-canvas .sample-report-download-card h4,
+.site-wrapper .luxury-site-canvas .sample-report-download-card .sample-report-title,
+.site-wrapper .sample-report-download-card h4,
+.sample-report-download-card h4,
+.sample-report-download-card .sample-report-title {
+  color: #0F172A !important;
+  text-shadow: none !important;
+  font-family: var(--font-family-base), 'Plus Jakarta Sans', system-ui, sans-serif !important;
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  margin: 0 !important;
+  line-height: 1.3 !important;
+}
+
+.site-wrapper .luxury-site-canvas .sample-report-download-card p,
+.site-wrapper .luxury-site-canvas .sample-report-download-card .sample-report-subtitle,
+.site-wrapper .sample-report-download-card p,
+.sample-report-download-card p,
+.sample-report-download-card .sample-report-subtitle {
+  color: #475569 !important;
+  text-shadow: none !important;
+  font-size: 0.85rem !important;
+  font-weight: 500 !important;
+  margin: 4px 0 0 !important;
+  line-height: 1.5 !important;
+}
+
+.sample-report-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+  padding: 0.75rem 1.4rem !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+
+.site-wrapper .luxury-site-canvas .service-regional-card,
+.service-regional-card {
+  margin-top: 0 !important;
+  margin-bottom: 2rem !important;
+}
+
+@media (max-width: 640px) {
+  .site-wrapper .luxury-site-canvas .sample-report-download-card,
+  .sample-report-download-card {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 1.25rem !important;
+    gap: 1.25rem !important;
+  }
+  .sample-report-btn {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+}
+
+/* ==========================================================================
+   Survey Selector Mobile Responsiveness Fixes
+   ========================================================================== */
+.survey-selector-section {
+  width: 100% !important;
+  max-width: 100vw !important;
+  overflow-x: hidden !important;
+}
+
+@media (max-width: 868px) {
+  .site-wrapper .selector-grid,
+  .selector-grid {
+    grid-template-columns: 1fr !important;
+    gap: 1.75rem !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .site-wrapper .selector-layout-card,
+  .selector-layout-card {
+    padding: 1.25rem 0.95rem !important;
+    border-radius: 16px !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .site-wrapper .selector-form-col,
+  .selector-form-col,
+  .site-wrapper .selector-result-col,
+  .selector-result-col {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .site-wrapper .selector-group,
+  .selector-group {
+    width: 100% !important;
+    margin-bottom: 1.25rem !important;
+  }
+
+  .site-wrapper .selector-group-title,
+  .selector-group-title {
+    font-size: 0.92rem !important;
+    line-height: 1.4 !important;
+    word-break: break-word !important;
+    white-space: normal !important;
+    margin-bottom: 0.65rem !important;
+  }
+
+  /* Question 1: Age options full width & wrapped */
+  .site-wrapper .selector-options-list,
+  .selector-options-list {
+    width: 100% !important;
+    gap: 0.5rem !important;
+  }
+
+  .site-wrapper button.selector-option-btn,
+  .site-wrapper .selector-option-btn,
+  .selector-option-btn {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 0.75rem 0.85rem !important;
+    font-size: 0.82rem !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    min-width: 0 !important;
+  }
+
+  .site-wrapper button.selector-option-btn span,
+  .site-wrapper .selector-option-btn span,
+  .selector-option-btn span {
+    white-space: normal !important;
+    word-break: break-word !important;
+    line-height: 1.35 !important;
+    flex: 1 !important;
+  }
+
+  /* Question 2: Condition options stacked for mobile (No clipping) */
+  .site-wrapper .selector-options-grid,
+  .selector-options-grid {
+    grid-template-columns: 1fr !important;
+    gap: 0.5rem !important;
+    width: 100% !important;
+  }
+
+  .site-wrapper button.selector-option-btn.compact,
+  .site-wrapper .selector-option-btn.compact,
+  .selector-option-btn.compact {
+    justify-content: flex-start !important;
+    text-align: left !important;
+    padding: 0.75rem 0.85rem !important;
+    font-size: 0.82rem !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Question 3: Alteration options stacked for mobile (Full text visible) */
+  .site-wrapper .selector-toggle-row,
+  .selector-toggle-row {
+    grid-template-columns: 1fr !important;
+    gap: 0.5rem !important;
+    width: 100% !important;
+  }
+
+  .site-wrapper button.selector-toggle-btn,
+  .site-wrapper .selector-toggle-btn,
+  .selector-toggle-btn {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    text-align: left !important;
+    padding: 0.8rem 1rem !important;
+    font-size: 0.82rem !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    line-height: 1.4 !important;
+  }
+
+  /* Result Box on mobile */
+  .site-wrapper .recommendation-result-box,
+  .recommendation-result-box {
+    padding: 1.35rem 1.15rem !important;
+    border-radius: 16px !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+  }
+
+  .site-wrapper .rec-title,
+  .rec-title {
+    font-size: 1.25rem !important;
+    line-height: 1.25 !important;
+  }
+
+  .site-wrapper .rec-header,
+  .rec-header {
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+  }
+
+  .site-wrapper .rec-actions,
+  .rec-actions {
+    flex-direction: column !important;
+    gap: 0.65rem !important;
+    width: 100% !important;
+  }
+
+  .site-wrapper .rec-actions button,
+  .site-wrapper .rec-actions a,
+  .rec-actions button,
+  .rec-actions a {
+    width: 100% !important;
+    justify-content: center !important;
+    text-align: center !important;
+    box-sizing: border-box !important;
+  }
+}
+
+/* =============================================================
+   ULTRA-FAST PERFORMANCE ENGINE (60FPS / 120FPS SILKY SCROLLING)
+   Eliminates GPU bottleneck & frame drops on iPhone (iOS) & laptops
+   ============================================================= */
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  overflow-x: clip !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+/* Eliminate costly Gaussian backdrop blurs that freeze mobile & laptop GPUs */
+.site-wrapper *,
+* {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Replace expensive transparent blurry filters with rich, crisp midnight navy luxury backgrounds */
+.site-header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 1000 !important;
+  background-color: #D9DFE6 !important;
+  background-image: linear-gradient(135deg, #E6EBEF 0%, #D3DAE3 50%, #DFE4EB 100%) !important;
+  border-bottom: 1px solid #B6C0CD !important;
+  box-shadow: 0 4px 20px rgba(10, 22, 36, 0.1) !important;
+}
+
+.luxury-glass-card,
+.luxury-pillar-card,
+.decision-matrix-card,
+.valuation-table-card,
+.workflow-process-section .step-card,
+.coverage-card,
+.service-overview-card,
+.service-inclusions-card,
+.contact-info-card,
+.faq-accordion-item,
+.contact-card,
+.contact-sidebar-card,
+.overview-service-card,
+.expert-witness-glass-card {
+  background: #0E1B2E !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25) !important;
+}
+
+.quote-suite-card-wrap .compact-quote-form {
+  background: #0D1C33 !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Eliminate scroll animation lag & transform jitter */
+.reveal-init,
+.stagger-item,
+.quote-suite-card-wrap .compact-quote-form {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+  will-change: auto !important;
+  animation: none !important;
+}
+
+/* ==========================================================================
+   Trustpilot Header Banner (Ensure 'Trustpilot' text is always visible)
+   ========================================================================== */
+.site-wrapper .trustpilot-name,
+.trustpilot-name {
+  display: inline-block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+}
+
+.site-wrapper .trustpilot-brand,
+.trustpilot-brand {
+  display: inline-flex !important;
+  align-items: center !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+/* ==========================================================================
+   Task 5: Mobile Input Zoom Prevention (iOS 16px Minimum Font Size)
+   ========================================================================== */
+@media (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea,
+  .form-input,
+  .form-select,
+  .form-textarea,
+  .form-input-compact,
+  .quick-text-input,
+  .quick-select-input {
+    font-size: 16px !important;
+  }
+
+  .site-header,
+  header.sticky {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+
+.table-responsive-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+canvas {
+  touch-action: none;
+}
+
+/* ==========================================================================
+   Mobile Visual Continuity: Eliminate awkward white gap & dividing line between
+   Pillar Cards (#expertise) and Expert Witness (#expert-witness-section)
+   ========================================================================== */
+@media (max-width: 768px) {
+  #expertise,
+  .luxury-dark-section {
+    padding-top: 2.75rem !important;
+    padding-bottom: 0.75rem !important;
+    border-bottom: none !important;
+  }
+  .expert-witness-banner-section,
+  #expert-witness-section {
+    padding-top: 0.75rem !important;
+    padding-bottom: 2.75rem !important;
+    border-top: none !important;
+  }
+}
+

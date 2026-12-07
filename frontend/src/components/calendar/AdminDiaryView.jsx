@@ -1,0 +1,868 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+  Filter,
+  GripVertical,
+  MapPin,
+  Plus,
+  Trash2,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import { availabilityApi } from '../../api/adminApi';
+import { useToast } from '../ToastContext';
+import { triggerLiveRefresh, useLiveRefresh } from '../../hooks/useLiveRefresh';
+import { LiveFreshnessBadge } from '../common/LiveFreshnessBadge';
+
+const SURVEYOR_PALETTE = [
+  'bg-blue-50 border-blue-400 text-blue-950',
+  'bg-emerald-50 border-emerald-400 text-emerald-950',
+  'bg-violet-50 border-violet-400 text-violet-950',
+  'bg-amber-50 border-amber-400 text-amber-950',
+  'bg-cyan-50 border-cyan-400 text-cyan-950',
+  'bg-rose-50 border-rose-400 text-rose-950',
+];
+
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+
+function toLondonDateStr(dateInput) {
+  const d = new Date(dateInput);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/London',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+function toLondonTimeStr(dateInput) {
+  const d = new Date(dateInput);
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+}
+
+function addDaysStr(yyyyMmDd, delta) {
+  const [y, m, d] = yyyyMmDd.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + delta));
+  return dt.toISOString().slice(0, 10);
+}
+
+function getMondayOfWeek(yyyyMmDd) {
+  const [y, m, d] = yyyyMmDd.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const day = dt.getUTCDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  dt.setUTCDate(dt.getUTCDate() + diff);
+  return dt.toISOString().slice(0, 10);
+}
+
+function londonSlotToIso(dateStr, hour, minute = 0) {
+  const hh = String(hour).padStart(2, '0');
+  const mm = String(minute).padStart(2, '0');
+  // Build Europe/London wall-clock timestamp accurately via Intl offset probe
+  const approx = new Date(`${dateStr}T${hh}:${mm}:00Z`);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(approx);
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  const inLondon = new Date(`${map.year}-${map.month}-${map.day}T${map.hour}:${map.minute}:00Z`);
+  const offsetMs = inLondon.getTime() - approx.getTime();
+  return new Date(approx.getTime() - offsetMs).toISOString();
+}
+
+export function AdminDiaryView() {
+  const navigate = useNavigate();
+  const { addToast } = useToast();
+
+  const [viewMode, setViewMode] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'agenda' : 'week'
+  );
+  const [anchorDate, setAnchorDate] = useState(() => toLondonDateStr(new Date()));
+  const [filterSurveyorId, setFilterSurveyorId] = useState('');
+  const [filterService, setFilterService] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+
+  const [diary, setDiary] = useState({
+    surveyors: [],
+    appointments: [],
+    timeOffs: [],
+    availabilities: [],
+    unscheduledJobs: [],
+    conflictIds: [],
+    services: [],
+    timeOffRequiresApproval: false,
+  });
+  const [loading, setLoading] = useState(true);
+  const [selectedAppt, setSelectedAppt] = useState(null);
+  const [dragPayload, setDragPayload] = useState(null); // { type: 'job' | 'appt', item }
+
+  // Time-off & availability manager modal
+  const [isManageOpen, setIsManageOpen] = useState(false);
+  const [manageSurveyorId, setManageSurveyorId] = useState('');
+  const [timeOffForm, setTimeOffForm] = useState({ from: '', to: '', reason: '' });
+  const [windowForm, setWindowForm] = useState({ weekday: '1', startTime: '09:00', endTime: '17:00' });
+
+  const todayStr = toLondonDateStr(new Date());
+
+  const visibleRange = useMemo(() => {
+    if (viewMode === 'day') {
+      return { from: anchorDate, to: anchorDate, days: [anchorDate] };
+    }
+    if (viewMode === 'week') {
+      const start = getMondayOfWeek(anchorDate);
+      const days = Array.from({ length: 7 }, (_, i) => addDaysStr(start, i));
+      return { from: start, to: days[6], days };
+    }
+    if (viewMode === 'month') {
+      const [y, m] = anchorDate.split('-').map(Number);
+      const firstOfMonth = `${y}-${String(m).padStart(2, '0')}-01`;
+      const gridStart = getMondayOfWeek(firstOfMonth);
+      const days = Array.from({ length: 35 }, (_, i) => addDaysStr(gridStart, i));
+      return { from: days[0], to: days[34], days };
+    }
+    // agenda: 14-day window
+    const days = Array.from({ length: 14 }, (_, i) => addDaysStr(anchorDate, i));
+    return { from: days[0], to: days[13], days };
+  }, [anchorDate, viewMode]);
+
+  const loadDiary = useCallback(async () => {
+    try {
+      const res = await availabilityApi.getDiary({
+        from: visibleRange.from,
+        to: visibleRange.to,
+        ...(filterSurveyorId ? { surveyorId: filterSurveyorId } : {}),
+        ...(filterService ? { service: filterService } : {}),
+        ...(filterStatus ? { status: filterStatus } : {}),
+      });
+      const data = res?.data?.data || res?.data || res || {};
+      setDiary({
+        surveyors: data.surveyors || [],
+        appointments: data.appointments || [],
+        timeOffs: data.timeOffs || [],
+        availabilities: data.availabilities || [],
+        unscheduledJobs: data.unscheduledJobs || [],
+        conflictIds: data.conflictIds || [],
+        services: data.services || [],
+        timeOffRequiresApproval: Boolean(data.timeOffRequiresApproval),
+      });
+      if (!manageSurveyorId && data.surveyors?.length > 0) {
+        setManageSurveyorId(String(data.surveyors[0].id));
+      }
+    } catch {
+      addToast({ type: 'error', title: 'Error', message: 'Failed to load scheduling calendar.' });
+    } finally {
+      setLoading(false);
+    }
+  }, [visibleRange.from, visibleRange.to, filterSurveyorId, filterService, filterStatus, addToast, manageSurveyorId]);
+
+  const { updatedLabel, isRefreshing, refreshNow } = useLiveRefresh(loadDiary, { intervalMs: 20000 });
+
+  // Keyboard navigation (ArrowLeft/ArrowRight, T=Today, 1-4 views, Esc=close panel)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
+      if (e.key === 'ArrowLeft') {
+        const step = viewMode === 'day' ? -1 : viewMode === 'week' ? -7 : viewMode === 'month' ? -28 : -14;
+        setAnchorDate((d) => addDaysStr(d, step));
+      } else if (e.key === 'ArrowRight') {
+        const step = viewMode === 'day' ? 1 : viewMode === 'week' ? 7 : viewMode === 'month' ? 28 : 14;
+        setAnchorDate((d) => addDaysStr(d, step));
+      } else if (e.key.toLowerCase() === 't') {
+        setAnchorDate(toLondonDateStr(new Date()));
+      } else if (e.key === '1') setViewMode('month');
+      else if (e.key === '2') setViewMode('week');
+      else if (e.key === '3') setViewMode('day');
+      else if (e.key === '4') setViewMode('agenda');
+      else if (e.key === 'Escape') setSelectedAppt(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [viewMode]);
+
+  const surveyorColorMap = useMemo(() => {
+    const map = new Map();
+    diary.surveyors.forEach((s, idx) => {
+      map.set(s.id, SURVEYOR_PALETTE[idx % SURVEYOR_PALETTE.length]);
+    });
+    return map;
+  }, [diary.surveyors]);
+
+  const conflictSet = useMemo(() => new Set(diary.conflictIds || []), [diary.conflictIds]);
+
+  const handleDropOnSlot = async (targetDateStr, targetHour = 10, targetSurveyorId = null) => {
+    if (!dragPayload) return;
+    const chosenSurveyorId =
+      targetSurveyorId ||
+      dragPayload.item.surveyorId ||
+      (filterSurveyorId ? Number(filterSurveyorId) : diary.surveyors[0]?.id);
+
+    if (!chosenSurveyorId) {
+      addToast({ type: 'error', title: 'Surveyor Required', message: 'Please select or filter a surveyor before dropping.' });
+      setDragPayload(null);
+      return;
+    }
+
+    const startIso = londonSlotToIso(targetDateStr, targetHour, 0);
+    const defaultDurationMs =
+      dragPayload.type === 'appt'
+        ? Math.max(30 * 60 * 1000, new Date(dragPayload.item.end).getTime() - new Date(dragPayload.item.start).getTime())
+        : 120 * 60 * 1000;
+    const endIso = new Date(new Date(startIso).getTime() + defaultDurationMs).toISOString();
+
+    try {
+      if (dragPayload.type === 'job') {
+        await availabilityApi.bookSlot({
+          jobId: dragPayload.item.id,
+          surveyorId: chosenSurveyorId,
+          start: startIso,
+          end: endIso,
+        });
+        addToast({ type: 'success', title: 'Survey Booked', message: `Booked ${dragPayload.item.reference} in Europe/London time.` });
+      } else {
+        await availabilityApi.rescheduleAppointment(dragPayload.item.id, {
+          start: startIso,
+          end: endIso,
+          surveyorId: chosenSurveyorId,
+        });
+        addToast({ type: 'success', title: 'Rescheduled', message: 'Appointment rescheduled cleanly without conflict.' });
+      }
+      triggerLiveRefresh({ event: 'CALENDAR_UPDATED' });
+      await loadDiary();
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Scheduling Conflict',
+        message: err?.message || err?.response?.data?.message || 'Slot is unavailable or overlaps another booking/time-off.',
+      });
+    } finally {
+      setDragPayload(null);
+    }
+  };
+
+  const handleResizeDuration = async (appt, deltaMinutes) => {
+    const startDt = new Date(appt.start);
+    const endDt = new Date(new Date(appt.end).getTime() + deltaMinutes * 60 * 1000);
+    if (endDt <= startDt) return;
+    try {
+      await availabilityApi.rescheduleAppointment(appt.id, {
+        start: startDt.toISOString(),
+        end: endDt.toISOString(),
+        surveyorId: appt.surveyorId,
+      });
+      addToast({ type: 'success', title: 'Duration Updated', message: `Appointment updated by ${deltaMinutes > 0 ? '+' : ''}${deltaMinutes}m.` });
+      triggerLiveRefresh({ event: 'CALENDAR_UPDATED' });
+      await loadDiary();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Overlap Error', message: err?.message || 'Cannot resize into a conflicting slot.' });
+    }
+  };
+
+  const handleAddTimeOff = async (e) => {
+    e.preventDefault();
+    if (!manageSurveyorId || !timeOffForm.from || !timeOffForm.to) return;
+    try {
+      await availabilityApi.addTimeOff({
+        surveyorId: Number(manageSurveyorId),
+        from: new Date(`${timeOffForm.from}T00:00:00Z`).toISOString(),
+        to: new Date(`${timeOffForm.to}T23:59:59Z`).toISOString(),
+        reason: timeOffForm.reason || 'Unavailable / Day Off',
+      });
+      setTimeOffForm({ from: '', to: '', reason: '' });
+      addToast({ type: 'success', title: 'Time Off Added', message: 'Blocked range saved to surveyor calendar.' });
+      triggerLiveRefresh();
+      await loadDiary();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to add time off.' });
+    }
+  };
+
+  const handleDeleteTimeOff = async (id) => {
+    try {
+      await availabilityApi.deleteTimeOff(id);
+      addToast({ type: 'success', title: 'Removed', message: 'Time off block removed.' });
+      triggerLiveRefresh();
+      await loadDiary();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to remove time off.' });
+    }
+  };
+
+  const handleAddWindow = async (e) => {
+    e.preventDefault();
+    if (!manageSurveyorId) return;
+    try {
+      await availabilityApi.addWindow({
+        surveyorId: Number(manageSurveyorId),
+        weekday: Number(windowForm.weekday),
+        startTime: windowForm.startTime,
+        endTime: windowForm.endTime,
+      });
+      addToast({ type: 'success', title: 'Availability Added', message: 'Working hours window saved.' });
+      triggerLiveRefresh();
+      await loadDiary();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to add availability window.' });
+    }
+  };
+
+  const handleDeleteWindow = async (id) => {
+    try {
+      await availabilityApi.deleteWindow(id);
+      addToast({ type: 'success', title: 'Removed', message: 'Availability window removed.' });
+      triggerLiveRefresh();
+      await loadDiary();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to delete window.' });
+    }
+  };
+
+  const navigateStep = (dir) => {
+    const step = viewMode === 'day' ? dir : viewMode === 'week' ? dir * 7 : viewMode === 'month' ? dir * 28 : dir * 14;
+    setAnchorDate((d) => addDaysStr(d, step));
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Toolbar: Views, Date Navigation, Filters & Time Off Button */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigateStep(-1)}
+              aria-label="Previous period"
+              className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAnchorDate(todayStr)}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold text-[#0B1F4D] cursor-pointer"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateStep(1)}
+              aria-label="Next period"
+              className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <span className="text-xs font-bold text-[#0B1F4D] ml-1">
+              {visibleRange.from} → {visibleRange.to} <span className="text-slate-400 font-normal">(Europe/London)</span>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <LiveFreshnessBadge updatedLabel={updatedLabel} isRefreshing={isRefreshing} onRefresh={refreshNow} />
+            <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+              {['month', 'week', 'day', 'agenda'].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  data-testid={`calendar-view-${m}`}
+                  onClick={() => setViewMode(m)}
+                  className={`px-3 py-1 rounded-lg capitalize cursor-pointer ${
+                    viewMode === m ? 'bg-white text-[#0B1F4D] shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsManageOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Availability &amp; Time Off
+            </button>
+          </div>
+        </div>
+
+        {/* Filters + Surveyor Colour Legend */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Filter className="w-3.5 h-3.5 text-slate-400" />
+            <select
+              aria-label="Filter by surveyor"
+              value={filterSurveyorId}
+              onChange={(e) => setFilterSurveyorId(e.target.value)}
+              className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-xs"
+            >
+              <option value="">All Surveyors</option>
+              {diary.surveyors.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by service"
+              value={filterService}
+              onChange={(e) => setFilterService(e.target.value)}
+              className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-xs"
+            >
+              <option value="">All Services</option>
+              {diary.services.map((srv) => (
+                <option key={srv} value={srv}>{srv}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by status"
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-xs"
+            >
+              <option value="">All Statuses</option>
+              <option value="SCHEDULED">Scheduled</option>
+              <option value="COMPLETED">Completed</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            {diary.surveyors.map((s) => (
+              <span
+                key={s.id}
+                className={`px-2 py-0.5 rounded-full border font-semibold ${surveyorColorMap.get(s.id) || ''}`}
+              >
+                {s.name}
+              </span>
+            ))}
+            <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 font-semibold">
+              Time Off / Blocked
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Split: Unscheduled Queue + Calendar Grid / Agenda */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        {/* Unscheduled Jobs Panel */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D]">
+              Awaiting Booking ({diary.unscheduledJobs.length})
+            </h3>
+            <span className="text-[10px] text-slate-400">Drag onto slot</span>
+          </div>
+          {diary.unscheduledJobs.length === 0 ? (
+            <p className="text-xs text-slate-400 py-4 text-center">No jobs awaiting booking.</p>
+          ) : (
+            <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
+              {diary.unscheduledJobs.map((job) => (
+                <div
+                  key={job.id}
+                  draggable
+                  onDragStart={() => setDragPayload({ type: 'job', item: job })}
+                  className="p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50/50 cursor-grab active:cursor-grabbing space-y-1 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-mono font-bold text-[#0B1F4D] flex items-center gap-1">
+                      <GripVertical className="w-3 h-3 text-slate-400" />
+                      {job.reference}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                      {job.stage}
+                    </span>
+                  </div>
+                  <div className="font-semibold text-slate-800 truncate">{job.propertyAddress}</div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    {job.postcode} • {job.serviceType}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Calendar Surface */}
+        <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 overflow-x-auto">
+          {loading ? (
+            <div className="py-12 text-center text-xs text-slate-400">Loading scheduling calendar...</div>
+          ) : viewMode === 'agenda' ? (
+            <div className="space-y-3" data-testid="calendar-agenda-view">
+              {visibleRange.days.map((dayStr) => {
+                const dayAppts = diary.appointments.filter((a) => toLondonDateStr(a.start) === dayStr);
+                const dayTimeOffs = diary.timeOffs.filter(
+                  (t) => toLondonDateStr(t.from) <= dayStr && toLondonDateStr(t.to) >= dayStr
+                );
+                if (dayAppts.length === 0 && dayTimeOffs.length === 0) return null;
+                return (
+                  <div
+                    key={dayStr}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => handleDropOnSlot(dayStr, 10)}
+                    className={`p-3 rounded-xl border ${dayStr === todayStr ? 'border-blue-400 bg-blue-50/20' : 'border-slate-200'}`}
+                  >
+                    <div className="text-xs font-extrabold text-[#0B1F4D] mb-2 flex items-center gap-2">
+                      <span>{dayStr}</span>
+                      {dayStr === todayStr && (
+                        <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px]">Today</span>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      {dayTimeOffs.map((t) => (
+                        <div key={`to-${t.id}`} className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-xs flex items-center justify-between">
+                          <span className="text-rose-800 font-semibold">
+                            Blocked: {t.surveyor?.name} — {t.reason || 'Day Off'}
+                          </span>
+                          <button type="button" onClick={() => handleDeleteTimeOff(t.id)} className="text-rose-600 hover:underline text-[11px] cursor-pointer">
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                      {dayAppts.map((a) => (
+                        <button
+                          key={a.id}
+                          type="button"
+                          draggable
+                          onDragStart={() => setDragPayload({ type: 'appt', item: a })}
+                          onClick={() => setSelectedAppt(a)}
+                          className={`w-full text-left p-3 rounded-xl border-l-4 cursor-pointer flex flex-wrap items-center justify-between gap-2 ${
+                            conflictSet.has(a.id) ? 'ring-2 ring-rose-500 bg-rose-50 border-rose-600' : surveyorColorMap.get(a.surveyorId) || 'bg-slate-50 border-slate-400'
+                          }`}
+                        >
+                          <div className="space-y-0.5 text-xs">
+                            <div className="font-bold flex items-center gap-2">
+                              <span>{toLondonTimeStr(a.start)}–{toLondonTimeStr(a.end)}</span>
+                              <span className="font-mono">{a.job?.reference}</span>
+                              {conflictSet.has(a.id) && (
+                                <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px]">Conflict</span>
+                              )}
+                            </div>
+                            <div className="font-semibold">{a.job?.propertyAddress} ({a.job?.postcode})</div>
+                            <div className="text-[11px] opacity-80">{a.job?.serviceType} • {a.surveyor?.name}</div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full bg-white/80 text-[10px] font-bold">{a.status}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              {diary.appointments.length === 0 && diary.timeOffs.length === 0 && (
+                <div className="py-10 text-center text-xs text-slate-400">No appointments or time off in this range.</div>
+              )}
+            </div>
+          ) : viewMode === 'month' ? (
+            <div className="grid grid-cols-7 gap-1.5 min-w-[680px]" data-testid="calendar-month-view">
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+                <div key={d} className="text-[11px] font-bold text-slate-500 text-center py-1">{d}</div>
+              ))}
+              {visibleRange.days.map((dayStr) => {
+                const dayAppts = diary.appointments.filter((a) => toLondonDateStr(a.start) === dayStr);
+                const dayTimeOffs = diary.timeOffs.filter(
+                  (t) => toLondonDateStr(t.from) <= dayStr && toLondonDateStr(t.to) >= dayStr
+                );
+                return (
+                  <div
+                    key={dayStr}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => handleDropOnSlot(dayStr, 10)}
+                    className={`min-h-[104px] p-1.5 rounded-xl border text-[11px] space-y-1 ${
+                      dayStr === todayStr ? 'border-blue-500 bg-blue-50/30' : 'border-slate-200 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-bold text-slate-700">
+                      <span>{dayStr.slice(8)}</span>
+                      {dayStr === todayStr && <span className="w-2 h-2 rounded-full bg-blue-600" />}
+                    </div>
+                    {dayTimeOffs.slice(0, 1).map((t) => (
+                      <div key={t.id} className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 truncate text-[10px]">
+                        Off: {t.surveyor?.name}
+                      </div>
+                    ))}
+                    {dayAppts.slice(0, 3).map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        draggable
+                        onDragStart={() => setDragPayload({ type: 'appt', item: a })}
+                        onClick={() => setSelectedAppt(a)}
+                        className={`w-full text-left px-1.5 py-0.5 rounded border-l-2 truncate text-[10px] font-semibold cursor-pointer ${
+                          conflictSet.has(a.id) ? 'bg-rose-100 border-rose-600 text-rose-900' : surveyorColorMap.get(a.surveyorId) || 'bg-slate-100'
+                        }`}
+                      >
+                        {toLondonTimeStr(a.start)} {a.job?.reference}
+                      </button>
+                    ))}
+                    {dayAppts.length > 3 && (
+                      <div className="text-[10px] text-slate-400">+{dayAppts.length - 3} more</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            /* Week & Day Time Grid */
+            <div className="min-w-[680px]" data-testid={`calendar-${viewMode}-view`}>
+              <div className={`grid ${viewMode === 'day' ? 'grid-cols-2' : 'grid-cols-8'} border-b border-slate-200 pb-2 text-xs font-bold text-[#0B1F4D]`}>
+                <div className="text-slate-400">Time (UK)</div>
+                {visibleRange.days.map((dayStr) => {
+                  const wd = new Date(`${dayStr}T12:00:00Z`).getUTCDay();
+                  return (
+                    <div key={dayStr} className={`text-center ${dayStr === todayStr ? 'text-blue-600' : ''}`}>
+                      {WEEKDAY_NAMES[wd]} {dayStr.slice(5)}
+                    </div>
+                  );
+                })}
+              </div>
+              {HOURS.map((hr) => (
+                <div key={hr} className={`grid ${viewMode === 'day' ? 'grid-cols-2' : 'grid-cols-8'} border-b border-slate-100 min-h-[58px]`}>
+                  <div className="text-[11px] font-mono text-slate-400 py-2 pr-2">{String(hr).padStart(2, '0')}:00</div>
+                  {visibleRange.days.map((dayStr) => {
+                    const wd = new Date(`${dayStr}T12:00:00Z`).getUTCDay();
+                    const hasAvailability = diary.availabilities.some((av) => {
+                      const sh = parseInt(String(av.startTime).split(':')[0], 10);
+                      const eh = parseInt(String(av.endTime).split(':')[0], 10);
+                      return av.weekday === wd && hr >= sh && hr < eh;
+                    });
+                    const slotStartIso = londonSlotToIso(dayStr, hr, 0);
+                    const slotEndIso = londonSlotToIso(dayStr, hr + 1, 0);
+                    const slotTimeOffs = diary.timeOffs.filter(
+                      (t) => new Date(t.from) < new Date(slotEndIso) && new Date(t.to) > new Date(slotStartIso)
+                    );
+                    const slotAppts = diary.appointments.filter((a) => {
+                      if (toLondonDateStr(a.start) !== dayStr) return false;
+                      const startHr = parseInt(toLondonTimeStr(a.start).split(':')[0], 10);
+                      return startHr === hr;
+                    });
+                    return (
+                      <div
+                        key={`${dayStr}-${hr}`}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => handleDropOnSlot(dayStr, hr)}
+                        className={`p-1 border-l border-slate-100 space-y-1 ${
+                          slotTimeOffs.length > 0
+                            ? 'bg-rose-50/70'
+                            : hasAvailability
+                            ? 'bg-emerald-50/35'
+                            : 'bg-slate-50/30'
+                        }`}
+                      >
+                        {slotTimeOffs.map((t) => (
+                          <div key={`to-${t.id}`} className="px-1 py-0.5 rounded bg-rose-100 text-rose-800 text-[9px] font-semibold truncate">
+                            Off: {t.surveyor?.name}
+                          </div>
+                        ))}
+                        {slotAppts.map((a) => (
+                          <button
+                            key={a.id}
+                            type="button"
+                            draggable
+                            onDragStart={() => setDragPayload({ type: 'appt', item: a })}
+                            onClick={() => setSelectedAppt(a)}
+                            className={`w-full text-left p-1.5 rounded-lg border-l-4 text-[10px] cursor-pointer shadow-2xs ${
+                              conflictSet.has(a.id)
+                                ? 'bg-rose-100 border-rose-600 text-rose-950 ring-1 ring-rose-500'
+                                : surveyorColorMap.get(a.surveyorId) || 'bg-blue-50 border-blue-500'
+                            }`}
+                          >
+                            <div className="font-bold truncate">{a.job?.reference} • {toLondonTimeStr(a.start)}</div>
+                            <div className="truncate opacity-80">{a.job?.postcode} • {a.surveyor?.name}</div>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Appointment Details Side Panel */}
+      {selectedAppt && (
+        <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white border-l border-slate-200 shadow-2xl p-6 overflow-y-auto space-y-5">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-mono font-bold text-[#2563EB]">{selectedAppt.job?.reference}</div>
+              <h4 className="text-base font-extrabold text-[#0B1F4D]">{selectedAppt.job?.propertyAddress}</h4>
+              <p className="text-xs text-slate-500">{selectedAppt.job?.postcode} • {selectedAppt.job?.serviceType}</p>
+            </div>
+            <button type="button" onClick={() => setSelectedAppt(null)} className="p-1.5 rounded-lg border border-slate-200 cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {conflictSet.has(selectedAppt.id) && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Conflict detected with another appointment or surveyor time off.</span>
+            </div>
+          )}
+
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+            <div className="flex items-center gap-2">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              <span>
+                <strong>{toLondonDateStr(selectedAppt.start)}</strong> • {toLondonTimeStr(selectedAppt.start)} – {toLondonTimeStr(selectedAppt.end)} (Europe/London)
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+              <span>Surveyor: <strong>{selectedAppt.surveyor?.name}</strong></span>
+            </div>
+            <div className="flex items-center gap-2">
+              <MapPin className="w-3.5 h-3.5 text-slate-400" />
+              <span>Client: <strong>{selectedAppt.job?.clientName || 'Client'}</strong></span>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-[#0B1F4D]">Resize Duration</div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => handleResizeDuration(selectedAppt, -30)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+              >
+                -30 min
+              </button>
+              <button
+                type="button"
+                onClick={() => handleResizeDuration(selectedAppt, 30)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+              >
+                +30 min
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate(`/admin/jobs/${selectedAppt.jobId}`)}
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold cursor-pointer"
+          >
+            <ExternalLink className="w-3.5 h-3.5" /> Open Full Job File
+          </button>
+        </div>
+      )}
+
+      {/* Manage Surveyor Time Off & Availability Modal */}
+      {isManageOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <h4 className="text-base font-extrabold text-[#0B1F4D]">Manage Surveyor Availability &amp; Days Off</h4>
+              <button type="button" onClick={() => setIsManageOpen(false)} className="p-1.5 rounded-lg border border-slate-200 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">Surveyor</label>
+              <select
+                value={manageSurveyorId}
+                onChange={(e) => setManageSurveyorId(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"
+              >
+                {diary.surveyors.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Add Time Off */}
+            <form onSubmit={handleAddTimeOff} className="p-4 rounded-xl bg-rose-50/50 border border-rose-200 space-y-3">
+              <div className="text-xs font-bold text-rose-900">Add Day Off / Blocked Range</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="date"
+                  required
+                  value={timeOffForm.from}
+                  onChange={(e) => setTimeOffForm((p) => ({ ...p, from: e.target.value }))}
+                  className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
+                />
+                <input
+                  type="date"
+                  required
+                  value={timeOffForm.to}
+                  onChange={(e) => setTimeOffForm((p) => ({ ...p, to: e.target.value }))}
+                  className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Reason (e.g. Annual Leave)"
+                  value={timeOffForm.reason}
+                  onChange={(e) => setTimeOffForm((p) => ({ ...p, reason: e.target.value }))}
+                  className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
+                />
+              </div>
+              <button type="submit" className="px-3 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-bold cursor-pointer">
+                Block Time Off
+              </button>
+            </form>
+
+            {/* Add Availability Window */}
+            <form onSubmit={handleAddWindow} className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-3">
+              <div className="text-xs font-bold text-emerald-900">Add Weekly Working Hours Window</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select
+                  value={windowForm.weekday}
+                  onChange={(e) => setWindowForm((p) => ({ ...p, weekday: e.target.value }))}
+                  className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
+                >
+                  {WEEKDAY_NAMES.map((name, idx) => (
+                    <option key={idx} value={idx}>{name}</option>
+                  ))}
+                </select>
+                <input
+                  type="time"
+                  value={windowForm.startTime}
+                  onChange={(e) => setWindowForm((p) => ({ ...p, startTime: e.target.value }))}
+                  className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
+                />
+                <input
+                  type="time"
+                  value={windowForm.endTime}
+                  onChange={(e) => setWindowForm((p) => ({ ...p, endTime: e.target.value }))}
+                  className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
+                />
+              </div>
+              <button type="submit" className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                Add Working Window
+              </button>
+            </form>
+
+            {/* Existing Windows for Selected Surveyor */}
+            <div className="space-y-2 text-xs">
+              <div className="font-bold text-[#0B1F4D]">Active Windows for Selected Surveyor</div>
+              <div className="flex flex-wrap gap-2">
+                {diary.availabilities
+                  .filter((a) => String(a.surveyorId) === String(manageSurveyorId))
+                  .map((a) => (
+                    <span key={a.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200">
+                      {WEEKDAY_NAMES[a.weekday]} {a.startTime}–{a.endTime}
+                      <button type="button" onClick={() => handleDeleteWindow(a.id)} className="text-rose-600 cursor-pointer">
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
