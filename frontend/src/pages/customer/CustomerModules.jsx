@@ -3358,11 +3358,11 @@ export const CustomerInvoicesPage = () => {
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Sort Code</span>
-                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{selectedInvoiceForPay?.bankDetails?.sortCode || 'See Invoice / Settings'}</strong>
+                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{settlingInvoice?.bankDetails?.sortCode || 'See Invoice / Settings'}</strong>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Account Number</span>
-                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{selectedInvoiceForPay?.bankDetails?.accountNumber || 'See Invoice / Settings'}</strong>
+                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{settlingInvoice?.bankDetails?.accountNumber || 'See Invoice / Settings'}</strong>
                 </div>
               </div>
 
