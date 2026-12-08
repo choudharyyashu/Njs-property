@@ -161,14 +161,19 @@ export const Sidebar = ({ isOpen, onClose }) => {
     let isMounted = true;
     const checkUnread = async () => {
       try {
-        const res = await customerMessagesApi.getContacts();
-        const contacts = res?.data?.contacts || res?.contacts || [];
+        const res = await customerMessagesApi.getContacts({ summaryOnly: true });
+        const payload = res?.data ?? res ?? {};
         let count = 0;
-        contacts.forEach((c) => {
-          if (c.unread || c.unreadCount > 0) {
-            count += c.unreadCount || 1;
-          }
-        });
+        if (typeof payload.unreadMsgCount === 'number') {
+          count = payload.unreadMsgCount;
+        } else {
+          const contacts = payload.contacts || [];
+          contacts.forEach((c) => {
+            if (c.unread || c.unreadCount > 0) {
+              count += c.unreadCount || 1;
+            }
+          });
+        }
         if (isMounted) setUnreadMsgCount(count);
       } catch {
         // API unavailable; keep existing unread count

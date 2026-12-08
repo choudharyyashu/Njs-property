@@ -68,7 +68,7 @@ export const customerReportsApi = {
 
 // Menu 10 & Real-Time Chat Hub: Messages (Shared across Admin, Surveyor, Customer)
 export const customerMessagesApi = {
-  getContacts: () => api.get('/messages/contacts'),
+  getContacts: (params = {}) => api.get('/messages/contacts', { params }),
   getMessages: (params = {}) => {
     const queryParams = typeof params === 'string' ? { conversationId: params } : params;
     return api.get('/messages', { params: queryParams });
