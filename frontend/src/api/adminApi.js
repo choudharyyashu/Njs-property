@@ -31,10 +31,31 @@ const createCache = (fetcher, ttlMs = 20000) => {
   };
 };
 
+const serializeQueryParams = (params) => {
+  if (!params) return '';
+  if (typeof params === 'string') return params.replace(/^\?/, '');
+  if (typeof params === 'object') {
+    const search = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        search.set(key, String(value));
+      }
+    });
+    return search.toString();
+  }
+  return '';
+};
+
 const statsCache = createCache(() => api.get('/dashboard/stats'));
 const bucketsCache = createCache(() => api.get('/dashboard/action-buckets'));
-const jobsCache = createCache((params = '') => api.get(`/survey-jobs${params ? `?${params}` : ''}`));
-const leadsCache = createCache((params = '') => api.get(`/crm-and-leads${params ? `?${params}` : ''}`));
+const jobsCache = createCache((params = '') => {
+  const qs = serializeQueryParams(params);
+  return api.get(`/survey-jobs${qs ? `?${qs}` : ''}`);
+});
+const leadsCache = createCache((params = '') => {
+  const qs = serializeQueryParams(params);
+  return api.get(`/crm-and-leads${qs ? `?${qs}` : ''}`);
+});
 
 // Menu 1: Dashboard
 export const adminDashboardApi = {

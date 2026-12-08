@@ -1620,9 +1620,32 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             {doc.type} • v{doc.version || 1} • {doc.visibleToCustomer ? 'Visible to Customer' : 'Internal'}
                           </div>
                         </div>
-                        <span className="text-[11px] text-slate-400 font-mono shrink-0">
-                          {doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('en-GB') : ''}
-                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[11px] text-slate-400 font-mono">
+                            {doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('en-GB') : ''}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const res = await api.get(`/documents/${doc.id}/download`, { responseType: 'blob' });
+                                const blobUrl = URL.createObjectURL(res.data);
+                                const a = document.createElement('a');
+                                a.href = blobUrl;
+                                a.download = doc.originalName || `document-${doc.id}.pdf`;
+                                document.body.appendChild(a);
+                                a.click();
+                                a.remove();
+                                setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+                              } catch {
+                                alert('Unable to download document.');
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                          >
+                            Download
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

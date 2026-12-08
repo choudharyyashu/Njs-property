@@ -549,7 +549,7 @@ const LeadTableRow = React.memo(({
       </td>
 
       {/* 9. Actions */}
-      <td className="py-2 px-1.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+      <td className="py-2 px-1.5 text-right whitespace-nowrap sticky right-0 z-10 bg-white group-hover:bg-slate-50" onClick={(e) => e.stopPropagation()}>
         <LeadRowActions
           lead={row}
           onView={(l) => setViewingLead(l)}
@@ -1747,7 +1747,7 @@ export const AdminLeadsPage = () => {
                         )}
                       </div>
                     </th>
-                    <th className="py-2.5 px-1.5 text-right whitespace-nowrap">Actions</th>
+                    <th className="py-2.5 px-1.5 text-right whitespace-nowrap sticky right-0 z-10 bg-slate-50/95">Actions</th>
                     <th
                       onClick={() => handleSort('source')}
                       className="py-2.5 px-1.5 whitespace-nowrap cursor-pointer hover:bg-slate-100/60 transition-colors select-none"
