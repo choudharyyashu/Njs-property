@@ -554,7 +554,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
             {/* Admin-only Edit / Archive / Delete & Close Modal Buttons */}
             <div className="flex items-center gap-2 shrink-0">
-              {user?.role === 'ADMIN' && (
+              {['ADMIN', 'super_admin', 'admin'].includes(user?.role) && (
                 <>
                   <button
                     type="button"
