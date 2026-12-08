@@ -362,6 +362,7 @@ export const AdminTermsPage = () => {
                   auditCode: t.tamperAuditHash || (t.signed ? `DOC-ESIGN-${t.id}-VERIFIED` : `DOC-SENT-${t.id}-DISPATCHED`),
                   signatureType: 'drawn',
                   signatureValue: t.signatureData || t.clientName,
+                  signedPdfUrl: t.signedPdfUrl || null,
                   backendSynced: true,
                 };
               });

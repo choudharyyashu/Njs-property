@@ -57,11 +57,11 @@ import {
 } from '../../services/autoQuoteService';
 import { emitNotification } from '../../utils/notificationService';
 
-// Canonical 6-Step SurveyBooker Pipeline (From Video 1)
+// Canonical 6-Step Survey Pipeline
 const STATUS_TIMELINE_STEPS = [
   'Quote',
-  'Paid',
-  'Accepted',
+  'Quote Accepted',
+  'Terms Signed',
   'Booked',
   'Preparing report',
   'Complete',
@@ -103,12 +103,12 @@ export const JobDetailsPage = () => {
           } else if (stageUpper === 'BOOKED' || stageUpper === 'CONFIRMED' || stageUpper === 'SCHEDULED') {
             timelineStep = 6;
             statusStr = 'Booked';
-          } else if (termsSigned || stageUpper === 'ACCEPTED') {
+          } else if (termsSigned || stageUpper === 'TERMS_SIGNED' || invoicePaid || stageUpper === 'PAID') {
             timelineStep = 5;
-            statusStr = 'Accepted';
-          } else if (invoicePaid || stageUpper === 'PAID') {
+            statusStr = 'Terms Signed';
+          } else if (stageUpper === 'QUOTE_ACCEPTED' || stageUpper === 'ACCEPTED') {
             timelineStep = 3;
-            statusStr = 'Payment received';
+            statusStr = 'Quote Accepted';
           }
 
           setBackendJob({
@@ -473,11 +473,10 @@ export const JobDetailsPage = () => {
       newStatus = 'Quote requested';
     } else if (stepIndex === 1) {
       newTimelineStep = 3;
-      newStatus = 'Payment received';
-      newPaymentStatus = 'Paid';
+      newStatus = 'Quote Accepted';
     } else if (stepIndex === 2) {
       newTimelineStep = 5;
-      newStatus = 'Accepted';
+      newStatus = 'Terms Signed';
       newTermsStatus = 'Signed';
     } else if (stepIndex === 3) {
       newTimelineStep = 6;
@@ -487,6 +486,15 @@ export const JobDetailsPage = () => {
       newTimelineStep = 8;
       newStatus = 'Preparing report';
     } else if (stepIndex === 5) {
+      const hasIssuedReport = Boolean(job?.reportPdfUrl || job?.reportUrl || job?.reportGeneratedAt);
+      if (!hasIssuedReport) {
+        addToast({
+          type: 'error',
+          title: 'Report Required',
+          message: 'Cannot move to Stage 6 (Complete) before a report PDF has been uploaded and issued.',
+        });
+        return;
+      }
       newTimelineStep = 10;
       newStatus = 'Completed';
     }

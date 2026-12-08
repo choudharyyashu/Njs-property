@@ -185,7 +185,7 @@ export const dispatchAutoQuoteForLead = async (lead, customOverrides = {}) => {
   // 7. Non-blocking Backend API Dispatch
   try {
     api
-      .post('/quotations-and-payments/quotes/send-email', {
+      .post('/quotations-and-payments/quotes', {
         to: lead.customerEmail,
         clientName: lead.customerName,
         quoteAmount: pricing.totalAmount.toFixed(2),

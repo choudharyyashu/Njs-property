@@ -458,6 +458,13 @@ export const AdminUsersPage = () => {
       return;
     }
 
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(`Permanently delete "${userName}" (${userEmail || userId}) and any linked CRM leads? This cannot be undone.`)
+    ) {
+      return;
+    }
+
     // 1. Immediately remove from local state
     setUsers((prev) =>
       prev.filter(

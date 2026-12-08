@@ -23,7 +23,7 @@ export function getApiBaseUrl() {
     if (isLocalhost) {
       return '/api/v1';
     }
-    return 'https://njs-property-backend-production.up.railway.app/api/v1';
+    return 'https://njs-proprty-group-production.up.railway.app/api/v1';
   }
   return '/api/v1';
 }
