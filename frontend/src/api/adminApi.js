@@ -139,10 +139,11 @@ export const adminCrmAndLeadsApi = {
     leadsCache.invalidate();
     return api.patch(`/crm-and-leads/complaints/${id}/resolve`, { resolutionNotes: notes });
   },
-  getClientFile: ({ leadId, jobId, email } = {}) => {
+  getClientFile: ({ leadId, jobId, contactId, email } = {}) => {
     const qs = new URLSearchParams();
     if (leadId) qs.set('leadId', String(leadId));
     if (jobId) qs.set('jobId', String(jobId));
+    if (contactId) qs.set('contactId', String(contactId));
     if (email) qs.set('email', String(email));
     return api.get(`/crm-and-leads/client-file?${qs.toString()}`);
   },

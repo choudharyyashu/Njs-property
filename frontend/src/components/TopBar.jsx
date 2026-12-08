@@ -58,6 +58,15 @@ export const TopBar = ({ onToggleSidebar }) => {
   const searchContainerRef = useRef(null);
   const navigate = useNavigate();
 
+  const isAdminUser =
+    ['ADMIN', 'super_admin', 'admin', 'admin_staff'].includes(user?.role) ||
+    (user?.role || '').toUpperCase() === 'ADMIN';
+
+  const formatQuoteAmount = (val) => {
+    const n = Number(val);
+    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
+  };
+
   // Close user dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -92,7 +101,10 @@ export const TopBar = ({ onToggleSidebar }) => {
 
     // 1. Instant client-side check for system pages/menus (e.g. "setting", "surveyor", "jobs")
     const matchingPages = SYSTEM_PAGES.filter((p) => {
-      if (p.role && p.role !== user?.role && user?.role !== 'ADMIN') return false;
+      if (p.role) {
+        if (p.role === 'ADMIN' && !isAdminUser) return false;
+        if (p.role !== 'ADMIN' && p.role.toLowerCase() !== (user?.role || '').toLowerCase()) return false;
+      }
       return (
         p.name.toLowerCase().includes(cleanTerm) ||
         p.keywords.some((k) => k.includes(cleanTerm) || cleanTerm.includes(k))
@@ -131,7 +143,7 @@ export const TopBar = ({ onToggleSidebar }) => {
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [searchTerm, user?.role]);
+  }, [searchTerm, user?.role, isAdminUser]);
 
   // Focus input when mobile search opens
   useEffect(() => {
@@ -185,8 +197,6 @@ export const TopBar = ({ onToggleSidebar }) => {
     setSearchDropdownOpen(false);
     setMobileSearchOpen(false);
     setSearchTerm('');
-
-    const isAdminUser = ['ADMIN', 'super_admin', 'admin_staff'].includes(user?.role) || (user?.role || '').toUpperCase() === 'ADMIN';
 
     if (type === 'page' && item?.path) {
       navigate(item.path);
@@ -261,7 +271,7 @@ export const TopBar = ({ onToggleSidebar }) => {
     } else if (e.key === 'Enter') {
       if (searchResults?.pages?.length > 0) {
         handleSelectResult('page', searchResults.pages[0]);
-      } else if (user?.role === 'ADMIN') {
+      } else if (isAdminUser) {
         setSearchDropdownOpen(false);
         navigate('/admin/jobs');
       }
@@ -508,7 +518,7 @@ export const TopBar = ({ onToggleSidebar }) => {
                                   {q.reference}
                                 </div>
                                 <div className="text-[11px] text-slate-500 truncate">
-                                  Amount: £{q.totalAmount?.toFixed(2)}
+                                  Amount: £{formatQuoteAmount(q.totalAmount)}
                                 </div>
                               </div>
                             </div>
@@ -540,7 +550,7 @@ export const TopBar = ({ onToggleSidebar }) => {
                                 </div>
                                 <div className="min-w-0">
                                   <div className="text-xs font-bold text-slate-900 truncate">
-                                    {prop.addressLine1}{prop.townCity ? `, ${prop.townCity}` : ''}
+                                    {prop.addressLine1}{(prop.town || prop.townCity) ? `, ${prop.town || prop.townCity}` : ''}
                                   </div>
                                   <div className="text-[11px] text-slate-500 truncate">
                                     {prop.postcode || 'No postcode'}
@@ -795,6 +805,75 @@ export const TopBar = ({ onToggleSidebar }) => {
                   </div>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">
                     {lead.status}
+                  </span>
+                </div>
+              ))}
+              {isAdminUser && searchResults.results?.clients?.map((clientItem) => (
+                <div
+                  key={`m-client-${clientItem.id}`}
+                  onClick={() => handleSelectResult('client', clientItem)}
+                  className="p-3 text-xs flex items-center justify-between"
+                >
+                  <div>
+                    <div className="font-bold text-slate-900">{clientItem.name}</div>
+                    <div className="text-slate-500">{clientItem.email}</div>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                    Client
+                  </span>
+                </div>
+              ))}
+              {isAdminUser && searchResults.results?.quotes?.map((q) => (
+                <div
+                  key={`m-quote-${q.id}`}
+                  onClick={() => handleSelectResult('quote', q)}
+                  className="p-3 text-xs flex items-center justify-between"
+                >
+                  <div>
+                    <div className="font-bold text-slate-900">{q.reference}</div>
+                    <div className="text-slate-500">Amount: £{formatQuoteAmount(q.totalAmount)}</div>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">
+                    {q.status}
+                  </span>
+                </div>
+              ))}
+              {isAdminUser && searchResults.results?.properties?.map((prop) => {
+                const linkedCount = prop.linkedCustomers?.length || 0;
+                return (
+                  <div
+                    key={`m-prop-${prop.id}`}
+                    onClick={() => handleSelectResult('property', prop)}
+                    className="p-3 text-xs flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900">
+                        {prop.addressLine1}{(prop.town || prop.townCity) ? `, ${prop.town || prop.townCity}` : ''}
+                      </div>
+                      <div className="text-slate-500">
+                        {prop.postcode || 'No postcode'}
+                        {linkedCount === 1 && prop.linkedCustomers[0]?.name ? ` • ${prop.linkedCustomers[0].name}` : ''}
+                        {linkedCount > 1 ? ` • ${linkedCount} linked customers` : ''}
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700">
+                      Property
+                    </span>
+                  </div>
+                );
+              })}
+              {isAdminUser && searchResults.results?.contacts?.map((contact) => (
+                <div
+                  key={`m-contact-${contact.id}`}
+                  onClick={() => handleSelectResult('contact', contact)}
+                  className="p-3 text-xs flex items-center justify-between"
+                >
+                  <div>
+                    <div className="font-bold text-slate-900">{contact.name || contact.fullName}</div>
+                    <div className="text-slate-500">{contact.email || contact.phone || 'No contact details'}</div>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                    Contact
                   </span>
                 </div>
               ))}

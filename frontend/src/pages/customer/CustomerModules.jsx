@@ -4698,13 +4698,31 @@ export const CustomerMessagesPage = () => {
   const [inputMessage, setInputMessage] = useState('');
   const [selectedAttachment, setSelectedAttachment] = useState(null);
   const attachmentInputRef = useRef(null);
+  const CONTACTS_PAGE_SIZE = 40;
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [contactsPage, setContactsPage] = useState(1);
+  const [contactsHasMore, setContactsHasMore] = useState(false);
+  const [loadingMoreContacts, setLoadingMoreContacts] = useState(false);
+  const [totalAllContacts, setTotalAllContacts] = useState(null);
+  const [totalNeedsReplyContacts, setTotalNeedsReplyContacts] = useState(null);
+  const [totalFilteredContacts, setTotalFilteredContacts] = useState(null);
   const [activeChannelId, setActiveChannelId] = useState(() => {
     if (urlConvId && !isCustomer && !isSurveyor) return urlConvId;
     return defaultConvId;
   });
   const [mobileView, setMobileView] = useState(() => (urlConvId ? 'chat' : 'chat')); // 'list' | 'chat'
   const [contactFilter, setContactFilter] = useState('all'); // 'all' | 'needs_reply'
+
+  // Debounce contact search before hitting paginated backend directory
+  useEffect(() => {
+    if (isCustomer || isSurveyor) return undefined;
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+      setContactsPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, isCustomer, isSurveyor]);
 
   // URL Query Sync (e.g. from Gmail alert click -> /admin/messages?conversationId=conv-user-123)
   useEffect(() => {
@@ -4758,28 +4776,65 @@ export const CustomerMessagesPage = () => {
     };
   }, []);
 
-  // Fetch role-isolated contacts from Backend Database API with live periodic polling
+  // Fetch role-isolated contacts from Backend Database API (paginated for Admin)
   useEffect(() => {
     let isMounted = true;
     const fetchContacts = () => {
+      const requestParams =
+        isCustomer || isSurveyor
+          ? {}
+          : {
+              page: contactsPage,
+              limit: CONTACTS_PAGE_SIZE,
+              filter: contactFilter,
+              ...(debouncedSearch ? { search: debouncedSearch } : {}),
+              ...(urlConvId && contactsPage === 1 && !debouncedSearch
+                ? { conversationId: urlConvId }
+                : {}),
+            };
+
       customerMessagesApi
-        .getContacts()
+        .getContacts(requestParams)
         .then((res) => {
           if (!isMounted) return;
-          const serverContacts = res?.contacts || res?.data?.contacts || [];
-          if (Array.isArray(serverContacts) && serverContacts.length > 0) {
-            setPeople(serverContacts);
+          setLoadingMoreContacts(false);
+          const payload = res?.data && res?.contacts === undefined ? res.data : res;
+          const serverContacts = payload?.contacts || [];
+          const pinnedContact = payload?.pinnedContact || null;
+          const mergedBatch =
+            pinnedContact && !serverContacts.some((c) => c.id === pinnedContact.id)
+              ? [pinnedContact, ...serverContacts]
+              : serverContacts;
+
+          if (typeof payload?.totalAll === 'number') setTotalAllContacts(payload.totalAll);
+          if (typeof payload?.totalNeedsReply === 'number') {
+            setTotalNeedsReplyContacts(payload.totalNeedsReply);
+          }
+          if (typeof payload?.total === 'number') setTotalFilteredContacts(payload.total);
+          setContactsHasMore(Boolean(payload?.hasMore));
+
+          if (contactsPage > 1 && !isCustomer && !isSurveyor) {
+            setPeople((prev) => {
+              const existingIds = new Set(prev.map((c) => c.id));
+              const nextItems = mergedBatch.filter((c) => !existingIds.has(c.id));
+              return [...prev, ...nextItems];
+            });
+            return;
+          }
+
+          if (Array.isArray(mergedBatch) && mergedBatch.length > 0) {
+            setPeople(mergedBatch);
             if (isCustomer || isSurveyor) {
-              setActiveChannelId(serverContacts[0].id || myConvId);
+              setActiveChannelId(mergedBatch[0].id || myConvId);
             } else {
-              if (urlConvId && serverContacts.some((c) => c.id === urlConvId)) {
+              if (urlConvId && mergedBatch.some((c) => c.id === urlConvId)) {
                 setActiveChannelId(urlConvId);
               } else {
                 setActiveChannelId((currentActive) => {
-                  if (currentActive && serverContacts.some((c) => c.id === currentActive)) {
+                  if (currentActive && mergedBatch.some((c) => c.id === currentActive)) {
                     return currentActive; // Keep the admin's currently selected contact thread!
                   }
-                  return serverContacts[0].id;
+                  return mergedBatch[0].id;
                 });
               }
             }
@@ -4792,11 +4847,13 @@ export const CustomerMessagesPage = () => {
               setActiveChannelId(myConvId);
             } else {
               setPeople([]);
-              setActiveChannelId(null);
+              setActiveChannelId((currentActive) => currentActive || null);
             }
           }
         })
         .catch((err) => {
+          if (!isMounted) return;
+          setLoadingMoreContacts(false);
           console.warn('Contacts API sync notice:', err);
           if (isCustomer) {
             setPeople([customerAdminContact]);
@@ -4804,7 +4861,7 @@ export const CustomerMessagesPage = () => {
           } else if (isSurveyor) {
             setPeople([surveyorAdminContact]);
             setActiveChannelId(myConvId);
-          } else {
+          } else if (contactsPage === 1) {
             setPeople([]);
             setActiveChannelId(null);
           }
@@ -4819,7 +4876,19 @@ export const CustomerMessagesPage = () => {
       isMounted = false;
       window.removeEventListener('propertygroup_conversations_updated', handleConvUpdate);
     };
-  }, [userRole, user?.email, user?.id, effectiveUserId, myConvId, isCustomer, isSurveyor, urlConvId]);
+  }, [
+    userRole,
+    user?.email,
+    user?.id,
+    effectiveUserId,
+    myConvId,
+    isCustomer,
+    isSurveyor,
+    urlConvId,
+    contactsPage,
+    contactFilter,
+    debouncedSearch,
+  ]);
 
   // Fetch remote messages for active channel from Database with strict isolation & event-driven updates
   useEffect(() => {
@@ -5012,17 +5081,24 @@ export const CustomerMessagesPage = () => {
     }
   };
 
-  const unreadCountTotal = people.filter((p) => p.unreadCount > 0 || p.unread).length;
+  const unreadCountTotal =
+    typeof totalNeedsReplyContacts === 'number'
+      ? totalNeedsReplyContacts
+      : people.filter((p) => p.unreadCount > 0 || p.unread).length;
+  const allContactsTotal = typeof totalAllContacts === 'number' ? totalAllContacts : people.length;
 
-  // Real-time search & filter for People
+  // Instant client refinement on currently loaded batch while debounced server search updates
+  const searchLower = searchQuery.trim().toLowerCase();
   const filteredPeople = people.filter((p) => {
     if (contactFilter === 'needs_reply' && !(p.unreadCount > 0 || p.unread)) {
       return false;
     }
+    if (!searchLower) return true;
     return (
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (p.lastMessage && p.lastMessage.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (p.roleTitle && p.roleTitle.toLowerCase().includes(searchQuery.toLowerCase()))
+      (p.name && p.name.toLowerCase().includes(searchLower)) ||
+      (p.email && p.email.toLowerCase().includes(searchLower)) ||
+      (p.lastMessage && p.lastMessage.toLowerCase().includes(searchLower)) ||
+      (p.roleTitle && p.roleTitle.toLowerCase().includes(searchLower))
     );
   });
 
@@ -5037,7 +5113,7 @@ export const CustomerMessagesPage = () => {
             mobileView === 'list' ? 'bg-[#0B1F4D] text-white' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          Conversations ({people.length})
+          Conversations ({allContactsTotal})
         </button>
         <button
           type="button"
@@ -5077,18 +5153,24 @@ export const CustomerMessagesPage = () => {
             <div className="flex items-center gap-1.5 p-1 bg-white border border-slate-200/90 rounded-2xl shadow-2xs shrink-0">
               <button
                 type="button"
-                onClick={() => setContactFilter('all')}
+                onClick={() => {
+                  setContactFilter('all');
+                  setContactsPage(1);
+                }}
                 className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold transition-all ${
                   contactFilter === 'all'
                     ? 'bg-[#0B1F4D] text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
-                All ({people.length})
+                All ({allContactsTotal})
               </button>
               <button
                 type="button"
-                onClick={() => setContactFilter('needs_reply')}
+                onClick={() => {
+                  setContactFilter('needs_reply');
+                  setContactsPage(1);
+                }}
                 className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                   contactFilter === 'needs_reply'
                     ? 'bg-[#0B1F4D] text-white shadow-xs'
@@ -5120,7 +5202,9 @@ export const CustomerMessagesPage = () => {
                 {isCustomer ? 'Support Channel' : isSurveyor ? 'Operations & Dispatch' : 'Customers & Surveyors'}
               </h4>
               <span className="text-[10px] text-slate-400 font-semibold">
-                {filteredPeople.length} {filteredPeople.length === 1 ? 'contact' : 'contacts'}
+                {typeof totalFilteredContacts === 'number' && !isCustomer && !isSurveyor
+                  ? `${filteredPeople.length} of ${totalFilteredContacts} ${totalFilteredContacts === 1 ? 'contact' : 'contacts'}`
+                  : `${filteredPeople.length} ${filteredPeople.length === 1 ? 'contact' : 'contacts'}`}
               </span>
             </div>
             <div className="space-y-1">
@@ -5139,12 +5223,17 @@ export const CustomerMessagesPage = () => {
                     onClick={() => {
                       if (!isCustomer && !isSurveyor) {
                         setActiveChannelId(person.id);
-                        // Optimistically clear unread badge for snappy UI
-                        setPeople((prev) =>
-                          prev.map((p) =>
-                            p.id === person.id ? { ...p, unread: false, unreadCount: 0 } : p
-                          )
-                        );
+                        if (hasUnread) {
+                          // Optimistically clear unread badge for snappy UI
+                          setPeople((prev) =>
+                            prev.map((p) =>
+                              p.id === person.id ? { ...p, unread: false, unreadCount: 0 } : p
+                            )
+                          );
+                          setTotalNeedsReplyContacts((c) =>
+                            typeof c === 'number' && c > 0 ? c - 1 : c
+                          );
+                        }
                       }
                       setMobileView('chat');
                     }}
@@ -5210,6 +5299,21 @@ export const CustomerMessagesPage = () => {
                   </button>
                 );
               })}
+              {!isCustomer && !isSurveyor && contactsHasMore && (
+                <div className="pt-2 pb-1">
+                  <button
+                    type="button"
+                    disabled={loadingMoreContacts}
+                    onClick={() => {
+                      setLoadingMoreContacts(true);
+                      setContactsPage((p) => p + 1);
+                    }}
+                    className="w-full py-2 px-3 rounded-xl text-xs font-bold text-[#0B1F4D] bg-slate-100 hover:bg-slate-200/80 disabled:opacity-60 transition-all cursor-pointer"
+                  >
+                    {loadingMoreContacts ? 'Loading more...' : 'Load more contacts'}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

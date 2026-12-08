@@ -1045,6 +1045,11 @@ export async function renderStage2QuoteEmail({
   const subject = renderTemplateStrict(tpl.subject, vars);
 
   const isAlreadyValuation = safeService.toLowerCase().includes('valuation');
+  const attachments = await loadServiceAttachmentsAsync(safeService).catch(() => []);
+  const sampleAttachmentNote =
+    attachments.length > 0
+      ? `<p style="margin:0 0 14px;color:#334155;font-size:13px;line-height:1.6;">We have attached a sample report for your reference.</p>`
+      : '';
   const combinedTotal = resolvedTotal + 120;
   const netDisplay =
     resolvedBase !== null
@@ -1064,6 +1069,8 @@ export async function renderStage2QuoteEmail({
     `
     : '';
 
+  const introHtml = renderTemplateStrict(tpl.bodyHtml, vars);
+
   const bodyHtml = `
     <div style="background:#0B1F4D;color:#ffffff;border-radius:14px;padding:22px 20px;text-align:center;margin-bottom:20px;">
       <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);font-size:10px;font-weight:800;letter-spacing:0.08em;color:#fde68a;text-transform:uppercase;">
@@ -1077,10 +1084,9 @@ export async function renderStage2QuoteEmail({
       </div>
     </div>
 
-    <p style="margin:0 0 12px;color:#1e293b;font-size:14px;">Dear ${escapeHtml(safeName)},</p>
-    <p style="margin:0 0 14px;color:#334155;font-size:14px;line-height:1.6;">
-      Thank you for your enquiry. We are pleased to provide your formal quotation for an independent <strong>${escapeHtml(safeService)}</strong> at:
-    </p>
+    <div style="margin:0 0 14px;color:#334155;font-size:14px;line-height:1.6;">
+      ${introHtml}
+    </div>
 
     <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:11px 14px;margin:0 0 16px;font-size:13px;font-weight:700;color:#0B1F4D;">
       📍 ${escapeHtml(safeAddress)}
@@ -1122,6 +1128,8 @@ export async function renderStage2QuoteEmail({
       </a>
     </p>
 
+    ${sampleAttachmentNote}
+
     <div style="background:#0B1F4D;color:#ffffff;border-radius:12px;padding:14px 16px;text-align:center;margin-top:18px;">
       <div style="font-size:13px;font-weight:800;color:#fde68a;margin-bottom:4px;">Ready to book your survey date?</div>
       <div style="font-size:12px;color:#e2e8f0;line-height:1.5;">
@@ -1136,7 +1144,7 @@ export async function renderStage2QuoteEmail({
     subject,
     bodyHtml,
     html,
-    attachments: [],
+    attachments,
     totalAmount: resolvedTotal,
     vatLabel,
   };
@@ -1152,6 +1160,7 @@ export async function sendStage2QuoteIssuedEmail({
   propertyAddress,
   serviceType,
   quoteLink,
+  discount = 0,
   isExplicitResend = false,
   isLsdSource = false,
   lsdEstimate = null,
@@ -1165,6 +1174,7 @@ export async function sendStage2QuoteIssuedEmail({
     propertyAddress: propertyAddress || 'Subject Property',
     serviceType: serviceType || 'RICS Home Survey',
     quoteLink,
+    discount,
     isLsdSource,
     lsdEstimate,
   });
