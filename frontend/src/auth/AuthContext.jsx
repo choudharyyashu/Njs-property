@@ -233,6 +233,21 @@ export const AuthProvider = ({ children }) => {
         throw new Error(errMsg || 'Invalid email or password. Please verify your credentials.');
       }
 
+      if (
+        errMsg.toLowerCase().includes('verification code email') ||
+        apiErr.status >= 500 ||
+        apiErr.response?.status >= 500
+      ) {
+        const friendlyMsg = 'Unable to send verification code email. Please try again or contact support.';
+        addToast({
+          type: 'error',
+          title: 'Email Delivery Failed',
+          message: friendlyMsg,
+        });
+        setIsLoading(false);
+        throw new Error(friendlyMsg);
+      }
+
       setIsLoading(false);
       throw new Error(errMsg || 'Authentication failed. Please try again.');
     }
@@ -321,11 +336,25 @@ export const AuthProvider = ({ children }) => {
     setUser(matchedUser);
     setIsLoading(false);
 
-    addToast({
-      type: 'success',
-      title: `Welcome, ${matchedUser.name}`,
-      message: `Signed in as ${matchedUser.roleLabel || 'User'}`,
-    });
+    const requires2faNow =
+      (matchedUser.role === 'super_admin' || matchedUser.role === 'admin' || matchedUser.role === 'surveyor') &&
+      matchedUser.admin2faPolicy !== 'OFF' &&
+      ((matchedUser.admin2faPolicy === 'REQUIRED' && matchedUser.require2faSetup && !matchedUser.twoFactorEnabled) ||
+        (matchedUser.twoFactorEnabled && !matchedUser.twoFactorVerified));
+
+    if (!requires2faNow) {
+      addToast({
+        type: 'success',
+        title: `Welcome, ${matchedUser.name}`,
+        message: `Signed in as ${matchedUser.roleLabel || 'User'}`,
+      });
+    } else if (matchedUser.twoFactorEnabled && !matchedUser.twoFactorVerified && matchedUser.twoFactorMethod === 'EMAIL') {
+      addToast({
+        type: 'success',
+        title: 'Verification Code Sent',
+        message: 'A 6-digit verification code has been sent to the admin email.',
+      });
+    }
 
     const defaultRolePath = getRoleDashboard(matchedUser.role);
 

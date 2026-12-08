@@ -20,14 +20,21 @@ export const Admin2faVerifyPage = () => {
     setError('');
     setSendingEmailOtp(true);
     try {
-      await authApi.sendEmailOtp2fa();
+      const res = await authApi.sendEmailOtp2fa();
+      const targetEmail = res?.data?.targetEmail || res?.targetEmail || user?.email || 'your email';
       addToast({
         type: 'success',
         title: 'Code Sent',
-        message: `A 6-digit verification code has been sent to ${user?.email || 'your email'}.`,
+        message: `A 6-digit verification code has been sent to ${targetEmail}.`,
       });
-    } catch (err) {
-      setError(err?.message || 'Unable to send email verification code.');
+    } catch {
+      const friendlyMsg = 'Unable to send verification code email. Please try again or contact support.';
+      setError(friendlyMsg);
+      addToast({
+        type: 'error',
+        title: 'Email Delivery Failed',
+        message: friendlyMsg,
+      });
     } finally {
       setSendingEmailOtp(false);
     }
@@ -81,7 +88,17 @@ export const Admin2faVerifyPage = () => {
       }
       navigate(returnTo, { replace: true });
     } catch (err) {
-      setError(err?.message || 'Invalid verification code. Please try again.');
+      const rawMsg = String(err?.message || '').toLowerCase();
+      const isExpired = rawMsg.includes('expired');
+      const friendlyMsg = isExpired
+        ? 'Your verification code has expired. Please request a new code.'
+        : 'Invalid verification code. Please check the 6-digit code and try again.';
+      setError(friendlyMsg);
+      addToast({
+        type: 'error',
+        title: isExpired ? 'Code Expired' : 'Invalid Code',
+        message: friendlyMsg,
+      });
     } finally {
       setSubmitting(false);
     }
