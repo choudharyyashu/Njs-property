@@ -7,6 +7,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Send,
+  ExternalLink,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { Modal } from '../../components/common/Modal';
@@ -14,6 +15,7 @@ import { useToast } from '../../components/ToastContext';
 import { useAuth } from '../../auth/AuthContext';
 import { useCompanySettings } from '../../context/CompanySettingsContext';
 import { adminSettingsApi } from '../../api/adminApi';
+import { getApiBaseUrl } from '../../api/apiClient';
 import { siteConfig } from '../../config/siteConfig';
 import { RateCardManager } from '../../components/admin/RateCardManager';
 import { EmailLogsPanel } from '../../components/admin/EmailLogsPanel';
@@ -29,6 +31,14 @@ const DEFAULT_EMAIL_CONFIG = {
   replyTo: siteConfig.contact.email,
   footerText: `RICS Regulated Practice • ${siteConfig.contact.address.full} • Tel: ${siteConfig.contact.telephoneDisplay}`,
 };
+
+function getProviderDisplayLabel(status) {
+  if (!status?.isConfigured) return 'Not Configured';
+  if (status.provider === 'gmail_api') return 'Gmail API (OAuth2 — Recorded in Sent)';
+  if (status.provider === 'smtp') return 'SMTP (Environment)';
+  if (status.provider === 'resend') return 'Resend API (Environment)';
+  return status.provider || 'Configured (Environment)';
+}
 
 export const AdminSettingsPage = () => {
   const { addToast } = useToast();
@@ -113,7 +123,7 @@ export const AdminSettingsPage = () => {
   const loadEmailStatus = () => {
     setEmailStatusError(false);
     const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Email status check timed out')), 5000)
+      setTimeout(() => reject(new Error('Email status check timed out')), 15000)
     );
     Promise.race([adminSettingsApi.getEmailStatus(), timeoutPromise])
       .then((res) => {
@@ -339,7 +349,7 @@ export const AdminSettingsPage = () => {
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6 pb-12">
       <PageHeader
         title="System Governance & Settings"
-        subtitle="Configure company details, VAT/RICS status, Resend transactional email delivery, and statutory footer."
+        subtitle="Configure company details, VAT/RICS status, Gmail / transactional email delivery, and statutory footer."
         breadcrumb={['Admin', 'Settings']}
       />
 
@@ -499,16 +509,16 @@ export const AdminSettingsPage = () => {
               <p className="text-xs text-slate-500 mt-0.5">
                 Provider:{' '}
                 <span className="font-semibold text-slate-700">
-                  {emailStatus?.provider === 'smtp'
-                    ? 'SMTP (Environment)'
-                    : emailStatus?.isConfigured
-                      ? 'Resend API (Environment)'
-                      : 'Not Configured'}
+                  {emailStatusError && emailStatus === null
+                    ? 'Unavailable'
+                    : getProviderDisplayLabel(emailStatus)}
                 </span>
                 {' • '}
                 {emailStatus && emailStatus.totalEmails > 0
                   ? `Last 7 days: ${emailStatus.sentLast7Days} sent, ${emailStatus.failedLast7Days} failed`
-                  : 'No emails sent yet'}
+                  : emailStatusError
+                    ? 'Status check failed'
+                    : 'No emails sent yet'}
                 {' • '}
                 Logo reachable:{' '}
                 <span className={`font-semibold ${emailStatus?.logoReachable ? 'text-emerald-700' : 'text-amber-700'}`}>
@@ -518,7 +528,16 @@ export const AdminSettingsPage = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={loadEmailStatus}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-slate-600" />
+              <span>Refresh Status</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -552,9 +571,39 @@ export const AdminSettingsPage = () => {
 
             <div className="space-y-2.5 text-xs">
               <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between gap-3">
-                <span className="text-slate-500">API key configured:</span>
+                <span className="text-slate-500">Provider configured:</span>
                 <span className={`font-mono font-bold ${emailStatus?.isConfigured ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  {emailStatus === null ? 'Checking...' : emailStatus.isConfigured ? 'Yes' : 'No'}
+                  {emailStatusError && emailStatus === null
+                    ? 'Unavailable — click Refresh'
+                    : emailStatus === null
+                      ? 'Checking...'
+                      : emailStatus.isConfigured
+                        ? 'Yes'
+                        : 'No'}
+                </span>
+              </div>
+
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between gap-3">
+                <span className="text-slate-500 shrink-0">Active delivery provider:</span>
+                <span className="font-mono font-bold text-slate-700 text-right">
+                  {emailStatusError && emailStatus === null
+                    ? 'Unavailable — click Refresh'
+                    : emailStatus === null
+                      ? 'Checking...'
+                      : getProviderDisplayLabel(emailStatus)}
+                </span>
+              </div>
+
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between gap-3">
+                <span className="text-slate-500 shrink-0">Gmail Sent folder sync:</span>
+                <span className={`font-mono font-bold ${emailStatus?.sentFolderRecorded ? 'text-emerald-700' : 'text-slate-700'}`}>
+                  {emailStatusError && emailStatus === null
+                    ? 'Unavailable'
+                    : emailStatus === null
+                      ? 'Checking...'
+                      : emailStatus.sentFolderRecorded
+                        ? 'Enabled (Gmail Sent)'
+                        : 'Not recorded in Gmail Sent'}
                 </span>
               </div>
 
@@ -577,19 +626,41 @@ export const AdminSettingsPage = () => {
               <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between gap-3">
                 <span className="text-slate-500">Last 7 days (EmailLog):</span>
                 <span className="font-mono font-bold text-slate-700">
-                  {emailStatus === null
-                    ? 'Loading...'
-                    : emailStatus.totalEmails === 0
-                      ? 'No emails sent yet'
-                      : `Sent: ${emailStatus.sentLast7Days} • Failed: ${emailStatus.failedLast7Days}`}
+                  {emailStatusError && emailStatus === null
+                    ? 'Unavailable — click Refresh'
+                    : emailStatus === null
+                      ? 'Loading...'
+                      : emailStatus.totalEmails === 0
+                        ? 'No emails sent yet'
+                        : `Sent: ${emailStatus.sentLast7Days} • Failed: ${emailStatus.failedLast7Days}`}
                 </span>
               </div>
             </div>
 
+            {(emailStatus?.gmailOauthConfigured || emailStatus?.provider === 'gmail_api') && (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] text-slate-500">
+                  Gmail OAuth user:{' '}
+                  <span className="font-mono font-semibold text-slate-700">
+                    {emailStatus.gmailUser || emailConfig.fromEmail}
+                  </span>
+                </span>
+                <a
+                  href={`${getApiBaseUrl().replace(/\/+$/, '')}/gmail/connect`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#0B1F4D] text-[11px] font-bold transition-colors"
+                >
+                  <span>Reconnect Gmail OAuth</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            )}
+
             <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-2xl flex items-start gap-2.5 text-blue-900 text-xs">
               <ShieldCheck className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
               <p className="text-[11px] text-blue-800 leading-relaxed">
-                API keys (<code className="font-mono bg-blue-100 px-1 py-0.5 rounded text-blue-900">RESEND_API_KEY</code>) are read exclusively from server environment variables and are never stored in the database or exposed in the UI.
+                Email credentials (<code className="font-mono bg-blue-100 px-1 py-0.5 rounded text-blue-900">EMAIL_PROVIDER</code>, <code className="font-mono bg-blue-100 px-1 py-0.5 rounded text-blue-900">GMAIL_*</code> / <code className="font-mono bg-blue-100 px-1 py-0.5 rounded text-blue-900">SMTP_*</code> / <code className="font-mono bg-blue-100 px-1 py-0.5 rounded text-blue-900">RESEND_API_KEY</code>) are read exclusively from server environment variables and are never stored in the database or exposed in the UI.
               </p>
             </div>
           </div>
@@ -630,7 +701,11 @@ export const AdminSettingsPage = () => {
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 transition-all"
               />
               <span className="text-[10px] text-slate-400 mt-1 block">
-                Must be verified in your Resend domains dashboard.
+                {emailStatus?.provider === 'gmail_api'
+                  ? 'Matches your connected Gmail account (GMAIL_USER / EMAIL_FROM).'
+                  : emailStatus?.provider === 'smtp'
+                    ? 'Configured via SMTP_FROM / EMAIL_FROM.'
+                    : 'Must be verified in your email provider dashboard.'}
               </span>
             </div>
 
@@ -690,7 +765,7 @@ export const AdminSettingsPage = () => {
                   addToast({
                     type: 'info',
                     title: 'Default Configuration Restored',
-                    message: 'Restored default Resend email delivery parameters.',
+                    message: 'Restored default email delivery parameters.',
                   });
                 })
                 .catch((err) => {
@@ -722,8 +797,8 @@ export const AdminSettingsPage = () => {
         <Modal
           isOpen={isTestModalOpen}
           onClose={() => !isSendingTest && setIsTestModalOpen(false)}
-          title="Send Resend Test Email"
-          subtitle={`Verify transactional email dispatch via api.resend.com`}
+          title="Send Test Email"
+          subtitle={`Verify transactional email dispatch via ${getProviderDisplayLabel(emailStatus)}`}
           maxWidth="max-w-md"
           footer={
             <div className="flex items-center justify-end gap-2 w-full">
@@ -744,7 +819,7 @@ export const AdminSettingsPage = () => {
                 {isSendingTest ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Dispatching via Resend...</span>
+                    <span>Dispatching test email...</span>
                   </>
                 ) : (
                   <>

@@ -42,7 +42,7 @@ import {
   formatLondonEmailDateTime,
 } from '../../utils/sentEmailUtils';
 
-export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, initialTab = 'overview', asPage = false }) => {
+export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, contactId = null, initialTab = 'overview', asPage = false }) => {
   const navigate = useNavigate();
   const { addToast } = useToast();
   const { user } = useAuth();
@@ -84,7 +84,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     const emailParam = clientEmail || lead?.customerEmail || lead?.email || '';
     const leadParam = lead?.dbId || (typeof lead?.id === 'number' ? lead.id : null);
     const jobParam = jobId || null;
-    if ((!emailParam && !leadParam && !jobParam) || isFetchingFileRef.current) return;
+    const contactParam = contactId || null;
+    if ((!emailParam && !leadParam && !jobParam && !contactParam) || isFetchingFileRef.current) return;
     isFetchingFileRef.current = true;
     setIsLoadingFile(true);
     try {
@@ -92,6 +93,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
         email: emailParam || undefined,
         leadId: leadParam || undefined,
         jobId: jobParam || undefined,
+        contactId: contactParam || undefined,
       });
       const payload = res?.data || res;
       if (payload) {
@@ -103,7 +105,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       isFetchingFileRef.current = false;
       setIsLoadingFile(false);
     }
-  }, [clientEmail, lead?.customerEmail, lead?.email, lead?.dbId, lead?.id, jobId]);
+  }, [clientEmail, lead?.customerEmail, lead?.email, lead?.dbId, lead?.id, jobId, contactId]);
 
   React.useEffect(() => {
     if (!asPage && isOpen) {
@@ -113,11 +115,12 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       if (emailParam) params.set('email', emailParam);
       if (leadParam) params.set('leadId', String(leadParam));
       if (jobId) params.set('jobId', String(jobId));
+      if (contactId) params.set('contactId', String(contactId));
       if (initialTab && initialTab !== 'overview') params.set('tab', initialTab);
       onClose?.();
       navigate(`/admin/client-file${params.toString() ? `?${params.toString()}` : ''}`);
     }
-  }, [asPage, isOpen, clientEmail, lead?.customerEmail, lead?.email, lead?.dbId, lead?.id, jobId, initialTab, onClose, navigate]);
+  }, [asPage, isOpen, clientEmail, lead?.customerEmail, lead?.email, lead?.dbId, lead?.id, jobId, contactId, initialTab, onClose, navigate]);
 
   React.useEffect(() => {
     if (isOpen && asPage) {

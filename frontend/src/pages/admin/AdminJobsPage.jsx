@@ -707,7 +707,15 @@ export const AdminJobsPage = () => {
         if (!isScheduled) return false;
       } else if (activeTab === 'In Progress') {
         const s = String(j?.status || '').toLowerCase();
-        const isInProgress = s === 'in progress' || s === 'preparing report' || s === 'report drafting underway';
+        const isInProgress =
+          s === 'in progress' ||
+          s === 'preparing report' ||
+          s === 'report drafting underway' ||
+          s === 'site visited & inspected' ||
+          s === 'admin qa audit' ||
+          s === 'inspected' ||
+          s === 'drafting' ||
+          s === 'qa_review';
         if (!isInProgress) return false;
       } else if (activeTab === 'Completed') {
         const s = String(j?.status || '').toLowerCase();

@@ -134,16 +134,16 @@ export function EmailLogsPanel() {
       ) : (
         <div className="space-y-3">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
+            <table className="w-full text-[11px] text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-600">
-                  <th className="py-2 pr-3 whitespace-nowrap">Date (London)</th>
-                  <th className="py-2 pr-3">Recipient</th>
-                  <th className="py-2 pr-3">Subject &amp; Template</th>
-                  <th className="py-2 pr-3">Lead / Ref</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 pr-3">Error / Provider</th>
-                  <th className="py-2 text-right">Actions</th>
+                  <th className="py-2 pr-2 whitespace-nowrap">Date (London)</th>
+                  <th className="py-2 pr-2">Recipient</th>
+                  <th className="py-2 pr-2">Subject &amp; Template</th>
+                  <th className="py-2 pr-2">Lead / Ref</th>
+                  <th className="py-2 pr-2">Status</th>
+                  <th className="py-2 pr-2">Error / Provider</th>
+                  <th className="py-2 pl-2 text-right sticky right-0 bg-white shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.12)]">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -155,20 +155,27 @@ export function EmailLogsPanel() {
                     email: l.recipientEmail,
                     tab: 'emails',
                   });
+                  const displayRef =
+                    l.reference &&
+                    !l.reference.includes('@') &&
+                    !l.reference.startsWith('PORTAL_ACTIVATION:') &&
+                    !l.reference.startsWith('GENERAL:')
+                      ? l.reference
+                      : '—';
                   return (
                     <tr key={l.id} className="border-b border-slate-100 hover:bg-slate-50/70">
-                      <td className="py-2 pr-3 whitespace-nowrap text-slate-600">
+                      <td className="py-2 pr-2 whitespace-nowrap text-slate-600">
                         {formatLondonEmailDateTime(l.sentAt)}
                       </td>
-                      <td className="py-2 pr-3 max-w-[180px]">
+                      <td className="py-2 pr-2 max-w-[155px]">
                         <div className="font-semibold text-slate-900 truncate" title={l.customer || ''}>
                           {l.customer || l.recipientEmail}
                         </div>
-                        <div className="text-[11px] font-mono text-slate-500 truncate" title={l.recipientEmail || ''}>
+                        <div className="text-[10px] font-mono text-slate-500 truncate" title={l.recipientEmail || ''}>
                           {l.recipientEmail}
                         </div>
                       </td>
-                      <td className="py-2 pr-3 max-w-[220px]">
+                      <td className="py-2 pr-2 max-w-[185px]">
                         <div className="font-medium text-slate-800 truncate" title={l.subject || ''}>
                           {l.subject || '—'}
                         </div>
@@ -176,8 +183,8 @@ export function EmailLogsPanel() {
                           {l.templateKey}
                         </div>
                       </td>
-                      <td className="py-2 pr-3 whitespace-nowrap">
-                        <div className="font-mono text-slate-700">{l.reference || '—'}</div>
+                      <td className="py-2 pr-2 max-w-[140px]">
+                        <div className="font-mono text-slate-700 truncate" title={l.reference || ''}>{displayRef}</div>
                         <div className="flex items-center gap-2 mt-0.5">
                           {l.leadId && leadUrl && (
                             <button
@@ -199,15 +206,15 @@ export function EmailLogsPanel() {
                           )}
                         </div>
                       </td>
-                      <td className="py-2 pr-3 whitespace-nowrap">
+                      <td className="py-2 pr-2 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${badge.className}`}>
                           {badge.label}
                         </span>
                       </td>
-                      <td className="py-2 pr-3 text-slate-500 max-w-[180px] truncate" title={l.errorMessage || l.provider || ''}>
+                      <td className="py-2 pr-2 text-slate-500 max-w-[120px] truncate" title={l.errorMessage || l.provider || ''}>
                         {l.errorMessage || l.provider || '—'}
                       </td>
-                      <td className="py-2 text-right whitespace-nowrap">
+                      <td className="py-2 pl-2 text-right whitespace-nowrap sticky right-0 bg-white shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.12)]">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
