@@ -54,7 +54,7 @@ export const getUsersAndRoles = async (req, res, next) => {
       const parsedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
       const skip = (parsedPage - 1) * parsedLimit;
 
-      const [users, total, allCount, adminCount, surveyorCount, customerCount] = await Promise.all([
+      const [users, filteredCount, roleGroups] = await Promise.all([
         prisma.user.findMany({
           where,
           select: selectFields,
@@ -62,12 +62,23 @@ export const getUsersAndRoles = async (req, res, next) => {
           skip,
           take: parsedLimit,
         }),
-        prisma.user.count({ where }),
-        prisma.user.count({ where: baseWhere }),
-        prisma.user.count({ where: { ...baseWhere, role: 'ADMIN' } }),
-        prisma.user.count({ where: { ...baseWhere, role: 'SURVEYOR' } }),
-        prisma.user.count({ where: { ...baseWhere, role: 'CUSTOMER' } }),
+        role || search ? prisma.user.count({ where }) : Promise.resolve(null),
+        prisma.user.groupBy({
+          by: ['role'],
+          where: baseWhere,
+          _count: { _all: true },
+        }),
       ]);
+
+      const countByRole = roleGroups.reduce((acc, g) => {
+        acc[g.role] = g._count._all;
+        return acc;
+      }, {});
+      const adminCount = countByRole.ADMIN || 0;
+      const surveyorCount = countByRole.SURVEYOR || 0;
+      const customerCount = countByRole.CUSTOMER || 0;
+      const allCount = roleGroups.reduce((sum, g) => sum + g._count._all, 0);
+      const total = filteredCount !== null ? filteredCount : allCount;
 
       return ApiResponse.success(res, {
         users,
