@@ -1082,29 +1082,40 @@ export const sendReportReadyEmail = async ({
       <div style="padding: 28px; color: #1e293b; font-size: 14px; line-height: 1.65;">
         <p style="margin-top: 0;">Dear ${escapeHtml(formattedClientName)},</p>
 
-        <p>I trust this email finds you in good health and spirits.</p>
+        <p>Your official <strong>${escapeHtml(surveyType || 'RICS Survey Report')}</strong> for <strong>${escapeHtml(propertyAddress || 'Subject Property')}</strong> is now complete and attached to this email for your review.</p>
 
-        <p>I am glad to share with you our survey report for the subject property, which is attached for your review.</p>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 20px; margin: 20px 0;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <tr>
+              <td style="padding: 6px 0; color: #64748b; width: 42%;">Job Reference:</td>
+              <td style="padding: 6px 0; font-weight: 700; color: #0B1F4D;">${escapeHtml(jobRef || 'N/A')}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #64748b;">Property Address:</td>
+              <td style="padding: 6px 0; font-weight: 600; color: #0f172a;">${escapeHtml(propertyAddress || 'Subject Property')}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #64748b;">Survey Type:</td>
+              <td style="padding: 6px 0; font-weight: 600; color: #0f172a;">${escapeHtml(surveyType || 'RICS Survey Report')}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #64748b;">Status:</td>
+              <td style="padding: 6px 0; font-weight: 700; color: #059669;">Final Report Issued</td>
+            </tr>
+          </table>
+        </div>
 
-        <p>You can download our report by clicking here: <a href="${downloadUrl}" style="color: #2563EB; font-weight: 700; text-decoration: underline;">Download document</a></p>
+        <div style="text-align: center; margin: 24px 0;">
+          <a href="${downloadUrl}" style="background: #0B1F4D; color: #ffffff; padding: 12px 24px; border-radius: 10px; font-weight: 700; text-decoration: none; display: inline-block; font-size: 13px; margin: 4px;">Download Survey Report</a>
+          <a href="${loginUrl}" style="background: #2563EB; color: #ffffff; padding: 12px 24px; border-radius: 10px; font-weight: 700; text-decoration: none; display: inline-block; font-size: 13px; margin: 4px;">Open Client Portal &rarr;</a>
+        </div>
 
-        <p>Alternatively, you can <a href="${loginUrl}" style="color: #2563EB; font-weight: 700; text-decoration: underline;">login</a> to download and view it.</p>
+        <p style="font-size: 13px; color: #475569;">If you have any questions or would like to discuss any findings in your report, please reply to this email or call our team on <strong>0333 305 2777</strong>.</p>
 
-        <p>If we have uploaded multiple documents, your documents will download as a zip folder.</p>
-
-        <p>
-          Windows users: Right-click on the downloaded folder and click extract. You can then open the extracted folder and view the contents.<br />
-          iOS users: Double-click on the downloaded folder and it will automatically extract.
-        </p>
-
-        <p>Should you have any queries or require further clarification regarding the contents of the survey report, please feel free to reach out. Your satisfaction is our priority.</p>
-
-        <p>Additionally, we would greatly appreciate it if you could spare a few moments to provide feedback based on your experience with us. As a token of our appreciation, we are currently offering a promotion: upon leaving a review, you will receive a &pound;10 Amazon voucher.</p>
-
-        <p style="margin-bottom: 0;">
-          To submit your feedback swiftly, please follow the link below:<br />
-          <a href="${trustpilotUrl}" style="color: #2563EB; text-decoration: underline;">${trustpilotUrl}</a>
-        </p>
+        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 14px 18px; margin-top: 20px; font-size: 13px; color: #1e3a8a;">
+          <strong>We value your feedback:</strong> Share your experience on Trustpilot and receive a <strong>&pound;10 Amazon voucher</strong>.<br />
+          <a href="${trustpilotUrl}" style="color: #2563EB; font-weight: 700; text-decoration: underline; display: inline-block; margin-top: 6px;">Leave a Trustpilot Review &rarr;</a>
+        </div>
       </div>
       ${buildEmailFooter()}
     </div>
