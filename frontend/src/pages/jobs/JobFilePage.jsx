@@ -453,8 +453,8 @@ export const JobFilePage = () => {
               onClick={() => setUploadReportOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5" />
-              <span>{String(job.stage || '').toUpperCase() === 'COMPLETE' ? 'Preview / Re-send Report' : 'Upload / Preview / Send Report'}</span>
+              <FileText className="w-3.5 h-3.5" />
+              <span>{String(job.stage || '').toUpperCase() === 'COMPLETE' ? 'Preview / Re-send Report' : 'Preview / Send Report'}</span>
             </button>
           )}
           <button

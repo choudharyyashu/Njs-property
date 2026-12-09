@@ -58,8 +58,8 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
     e.preventDefault();
     if (isSubmitting) return;
 
-    if (!selectedFile && !hasExistingPdf) {
-      setErrorMsg('Please select a PDF report file to upload and email.');
+    if (!hasExistingPdf) {
+      setErrorMsg('Final report has not been uploaded by the Surveyor yet.');
       return;
     }
 
@@ -68,26 +68,28 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
 
     try {
       const formData = new FormData();
-      if (selectedFile) {
-        formData.append('file', selectedFile);
-      }
-      if (job.reportPdfUrl) {
-        formData.append('reportPdfUrl', job.reportPdfUrl);
-      }
+      formData.append('reportPdfUrl', job.reportPdfUrl);
 
       const res = await adminReportsAndAnalyticsApi.uploadAndSendReport(jobId, formData);
       const data = res?.data || res;
 
-      addToast({
-        type: data?.emailSent ? 'success' : 'warning',
-        title: data?.emailSent ? 'Report PDF Sent to Client' : 'Report Saved (Email Pending)',
-        message: data?.emailSent
-          ? `${data?.pdfAttached ? 'PDF attached and emailed' : 'Report link emailed'} to ${clientEmail || clientName}.`
-          : data?.emailError || 'Report saved in database, but email delivery is pending.',
-      });
-
-      if (onSent) onSent(data);
-      onClose();
+      if (data?.emailSent) {
+        addToast({
+          type: 'success',
+          title: 'Report Sent to Client',
+          message: `${data?.pdfAttached ? 'PDF attached and emailed' : 'Report link emailed'} to ${clientEmail || clientName}.`,
+        });
+        if (onSent) onSent(data);
+        onClose();
+      } else {
+        const failMsg = 'Failed to send report email. The job remains at Stage 5. Please retry.';
+        setErrorMsg(failMsg);
+        addToast({
+          type: 'error',
+          title: 'Email Delivery Failed',
+          message: failMsg,
+        });
+      }
     } catch (err) {
       const msg = err?.response?.data?.message || err?.message || 'Failed to upload and send report PDF.';
       setErrorMsg(msg);
@@ -116,7 +118,7 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
               <FileText className="w-4 h-4 text-emerald-300" />
             </div>
             <div>
-              <h3 className="text-sm font-black tracking-tight">Upload Report &amp; Send PDF</h3>
+              <h3 className="text-sm font-black tracking-tight">Preview &amp; Send Report</h3>
               <p className="text-[11px] text-slate-300 font-medium">{jobRef} • {propertyAddress}</p>
             </div>
           </div>
@@ -139,42 +141,19 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
               <span className="text-slate-500 font-medium">Email:</span>
               <span className="font-semibold text-[#0B1F4D] text-right">{clientEmail || 'No email on record'}</span>
             </div>
-            {hasExistingPdf && (
+            {hasExistingPdf ? (
               <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/80 mt-1">
                 <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Existing Report PDF on file
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Final Report PDF uploaded by Surveyor
                 </span>
-                <span className="text-[11px] text-slate-500">Upload below to replace</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 pt-1 border-t border-slate-200/80 mt-1 text-amber-700 font-semibold">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>Final report has not been uploaded by the Surveyor yet.</span>
               </div>
             )}
           </div>
-
-          <label className="block border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-2xl p-5 text-center cursor-pointer transition-colors bg-slate-50/50">
-            <input
-              type="file"
-              accept="application/pdf,.pdf"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <UploadCloud className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
-            {selectedFile ? (
-              <div>
-                <p className="text-xs font-black text-slate-900">{selectedFile.name}</p>
-                <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">
-                  {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • Ready to attach &amp; email
-                </p>
-              </div>
-            ) : (
-              <div>
-                <p className="text-xs font-bold text-slate-800">
-                  Click to choose Survey Report PDF
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  PDF will be saved to the job, published to customer portal, and attached to the email.
-                </p>
-              </div>
-            )}
-          </label>
 
           {errorMsg && (
             <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
@@ -213,7 +192,7 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#0B1F4D] cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5 text-[#2563EB]" />
-                  <span>{previewOpen ? 'Hide Preview' : 'Preview PDF'}</span>
+                  <span>{previewOpen ? 'Hide Preview' : 'Preview Report'}</span>
                 </button>
               )}
             </div>
@@ -228,17 +207,11 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting || (!selectedFile && !hasExistingPdf)}
+                disabled={isSubmitting || !hasExistingPdf}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black shadow-sm cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>
-                  {isSubmitting
-                    ? 'Uploading & Sending...'
-                    : selectedFile
-                      ? 'Upload & Send PDF to Client'
-                      : 'Send PDF Report to Client'}
-                </span>
+                <span>{isSubmitting ? 'Sending Report...' : 'Send Report'}</span>
               </button>
             </div>
           </div>

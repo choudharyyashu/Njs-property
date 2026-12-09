@@ -47,7 +47,7 @@ function resolveProgress({ job = null, clientFile = null }) {
   const preparingReportActive = stages.some((s) =>
     ['INSPECTED', 'DRAFTING', 'IN_PROGRESS', 'QA_REVIEW', 'REPORT_READY'].includes(s)
   );
-  const preparingReportDone = completed;
+  const preparingReportDone = preparingReportActive || completed;
 
   const booked =
     preparingReportActive ||
