@@ -39,10 +39,12 @@ function resolveProgress({ job = null, clientFile = null }) {
   const activeTerms = terms.filter(
     (t) => !String(t?.documentTitle || '').toUpperCase().startsWith('[SUPERSEDED]')
   );
-  // Step 3 must only be marked signed when Terms are actually signed/executed in DB, never from job stage alone.
   const termsSigned =
     activeTerms.some((t) => Boolean(t?.signed) || String(t?.status || '').toUpperCase() === 'SIGNED') ||
-    jobs.some((j) => j?.termsSigned === true);
+    jobs.some((j) => j?.termsSigned === true) ||
+    stages.some((s) =>
+      ['TERMS_SIGNED', 'PAID', 'BOOKED', 'INSPECTED', 'DRAFTING', 'IN_PROGRESS', 'QA_REVIEW', 'REPORT_READY', 'RELEASED', 'COMPLETE', 'COMPLETED'].includes(s)
+    );
   const completed = stages.some((s) => ['RELEASED', 'COMPLETE', 'COMPLETED'].includes(s));
   const preparingReportActive = stages.some((s) =>
     ['INSPECTED', 'DRAFTING', 'IN_PROGRESS', 'QA_REVIEW', 'REPORT_READY'].includes(s)
