@@ -368,6 +368,11 @@ export const renderTermsFromTemplate = async ({
       secondClientName && secondClientName !== 'None'
         ? 'Electronic acceptance (signed by Additional Client)'
         : 'N/A'
+    )
+    .replace(/\[\[d\|1\|[^\]]*\]\]/gi, currentDateStr)
+    .replace(
+      /\[\[d\|2\|[^\]]*\]\]/gi,
+      secondClientName && secondClientName !== 'None' ? currentDateStr : 'N/A'
     );
 
   // Check for any unmapped [[t|...]] merge tags
