@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -79,6 +79,107 @@ export const AdminUsersPage = () => {
   const [users, setUsers] = useState([]);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [mainView, setMainView] = useState(initialView); // 'users' | 'permissions'
+  const pageCacheRef = useRef({});
+  const inFlightPrefetchRef = useRef(new Set());
+  const activeQueryKeyRef = useRef('');
+
+  const buildCacheKey = (tab, search, pageNum) => `${tab}::${search}::${pageNum}`;
+
+  const mapApiUsers = (rawUsers) => {
+    const roleLabelMap = { ADMIN: 'Admin', SURVEYOR: 'Chartered Surveyor', CUSTOMER: 'Customer' };
+    return rawUsers
+      .filter((u) => {
+        const email = (u.email || '').toLowerCase().trim();
+        if (u.status === 'INACTIVE' || (email && email.startsWith('deleted_'))) {
+          return false;
+        }
+        return Boolean(email);
+      })
+      .map((u) => {
+        const createdDate = u.createdAt ? new Date(u.createdAt) : null;
+        const updatedDate = u.updatedAt ? new Date(u.updatedAt) : null;
+        const formattedCreated = createdDate && !isNaN(createdDate.getTime())
+          ? createdDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+          : '—';
+        const formattedLastActive = updatedDate && !isNaN(updatedDate.getTime())
+          ? `${updatedDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${updatedDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+          : '—';
+
+        const defaultRoleOrg = u.role === 'ADMIN'
+          ? 'NJS Property Group HQ'
+          : u.role === 'SURVEYOR'
+            ? 'NJS Chartered Surveyors Practice'
+            : 'Private Client';
+        const resolvedOrg = u.companyName || u.company?.name || defaultRoleOrg;
+        return {
+          id: `USR-${String(u.id).padStart(2, '0')}`,
+          dbId: u.id,
+          name: u.name,
+          email: u.email,
+          role: u.role === 'ADMIN' ? 'super_admin' : u.role.toLowerCase(),
+          roleLabel: roleLabelMap[u.role] || u.role,
+          org: resolvedOrg,
+          status: u.status === 'ACTIVE' ? 'Active' : (u.status === 'BLOCKED' ? 'Blocked' : 'Inactive'),
+          phone: u.phone || '—',
+          createdAt: formattedCreated,
+          rawCreatedAt: u.createdAt,
+          lastLogin: formattedLastActive,
+          surveyorProfile: u.surveyorProfile || null,
+          assignedJobsCount: u._count?.assignedJobs || 0,
+          clientJobsCount: u._count?.clientJobs || 0,
+        };
+      });
+  };
+
+  const requestUsersPage = async (targetTab, targetSearch, targetPage) => {
+    const params = new URLSearchParams();
+    params.set('page', String(targetPage));
+    params.set('limit', String(pageSize));
+    if (targetTab !== 'All') {
+      const apiRole = targetTab === 'super_admin' ? 'ADMIN' : targetTab.toUpperCase();
+      params.set('role', apiRole);
+    }
+    if (targetSearch) {
+      params.set('search', targetSearch);
+    }
+
+    const usersRes = await adminUsersAndRolesApi.getUsers(params.toString());
+    const payload = usersRes?.data || usersRes || {};
+    const rawUsers = payload.users || (Array.isArray(payload) ? payload : []);
+    const mapped = mapApiUsers(rawUsers);
+
+    return {
+      users: mapped,
+      total: typeof payload.total === 'number' ? payload.total : mapped.length,
+      totalPages: typeof payload.totalPages === 'number' ? payload.totalPages : 1,
+      counts: payload.counts || null,
+    };
+  };
+
+  const prefetchPage = async (targetTab, targetSearch, targetPage) => {
+    const key = buildCacheKey(targetTab, targetSearch, targetPage);
+    if (pageCacheRef.current[key] || inFlightPrefetchRef.current.has(key)) return;
+    inFlightPrefetchRef.current.add(key);
+    try {
+      const result = await requestUsersPage(targetTab, targetSearch, targetPage);
+      pageCacheRef.current[key] = result;
+    } catch {
+      // Silent background prefetch failure
+    } finally {
+      inFlightPrefetchRef.current.delete(key);
+    }
+  };
+
+  const schedulePrefetch = (currentTab, currentSearch, currentPage, knownTotalPages) => {
+    const pagesToWarm = [currentPage + 1, currentPage + 2].filter((p) => p <= knownTotalPages);
+    pagesToWarm.forEach((p) => prefetchPage(currentTab, currentSearch, p));
+
+    if (!currentSearch) {
+      ['All', 'super_admin', 'surveyor', 'customer']
+        .filter((t) => t !== currentTab)
+        .forEach((t) => prefetchPage(t, '', 1));
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -91,94 +192,75 @@ export const AdminUsersPage = () => {
     setPage(1);
   }, [activeTab, debouncedSearch]);
 
-  // Sync users with backend API (Single Source of Truth, paginated)
-  const fetchUsers = async ({ targetPage = page, targetTab = activeTab, targetSearch = debouncedSearch } = {}) => {
-    setIsLoadingUsers(true);
+  // Sync users with backend API (Single Source of Truth, paginated + cached + prefetched)
+  const fetchUsers = async ({
+    targetPage = page,
+    targetTab = activeTab,
+    targetSearch = debouncedSearch,
+    force = false,
+    quiet = false,
+  } = {}) => {
+    const key = buildCacheKey(targetTab, targetSearch, targetPage);
+    activeQueryKeyRef.current = key;
+
+    if (force) {
+      pageCacheRef.current = {};
+    }
+
+    const cached = !force ? pageCacheRef.current[key] : null;
+    if (cached) {
+      setUsers(cached.users);
+      setTotalUsers(cached.total);
+      setTotalPages(cached.totalPages);
+      if (cached.counts) {
+        setRoleCounts(cached.counts);
+      }
+      setIsLoadingUsers(false);
+      schedulePrefetch(targetTab, targetSearch, targetPage, cached.totalPages);
+      return;
+    }
+
+    if (!quiet) {
+      setIsLoadingUsers(true);
+    }
     try {
-      const params = new URLSearchParams();
-      params.set('page', String(targetPage));
-      params.set('limit', String(pageSize));
-      if (targetTab !== 'All') {
-        const apiRole = targetTab === 'super_admin' ? 'ADMIN' : targetTab.toUpperCase();
-        params.set('role', apiRole);
+      const result = await requestUsersPage(targetTab, targetSearch, targetPage);
+      pageCacheRef.current[key] = result;
+
+      if (activeQueryKeyRef.current === key) {
+        setUsers(result.users);
+        setTotalUsers(result.total);
+        setTotalPages(result.totalPages);
+        if (result.counts) {
+          setRoleCounts(result.counts);
+        }
       }
-      if (targetSearch) {
-        params.set('search', targetSearch);
-      }
 
-      const usersRes = await adminUsersAndRolesApi.getUsers(params.toString());
-      const payload = usersRes?.data || usersRes || {};
-      const rawUsers = payload.users || (Array.isArray(payload) ? payload : []);
-
-      const roleLabelMap = { ADMIN: 'Admin', SURVEYOR: 'Chartered Surveyor', CUSTOMER: 'Customer' };
-      const mapped = rawUsers
-        .filter((u) => {
-          const email = (u.email || '').toLowerCase().trim();
-          if (u.status === 'INACTIVE' || (email && email.startsWith('deleted_'))) {
-            return false;
-          }
-          return Boolean(email);
-        })
-        .map((u) => {
-          const createdDate = u.createdAt ? new Date(u.createdAt) : null;
-          const updatedDate = u.updatedAt ? new Date(u.updatedAt) : null;
-          const formattedCreated = createdDate && !isNaN(createdDate.getTime())
-            ? createdDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-            : '—';
-          const formattedLastActive = updatedDate && !isNaN(updatedDate.getTime())
-            ? `${updatedDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${updatedDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
-            : '—';
-
-          const defaultRoleOrg = u.role === 'ADMIN'
-            ? 'NJS Property Group HQ'
-            : u.role === 'SURVEYOR'
-              ? 'NJS Chartered Surveyors Practice'
-              : 'Private Client';
-          const resolvedOrg = u.companyName || u.company?.name || defaultRoleOrg;
-          return {
-            id: `USR-${String(u.id).padStart(2, '0')}`,
-            dbId: u.id,
-            name: u.name,
-            email: u.email,
-            role: u.role === 'ADMIN' ? 'super_admin' : u.role.toLowerCase(),
-            roleLabel: roleLabelMap[u.role] || u.role,
-            org: resolvedOrg,
-            status: u.status === 'ACTIVE' ? 'Active' : (u.status === 'BLOCKED' ? 'Blocked' : 'Inactive'),
-            phone: u.phone || '—',
-            createdAt: formattedCreated,
-            rawCreatedAt: u.createdAt,
-            lastLogin: formattedLastActive,
-            surveyorProfile: u.surveyorProfile || null,
-            assignedJobsCount: u._count?.assignedJobs || 0,
-            clientJobsCount: u._count?.clientJobs || 0,
-          };
-        });
-
-      setUsers(mapped);
-      setTotalUsers(typeof payload.total === 'number' ? payload.total : mapped.length);
-      setTotalPages(typeof payload.totalPages === 'number' ? payload.totalPages : 1);
-      if (payload.counts) {
-        setRoleCounts(payload.counts);
-      }
+      schedulePrefetch(targetTab, targetSearch, targetPage, result.totalPages);
     } catch (err) {
       console.warn('Backend users fetch error:', err);
     } finally {
-      setIsLoadingUsers(false);
+      if (activeQueryKeyRef.current === key) {
+        setIsLoadingUsers(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchUsers({ targetPage: page, targetTab: activeTab, targetSearch: debouncedSearch });
-    const handleSync = () => fetchUsers({ targetPage: page, targetTab: activeTab, targetSearch: debouncedSearch });
-    window.addEventListener('storage', handleSync);
-    window.addEventListener('propertygroup_leads_updated', handleSync);
-    window.addEventListener('propertygroup_users_updated', handleSync);
-    window.addEventListener('focus', handleSync);
+    const handleMutationSync = () =>
+      fetchUsers({ targetPage: page, targetTab: activeTab, targetSearch: debouncedSearch, force: true });
+    const handleFocusSync = () =>
+      fetchUsers({ targetPage: page, targetTab: activeTab, targetSearch: debouncedSearch, force: true, quiet: true });
+    window.addEventListener('storage', handleMutationSync);
+    window.addEventListener('propertygroup_leads_updated', handleMutationSync);
+    window.addEventListener('propertygroup_users_updated', handleMutationSync);
+    window.addEventListener('focus', handleFocusSync);
     return () => {
-      window.removeEventListener('storage', handleSync);
-      window.removeEventListener('propertygroup_leads_updated', handleSync);
-      window.removeEventListener('propertygroup_users_updated', handleSync);
-      window.removeEventListener('focus', handleSync);
+      window.removeEventListener('storage', handleMutationSync);
+      window.removeEventListener('propertygroup_leads_updated', handleMutationSync);
+      window.removeEventListener('propertygroup_users_updated', handleMutationSync);
+      window.removeEventListener('focus', handleFocusSync);
     };
   }, [page, activeTab, debouncedSearch]);
 
@@ -281,7 +363,7 @@ export const AdminUsersPage = () => {
       };
 
       setUsers((prev) => [newUser, ...prev]);
-      fetchUsers();
+      fetchUsers({ force: true });
       setIsAddModalOpen(false);
       setFormData({
         name: '',
@@ -453,7 +535,7 @@ export const AdminUsersPage = () => {
         payload.password = editFormData.password.trim();
       }
       await adminUsersAndRolesApi.updateUser(targetId, payload);
-      fetchUsers();
+      fetchUsers({ force: true });
     } catch (err) {
       console.warn('Backend update error:', err?.message || err);
     }
