@@ -94,6 +94,34 @@ export const AuthProvider = ({ children }) => {
     };
     window.addEventListener('njs_admin_2fa_required', handle2faRequired);
 
+    const handleStorageSync = (e) => {
+      if (e.key !== STORAGE_KEY && e.key !== AUTH_TOKEN_KEY) return;
+      try {
+        const nextToken = localStorage.getItem(AUTH_TOKEN_KEY);
+        const nextStored = localStorage.getItem(STORAGE_KEY);
+        if (!nextToken || !nextStored) {
+          setUser(null);
+          return;
+        }
+        const parsed = JSON.parse(nextStored);
+        if (parsed && parsed.email && parsed.role) {
+          setUser(parsed);
+          const path = window.location.pathname || '';
+          const role = String(parsed.role).toLowerCase();
+          if (role === 'customer' && (path.startsWith('/admin') || path.startsWith('/surveyor'))) {
+            navigate('/customer/my-dashboard', { replace: true });
+          } else if ((role === 'super_admin' || role === 'admin') && (path.startsWith('/customer') || path.startsWith('/surveyor'))) {
+            navigate('/admin/dashboard', { replace: true });
+          } else if (role === 'surveyor' && (path.startsWith('/admin') || path.startsWith('/customer'))) {
+            navigate('/surveyor/dashboard', { replace: true });
+          }
+        }
+      } catch {
+        setUser(null);
+      }
+    };
+    window.addEventListener('storage', handleStorageSync);
+
     const token = localStorage.getItem(AUTH_TOKEN_KEY);
     if (token) {
       authApi.getMe()
