@@ -1028,7 +1028,9 @@ export async function renderStage2QuoteEmail({
   const feeStr = `£${resolvedTotal.toFixed(2)}`;
   const vatLabel = company.vatStatus === 'REGISTERED' ? 'inc. 20% UK VAT' : 'VAT not applicable';
   const safeAddress = String(propertyAddress || 'Subject Property').trim();
-  const safeService = String(serviceType || 'RICS Home Survey').trim();
+  const safeService = String(serviceType || 'RICS Home Survey')
+    .replace(/\s*\(Matrimonial\/Tax\/Probate\)/gi, '')
+    .trim();
   const safeName = String(clientName || 'Client').trim();
   const safeLink = quoteLink || `${getFrontendBaseUrl()}/customer/my-quotations`;
   const companyPhone = company.telephoneDisplay || company.phoneMain || process.env.COMPANY_PHONE_DISPLAY || '';
@@ -1077,7 +1079,7 @@ export async function renderStage2QuoteEmail({
         RICS REGULATED CHARTERED SURVEYORS
       </div>
       <h2 style="margin:12px 0 8px;font-size:20px;line-height:1.3;font-weight:800;color:#ffffff;">
-        Here is your official home survey quotation
+        Here is your official ${escapeHtml(String(safeService || 'Home Survey').replace(/\b\w/g, (c) => c.toUpperCase()))} Quotation
       </h2>
       <div style="font-size:12px;color:#e2e8f0;">
         <strong>Excellent</strong> <span style="color:#10b981;font-size:14px;">★★★★★</span> 4.9 / 5.0 based on verified client reviews
