@@ -29,6 +29,10 @@ export function getApiBaseUrl() {
 }
 
 export function getAuthToken() {
+  if (typeof sessionStorage !== 'undefined') {
+    const tabToken = sessionStorage.getItem('property_group_auth_token');
+    if (tabToken) return tabToken;
+  }
   return typeof localStorage !== 'undefined' ? localStorage.getItem('property_group_auth_token') : null;
 }
 
@@ -95,9 +99,14 @@ export function clearApiCache(endpointPrefix = null) {
 }
 
 export function setAuthToken(token) {
-  if (typeof localStorage !== 'undefined' && token) {
-    const prev = localStorage.getItem('property_group_auth_token');
-    localStorage.setItem('property_group_auth_token', token);
+  if (token) {
+    const prev = getAuthToken();
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem('property_group_auth_token', token);
+    }
+    if (typeof localStorage !== 'undefined' && !localStorage.getItem('property_group_auth_token')) {
+      localStorage.setItem('property_group_auth_token', token);
+    }
     if (prev !== token) {
       clearApiCache();
     }
@@ -105,6 +114,9 @@ export function setAuthToken(token) {
 }
 
 export function clearAuthToken() {
+  if (typeof sessionStorage !== 'undefined') {
+    sessionStorage.removeItem('property_group_auth_token');
+  }
   if (typeof localStorage !== 'undefined') {
     localStorage.removeItem('property_group_auth_token');
   }
