@@ -187,13 +187,13 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     isLoadingFile && !clientFile && !hasExplicitName
       ? ''
       : cleanDisplayName(apiClient?.name) ||
-        cleanDisplayName(primaryLead?.clientName) ||
-        cleanDisplayName(primaryJob?.clientName) ||
-        cleanDisplayName(existingProfile?.name) ||
-        cleanDisplayName(lead?.customerName) ||
-        cleanDisplayName(lead?.name) ||
-        emailLocalPart ||
-        '';
+      cleanDisplayName(primaryLead?.clientName) ||
+      cleanDisplayName(primaryJob?.clientName) ||
+      cleanDisplayName(existingProfile?.name) ||
+      cleanDisplayName(lead?.customerName) ||
+      cleanDisplayName(lead?.name) ||
+      emailLocalPart ||
+      '';
 
   const parseQuoteAmount = (q) => {
     if (!q) return null;
@@ -236,9 +236,9 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       totalSettledAmount !== null
         ? formatQuoteMoney(totalSettledAmount)
         : existingProfile?.totalSpent ||
-          (lead?.estimatedValue !== undefined && lead?.estimatedValue !== null && !String(lead.estimatedValue).toLowerCase().includes('pending')
-            ? String(lead.estimatedValue)
-            : '—'),
+        (lead?.estimatedValue !== undefined && lead?.estimatedValue !== null && !String(lead.estimatedValue).toLowerCase().includes('pending')
+          ? String(lead.estimatedValue)
+          : '—'),
     activeJobs: apiJobs.length > 0 ? apiJobs.map((j) => j.jobRef || `JOB-${j.id}`) : existingProfile?.activeJobs || (lead?.id ? [lead.id] : []),
   };
 
@@ -469,7 +469,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
         </div>
       )}
       <div className={asPage ? 'bg-white rounded-3xl shadow-sm border border-slate-200/80 w-full overflow-hidden flex flex-col' : 'bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-4xl overflow-hidden flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-200'}>
-        
+
         {/* ================= HEADER SECTION ================= */}
         <div className="bg-[#0B1F4D] text-white p-5 sm:p-6 shrink-0 relative overflow-hidden">
           {/* Subtle background glow */}
@@ -494,7 +494,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    {client.status || 'Active Client'}
+                    {lead?.isHistorical || clientFile?.leads?.some((l) => l.isHistorical) ? 'Archived' : (client.status || 'Active Client')}
                   </span>
                 </div>
 
@@ -579,18 +579,47 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     <Pencil className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Edit Details</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDeleteConfirmInput('');
-                      setClientActionModal('archive');
-                    }}
-                    title="Archive client / duplicate lead"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-100 text-[11px] font-bold transition-all cursor-pointer"
-                  >
-                    <Archive className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Archive</span>
-                  </button>
+                  {lead?.isHistorical || clientFile?.leads?.some((l) => l.isHistorical) ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await adminCrmAndLeadsApi.unarchiveClientFile({
+                            email: client.email || undefined,
+                            leadId: lead?.dbId || lead?.id || undefined,
+                            jobId: jobId || undefined,
+                          });
+                          addToast({ type: 'success', title: 'Client Unarchived', message: `${client.name} is now active.` });
+                          triggerLiveRefresh();
+                          onClose();
+                        } catch (err) {
+                          addToast({
+                            type: 'error',
+                            title: 'Unarchive Failed',
+                            message: err?.response?.data?.message || err?.message || 'Could not unarchive client.',
+                          });
+                        }
+                      }}
+                      title="Restore archived client to active"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-300/30 text-emerald-100 text-[11px] font-bold transition-all cursor-pointer"
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Unarchive</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteConfirmInput('');
+                        setClientActionModal('archive');
+                      }}
+                      title="Archive client / duplicate lead"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/30 text-amber-100 text-[11px] font-bold transition-all cursor-pointer"
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Archive</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -622,16 +651,14 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
             {/* Tab 0: Overview */}
             <button
               onClick={() => setActiveTab('overview')}
-              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
-                activeTab === 'overview'
-                  ? 'border-emerald-600 text-emerald-600'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${activeTab === 'overview'
+                ? 'border-emerald-600 text-emerald-600'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
             >
               <Building
-                className={`w-4 h-4 ${
-                  activeTab === 'overview' ? 'text-emerald-600' : 'text-slate-400'
-                }`}
+                className={`w-4 h-4 ${activeTab === 'overview' ? 'text-emerald-600' : 'text-slate-400'
+                  }`}
               />
               <span>Overview</span>
             </button>
@@ -639,20 +666,18 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
             {/* Tab 1: Communication History (Calls & Messages) */}
             <button
               onClick={() => setActiveTab('calls')}
-              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
-                activeTab === 'calls'
-                  ? 'border-[#2563EB] text-[#2563EB]'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${activeTab === 'calls'
+                ? 'border-[#2563EB] text-[#2563EB]'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
             >
               <PhoneCall className={`w-4 h-4 ${activeTab === 'calls' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
               <span>Communication History</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                  activeTab === 'calls'
-                    ? 'bg-blue-100 text-blue-700'
-                    : 'bg-slate-200 text-slate-600'
-                }`}
+                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${activeTab === 'calls'
+                  ? 'bg-blue-100 text-blue-700'
+                  : 'bg-slate-200 text-slate-600'
+                  }`}
               >
                 {calls.length + apiMessages.length}
               </span>
@@ -661,16 +686,14 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
             {/* Tab 2: Complaints */}
             <button
               onClick={() => setActiveTab('complaints')}
-              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
-                activeTab === 'complaints'
-                  ? 'border-rose-600 text-rose-600'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${activeTab === 'complaints'
+                ? 'border-rose-600 text-rose-600'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
             >
               <AlertTriangle
-                className={`w-4 h-4 ${
-                  activeTab === 'complaints' ? 'text-rose-600' : 'text-slate-400'
-                }`}
+                className={`w-4 h-4 ${activeTab === 'complaints' ? 'text-rose-600' : 'text-slate-400'
+                  }`}
               />
               <span>Complaints</span>
               {openComplaintsCount > 0 ? (
@@ -679,11 +702,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 </span>
               ) : (
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                    activeTab === 'complaints'
-                      ? 'bg-rose-100 text-rose-700'
-                      : 'bg-slate-200 text-slate-600'
-                  }`}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${activeTab === 'complaints'
+                    ? 'bg-rose-100 text-rose-700'
+                    : 'bg-slate-200 text-slate-600'
+                    }`}
                 >
                   {complaints.length}
                 </span>
@@ -693,16 +715,14 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
             {/* Tab 3: Quotes */}
             <button
               onClick={() => setActiveTab('quotes')}
-              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
-                activeTab === 'quotes'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${activeTab === 'quotes'
+                ? 'border-indigo-600 text-indigo-600'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
             >
               <Receipt
-                className={`w-4 h-4 ${
-                  activeTab === 'quotes' ? 'text-indigo-600' : 'text-slate-400'
-                }`}
+                className={`w-4 h-4 ${activeTab === 'quotes' ? 'text-indigo-600' : 'text-slate-400'
+                  }`}
               />
               <span>Quotes</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-200 text-slate-600">
@@ -713,16 +733,14 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
             {/* Tab 4: Documents / Terms / Invoices */}
             <button
               onClick={() => setActiveTab('documents')}
-              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
-                activeTab === 'documents'
-                  ? 'border-amber-600 text-amber-600'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${activeTab === 'documents'
+                ? 'border-amber-600 text-amber-600'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
             >
               <FileText
-                className={`w-4 h-4 ${
-                  activeTab === 'documents' ? 'text-amber-600' : 'text-slate-400'
-                }`}
+                className={`w-4 h-4 ${activeTab === 'documents' ? 'text-amber-600' : 'text-slate-400'
+                  }`}
               />
               <span>Docs / Terms / Invoices</span>
             </button>
@@ -730,18 +748,16 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
             {/* Tab 5: Emails */}
             <button
               onClick={() => setActiveTab('emails')}
-              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
-                activeTab === 'emails'
-                  ? 'border-sky-600 text-sky-600'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${activeTab === 'emails'
+                ? 'border-sky-600 text-sky-600'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
             >
               <Mail className={`w-4 h-4 ${activeTab === 'emails' ? 'text-sky-600' : 'text-slate-400'}`} />
               <span>Emails</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                  activeTab === 'emails' ? 'bg-sky-100 text-sky-700' : 'bg-slate-200 text-slate-600'
-                }`}
+                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${activeTab === 'emails' ? 'bg-sky-100 text-sky-700' : 'bg-slate-200 text-slate-600'
+                  }`}
               >
                 {apiEmails.length}
               </span>
@@ -750,18 +766,16 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
             {/* Tab 6: Activity Timeline */}
             <button
               onClick={() => setActiveTab('timeline')}
-              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${
-                activeTab === 'timeline'
-                  ? 'border-violet-600 text-violet-600'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
+              className={`py-3.5 px-3 sm:px-3.5 text-xs font-bold transition-all relative cursor-pointer flex items-center gap-2 border-b-2 ${activeTab === 'timeline'
+                ? 'border-violet-600 text-violet-600'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
             >
               <History className={`w-4 h-4 ${activeTab === 'timeline' ? 'text-violet-600' : 'text-slate-400'}`} />
               <span>Activity Timeline</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                  activeTab === 'timeline' ? 'bg-violet-100 text-violet-700' : 'bg-slate-200 text-slate-600'
-                }`}
+                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${activeTab === 'timeline' ? 'bg-violet-100 text-violet-700' : 'bg-slate-200 text-slate-600'
+                  }`}
               >
                 {apiTimeline.length}
               </span>
@@ -784,7 +798,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
         {/* ================= CONTENT BODY ================= */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 bg-slate-50/40">
-          
+
           {/* ================================================= */}
           {/* TAB 1: CALL & COMMUNICATION NOTES                 */}
           {/* ================================================= */}
@@ -1013,11 +1027,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                       <div className="flex items-center justify-between flex-wrap gap-2.5">
                         <div className="flex items-center gap-2.5 flex-wrap">
                           <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${
-                              call.direction === 'Inbound'
-                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200/80'
-                                : 'bg-blue-50 text-blue-800 border border-blue-200/80'
-                            }`}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${call.direction === 'Inbound'
+                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200/80'
+                              : 'bg-blue-50 text-blue-800 border border-blue-200/80'
+                              }`}
                           >
                             {call.direction === 'Inbound' ? (
                               <PhoneIncoming className="w-3.5 h-3.5 text-emerald-600" />
@@ -1244,13 +1257,12 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
                           {/* Severity badge */}
                           <span
-                            className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${
-                              c.severity === 'High'
-                                ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                                : c.severity === 'Medium'
+                            className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${c.severity === 'High'
+                              ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                              : c.severity === 'Medium'
                                 ? 'bg-amber-100 text-amber-800 border border-amber-200'
                                 : 'bg-blue-100 text-blue-800 border border-blue-200'
-                            }`}
+                              }`}
                           >
                             {c.severity} Severity
                           </span>
@@ -1259,13 +1271,12 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         {/* Status badge */}
                         <div className="flex items-center gap-2">
                           <span
-                            className={`px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${
-                              c.status === 'Resolved'
-                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                : c.status === 'Under Investigation'
+                            className={`px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${c.status === 'Resolved'
+                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                              : c.status === 'Under Investigation'
                                 ? 'bg-amber-50 text-amber-800 border border-amber-200'
                                 : 'bg-rose-50 text-rose-800 border border-rose-200'
-                            }`}
+                              }`}
                           >
                             {c.status === 'Resolved' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
                             {c.status}
@@ -1575,11 +1586,11 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         typeof j.termsSigned === 'boolean'
                           ? j.termsSigned
                           : Array.isArray(j.terms) &&
-                            j.terms.some(
-                              (t) =>
-                                Boolean(t?.signed) &&
-                                !String(t?.documentTitle || '').toUpperCase().startsWith('[SUPERSEDED]')
-                            );
+                          j.terms.some(
+                            (t) =>
+                              Boolean(t?.signed) &&
+                              !String(t?.documentTitle || '').toUpperCase().startsWith('[SUPERSEDED]')
+                          );
                       return (
                         <div key={j.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 flex-wrap text-xs">
                           <div>
@@ -1943,22 +1954,20 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   <button
                     type="button"
                     onClick={() => setEditForm((p) => ({ ...p, clientType: 'INDIVIDUAL' }))}
-                    className={`py-2 px-3 rounded-xl border font-bold cursor-pointer ${
-                      (editForm.clientType || 'INDIVIDUAL') !== 'COMPANY'
-                        ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
-                    }`}
+                    className={`py-2 px-3 rounded-xl border font-bold cursor-pointer ${(editForm.clientType || 'INDIVIDUAL') !== 'COMPANY'
+                      ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
+                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
                   >
                     Individual
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditForm((p) => ({ ...p, clientType: 'COMPANY' }))}
-                    className={`py-2 px-3 rounded-xl border font-bold cursor-pointer ${
-                      editForm.clientType === 'COMPANY'
-                        ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
-                    }`}
+                    className={`py-2 px-3 rounded-xl border font-bold cursor-pointer ${editForm.clientType === 'COMPANY'
+                      ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
+                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
                   >
                     Company
                   </button>
@@ -2248,9 +2257,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                       setIsProcessingClientAction(false);
                     }
                   }}
-                  className={`px-4 py-2 rounded-xl font-black text-white disabled:opacity-50 cursor-pointer ${
-                    clientActionModal === 'delete' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
-                  }`}
+                  className={`px-4 py-2 rounded-xl font-black text-white disabled:opacity-50 cursor-pointer ${clientActionModal === 'delete' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
+                    }`}
                 >
                   {isProcessingClientAction
                     ? 'Processing...'

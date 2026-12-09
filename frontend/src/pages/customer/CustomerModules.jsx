@@ -1248,23 +1248,44 @@ export const CustomerTermsPage = () => {
               </span>
             </div>
 
-            <div className="h-64 overflow-y-auto p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-600 space-y-3 leading-relaxed font-sans">
+            <div className="h-96 max-h-[420px] overflow-y-auto p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-600 space-y-3 leading-relaxed font-sans">
               <p className="font-bold text-slate-900">
                 1. Scope of the {surveyType}
               </p>
               <p>
-                NJS Property Group agrees to carry out a physical visual inspection of {propertyAddress} in accordance with {activeTemplate.governingBody}. The surveyor is a qualified Chartered Surveyor (MRICS) registered with the Royal Institution of Chartered Surveyors.
+                NJS Property Group agrees to carry out a physical visual inspection of {propertyAddress} in accordance with {activeTemplate.governingBody || 'RICS Home Survey Standard (6th Edition)'}. The surveyor is a qualified Chartered Surveyor (MRICS) registered with the Royal Institution of Chartered Surveyors.
               </p>
-              {(activeTemplate.clauses || activeTemplate.keyClauses || []).map((c, i) => (
-                <div key={i} className="space-y-1">
-                  <p className="font-bold text-slate-900">
-                    Clause {c.num}: {c.title}
-                  </p>
-                  <p>{c.text}</p>
-                </div>
-              ))}
+              {(activeTemplate.clauses || activeTemplate.keyClauses || []).length > 0 ? (
+                (activeTemplate.clauses || activeTemplate.keyClauses || []).map((c, i) => (
+                  <div key={i} className="space-y-1">
+                    <p className="font-bold text-slate-900">
+                      Clause {c.num}: {c.title}
+                    </p>
+                    <p>{c.text}</p>
+                  </div>
+                ))
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-900">2. Access &amp; Client Obligations</p>
+                    <p>You agree to ensure safe, clear, and unobstructed access to all parts of the property (including roof spaces, cellars, and outbuildings where applicable) on the agreed inspection date. We do not move heavy furniture, lift fitted carpets, or carry out invasive/destructive testing.</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-900">3. Limitations &amp; Exclusions</p>
+                    <p>The inspection is a non-invasive visual assessment of readily accessible areas. Concealed defects, underground drainage, specialist M&amp;E systems (gas, electrical, heating), and asbestos testing are excluded unless expressly agreed in writing.</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-900">4. Reliance &amp; Confidentiality</p>
+                    <p>The report is prepared solely for the named instructing client(s) for the stated purpose and may not be relied upon by any third party without our prior written consent.</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-900">5. Complaints Handling Procedure</p>
+                    <p>NJS Property Group operates a formal RICS-regulated Complaints Handling Procedure. Details are available upon request and include referral to an independent redress scheme if any matter cannot be resolved internally.</p>
+                  </div>
+                </>
+              )}
               <p className="font-bold text-slate-900">
-                Fees, Cancellation & Refunds
+                Fees, Cancellation &amp; Refunds
               </p>
               <p>
                 The total fixed fee of £{grossTotal.toFixed(2)} (inclusive of 20% VAT) is payable upon execution of these terms. Under the Consumer Contracts Regulations 2013, you hold a 14-day statutory right of cancellation.
@@ -1273,7 +1294,7 @@ export const CustomerTermsPage = () => {
                 Professional Indemnity Cover
               </p>
               <p>
-                NJS Property Group maintains comprehensive Professional Indemnity Insurance backed by RSA with indemnity cover up to {activeTemplate.piiCap}.
+                NJS Property Group maintains comprehensive Professional Indemnity Insurance backed by RSA with indemnity cover up to {activeTemplate.piiCap || '£2,000,000'}.
               </p>
             </div>
 

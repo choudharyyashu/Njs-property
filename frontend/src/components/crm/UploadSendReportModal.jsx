@@ -8,6 +8,7 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [objectUrl, setObjectUrl] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -30,6 +31,71 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
     return () => URL.revokeObjectURL(url);
   }, [selectedFile]);
 
+  const latestSurveyorDoc = Array.isArray(job?.documents)
+    ? job.documents.find((d) => {
+        const docType = String(d?.type || d?.docType || '').toUpperCase();
+        const fileName = String(d?.fileName || d?.name || d?.originalName || '').toLowerCase();
+        const isReport = docType.includes('REPORT') || fileName.endsWith('.pdf');
+        return isReport && Boolean(d?.fileUrl || d?.url || d?.filePath || d?.documentUrl || d?.id);
+      })
+    : null;
+  const latestReportVersion = Array.isArray(job?.reportVersions)
+    ? job.reportVersions.find((v) => v?.fileUrl || v?.pdfUrl || v?.reportUrl || v?.documentUrl || v?.url || v?.filePath)
+    : null;
+  const effectiveReportUrl =
+    job?.reportPdfUrl ||
+    latestReportVersion?.fileUrl ||
+    latestReportVersion?.pdfUrl ||
+    latestReportVersion?.reportUrl ||
+    latestReportVersion?.documentUrl ||
+    latestReportVersion?.url ||
+    latestReportVersion?.filePath ||
+    latestSurveyorDoc?.fileUrl ||
+    latestSurveyorDoc?.url ||
+    latestSurveyorDoc?.filePath ||
+    latestSurveyorDoc?.documentUrl ||
+    (latestSurveyorDoc?.id ? `/api/v1/documents/${latestSurveyorDoc.id}/download` : '') ||
+    '';
+  const hasExistingPdf = Boolean(effectiveReportUrl);
+
+  useEffect(() => {
+    if (!isOpen || !previewOpen || !effectiveReportUrl) {
+      setObjectUrl('');
+      return undefined;
+    }
+    if (!effectiveReportUrl.startsWith('/api/')) {
+      setObjectUrl(effectiveReportUrl);
+      return undefined;
+    }
+    let active = true;
+    let createdUrl = '';
+    setPreviewLoading(true);
+    const token = localStorage.getItem('property_group_auth_token') || '';
+    fetch(effectiveReportUrl, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error('Unable to load PDF preview');
+        return res.blob();
+      })
+      .then((blob) => {
+        if (!active) return;
+        createdUrl = URL.createObjectURL(blob);
+        setObjectUrl(createdUrl);
+      })
+      .catch(() => {
+        if (active) setErrorMsg('Unable to load PDF preview. Please try again.');
+      })
+      .finally(() => {
+        if (active) setPreviewLoading(false);
+      });
+    return () => {
+      active = false;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [isOpen, previewOpen, effectiveReportUrl]);
+
   if (!isOpen || !job) return null;
 
   const jobId = job.dbId || job.id;
@@ -37,7 +103,6 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
   const clientName = job.clientName || job.customer || job.customerName || 'Client';
   const clientEmail = job.clientEmail || job.customerEmail || '';
   const propertyAddress = job.propertyAddress || job.property || 'Subject Property';
-  const hasExistingPdf = Boolean(job.reportPdfUrl);
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -67,10 +132,9 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
     setErrorMsg('');
 
     try {
-      const formData = new FormData();
-      formData.append('reportPdfUrl', job.reportPdfUrl);
-
-      const res = await adminReportsAndAnalyticsApi.uploadAndSendReport(jobId, formData);
+      const res = await adminReportsAndAnalyticsApi.uploadAndSendReport(jobId, {
+        reportPdfUrl: effectiveReportUrl,
+      });
       const data = res?.data || res;
 
       if (data?.emailSent) {
@@ -162,24 +226,32 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
             </div>
           )}
 
-          {previewOpen && (objectUrl || job.reportPdfUrl) && (
+          {previewOpen && effectiveReportUrl && (
             <div className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-100">
               <div className="px-3 py-1.5 bg-slate-200/70 flex items-center justify-between text-[11px] font-bold text-slate-700">
                 <span>Report PDF Preview</span>
-                <a
-                  href={objectUrl || job.reportPdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#2563EB] hover:underline"
-                >
-                  Open in new tab
-                </a>
+                {objectUrl && (
+                  <a
+                    href={objectUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#2563EB] hover:underline"
+                  >
+                    Open in new tab
+                  </a>
+                )}
               </div>
-              <iframe
-                title="Survey Report PDF Preview"
-                src={objectUrl || job.reportPdfUrl}
-                className="w-full h-64 bg-white"
-              />
+              {previewLoading ? (
+                <div className="w-full h-64 bg-white flex items-center justify-center text-xs text-slate-500">
+                  Loading PDF preview...
+                </div>
+              ) : objectUrl ? (
+                <iframe
+                  title="Survey Report PDF Preview"
+                  src={objectUrl}
+                  className="w-full h-64 bg-white"
+                />
+              ) : null}
             </div>
           )}
 
