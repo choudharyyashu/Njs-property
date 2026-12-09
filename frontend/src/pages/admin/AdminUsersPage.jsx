@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -22,6 +22,8 @@ import {
   Award,
   Copy,
   MapPin,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { Tabs } from '../../components/common/Tabs';
@@ -63,94 +65,204 @@ export const AdminUsersPage = () => {
   const [selectedClientEmail, setSelectedClientEmail] = useState(null);
   const [clientModalTab, setClientModalTab] = useState('calls');
 
-  // Sync users with backend API (Single Source of Truth)
-  const fetchUsers = async () => {
-    try {
-      const [usersRes, leadsRes] = await Promise.allSettled([
-        adminUsersAndRolesApi.getUsers(),
-        adminCrmAndLeadsApi.getLeads(),
-      ]);
-
-      const rawUsers = usersRes.status === 'fulfilled'
-        ? (usersRes.value?.data?.users || usersRes.value?.users || (Array.isArray(usersRes.value?.data) ? usersRes.value.data : (Array.isArray(usersRes.value) ? usersRes.value : [])))
-        : [];
-      const apiLeads = leadsRes.status === 'fulfilled'
-        ? (leadsRes.value?.data?.leads || leadsRes.value?.leads || (Array.isArray(leadsRes.value) ? leadsRes.value : []))
-        : [];
-
-      const roleLabelMap = { ADMIN: 'Admin', SURVEYOR: 'Chartered Surveyor', CUSTOMER: 'Customer' };
-      const mapped = rawUsers
-        .filter((u) => {
-          const email = (u.email || '').toLowerCase().trim();
-          if (u.status === 'INACTIVE' || (email && email.startsWith('deleted_'))) {
-            return false;
-          }
-          return Boolean(email);
-        })
-        .map((u) => {
-          const createdDate = u.createdAt ? new Date(u.createdAt) : null;
-          const updatedDate = u.updatedAt ? new Date(u.updatedAt) : null;
-          const formattedCreated = createdDate && !isNaN(createdDate.getTime())
-            ? createdDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-            : '—';
-          const formattedLastActive = updatedDate && !isNaN(updatedDate.getTime())
-            ? `${updatedDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${updatedDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
-            : '—';
-
-          const defaultRoleOrg = u.role === 'ADMIN'
-            ? 'NJS Property Group HQ'
-            : u.role === 'SURVEYOR'
-              ? 'NJS Chartered Surveyors Practice'
-              : 'Private Client';
-          const resolvedOrg = u.companyName || u.company?.name || defaultRoleOrg;
-          return {
-            id: `USR-${String(u.id).padStart(2, '0')}`,
-            dbId: u.id,
-            name: u.name,
-            email: u.email,
-            role: u.role === 'ADMIN' ? 'super_admin' : u.role.toLowerCase(),
-            roleLabel: roleLabelMap[u.role] || u.role,
-            org: resolvedOrg,
-            status: u.status === 'ACTIVE' ? 'Active' : (u.status === 'BLOCKED' ? 'Blocked' : 'Inactive'),
-            phone: u.phone || '—',
-            createdAt: formattedCreated,
-            rawCreatedAt: u.createdAt,
-            lastLogin: formattedLastActive,
-            surveyorProfile: u.surveyorProfile || null,
-            assignedJobsCount: u._count?.assignedJobs || 0,
-            clientJobsCount: u._count?.clientJobs || 0,
-          };
-        });
-
-      setUsers(mapped);
-    } catch (err) {
-      console.warn('Backend users fetch error:', err);
-    }
-  };
-
-  const [users, setUsers] = useState([]);
-
-  useEffect(() => {
-    fetchUsers();
-    const handleSync = () => fetchUsers();
-    window.addEventListener('storage', handleSync);
-    window.addEventListener('propertygroup_leads_updated', handleSync);
-    window.addEventListener('propertygroup_users_updated', handleSync);
-    window.addEventListener('focus', handleSync);
-    return () => {
-      window.removeEventListener('storage', handleSync);
-      window.removeEventListener('propertygroup_leads_updated', handleSync);
-      window.removeEventListener('propertygroup_users_updated', handleSync);
-      window.removeEventListener('focus', handleSync);
-    };
-  }, []);
-
   const [searchParams] = useSearchParams();
   const initialView = searchParams.get('view') === 'permissions' || searchParams.get('tab') === 'permissions' ? 'permissions' : 'users';
   const [activeTab, setActiveTab] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [roleCounts, setRoleCounts] = useState({ all: 0, super_admin: 0, surveyor: 0, customer: 0 });
+  const [isLoadingUsers, setIsLoadingUsers] = useState(true);
+  const [users, setUsers] = useState([]);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [mainView, setMainView] = useState(initialView); // 'users' | 'permissions'
+  const pageCacheRef = useRef({});
+  const inFlightPrefetchRef = useRef(new Set());
+  const activeQueryKeyRef = useRef('');
+
+  const buildCacheKey = (tab, search, pageNum) => `${tab}::${search}::${pageNum}`;
+
+  const mapApiUsers = (rawUsers) => {
+    const roleLabelMap = { ADMIN: 'Admin', SURVEYOR: 'Chartered Surveyor', CUSTOMER: 'Customer' };
+    return rawUsers
+      .filter((u) => {
+        const email = (u.email || '').toLowerCase().trim();
+        if (u.status === 'INACTIVE' || (email && email.startsWith('deleted_'))) {
+          return false;
+        }
+        return Boolean(email);
+      })
+      .map((u) => {
+        const createdDate = u.createdAt ? new Date(u.createdAt) : null;
+        const updatedDate = u.updatedAt ? new Date(u.updatedAt) : null;
+        const formattedCreated = createdDate && !isNaN(createdDate.getTime())
+          ? createdDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+          : '—';
+        const formattedLastActive = updatedDate && !isNaN(updatedDate.getTime())
+          ? `${updatedDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${updatedDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+          : '—';
+
+        const defaultRoleOrg = u.role === 'ADMIN'
+          ? 'NJS Property Group HQ'
+          : u.role === 'SURVEYOR'
+            ? 'NJS Chartered Surveyors Practice'
+            : 'Private Client';
+        const resolvedOrg = u.companyName || u.company?.name || defaultRoleOrg;
+        return {
+          id: `USR-${String(u.id).padStart(2, '0')}`,
+          dbId: u.id,
+          name: u.name,
+          email: u.email,
+          role: u.role === 'ADMIN' ? 'super_admin' : u.role.toLowerCase(),
+          roleLabel: roleLabelMap[u.role] || u.role,
+          org: resolvedOrg,
+          status: u.status === 'ACTIVE' ? 'Active' : (u.status === 'BLOCKED' ? 'Blocked' : 'Inactive'),
+          phone: u.phone || '—',
+          createdAt: formattedCreated,
+          rawCreatedAt: u.createdAt,
+          lastLogin: formattedLastActive,
+          surveyorProfile: u.surveyorProfile || null,
+          assignedJobsCount: u._count?.assignedJobs || 0,
+          clientJobsCount: u._count?.clientJobs || 0,
+        };
+      });
+  };
+
+  const requestUsersPage = async (targetTab, targetSearch, targetPage) => {
+    const params = new URLSearchParams();
+    params.set('page', String(targetPage));
+    params.set('limit', String(pageSize));
+    if (targetTab !== 'All') {
+      const apiRole = targetTab === 'super_admin' ? 'ADMIN' : targetTab.toUpperCase();
+      params.set('role', apiRole);
+    }
+    if (targetSearch) {
+      params.set('search', targetSearch);
+    }
+
+    const usersRes = await adminUsersAndRolesApi.getUsers(params.toString());
+    const payload = usersRes?.data || usersRes || {};
+    const rawUsers = payload.users || (Array.isArray(payload) ? payload : []);
+    const mapped = mapApiUsers(rawUsers);
+
+    return {
+      users: mapped,
+      total: typeof payload.total === 'number' ? payload.total : mapped.length,
+      totalPages: typeof payload.totalPages === 'number' ? payload.totalPages : 1,
+      counts: payload.counts || null,
+    };
+  };
+
+  const prefetchPage = async (targetTab, targetSearch, targetPage) => {
+    const key = buildCacheKey(targetTab, targetSearch, targetPage);
+    if (pageCacheRef.current[key] || inFlightPrefetchRef.current.has(key)) return;
+    inFlightPrefetchRef.current.add(key);
+    try {
+      const result = await requestUsersPage(targetTab, targetSearch, targetPage);
+      pageCacheRef.current[key] = result;
+    } catch {
+      // Silent background prefetch failure
+    } finally {
+      inFlightPrefetchRef.current.delete(key);
+    }
+  };
+
+  const schedulePrefetch = (currentTab, currentSearch, currentPage, knownTotalPages) => {
+    const pagesToWarm = [currentPage + 1, currentPage + 2].filter((p) => p <= knownTotalPages);
+    pagesToWarm.forEach((p) => prefetchPage(currentTab, currentSearch, p));
+
+    if (!currentSearch) {
+      ['All', 'super_admin', 'surveyor', 'customer']
+        .filter((t) => t !== currentTab)
+        .forEach((t) => prefetchPage(t, '', 1));
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, debouncedSearch]);
+
+  // Sync users with backend API (Single Source of Truth, paginated + cached + prefetched)
+  const fetchUsers = async ({
+    targetPage = page,
+    targetTab = activeTab,
+    targetSearch = debouncedSearch,
+    force = false,
+    quiet = false,
+  } = {}) => {
+    const key = buildCacheKey(targetTab, targetSearch, targetPage);
+    activeQueryKeyRef.current = key;
+
+    if (force) {
+      pageCacheRef.current = {};
+    }
+
+    const cached = !force ? pageCacheRef.current[key] : null;
+    if (cached) {
+      setUsers(cached.users);
+      setTotalUsers(cached.total);
+      setTotalPages(cached.totalPages);
+      if (cached.counts) {
+        setRoleCounts(cached.counts);
+      }
+      setIsLoadingUsers(false);
+      schedulePrefetch(targetTab, targetSearch, targetPage, cached.totalPages);
+      return;
+    }
+
+    if (!quiet) {
+      setIsLoadingUsers(true);
+    }
+    try {
+      const result = await requestUsersPage(targetTab, targetSearch, targetPage);
+      pageCacheRef.current[key] = result;
+
+      if (activeQueryKeyRef.current === key) {
+        setUsers(result.users);
+        setTotalUsers(result.total);
+        setTotalPages(result.totalPages);
+        if (result.counts) {
+          setRoleCounts(result.counts);
+        }
+      }
+
+      schedulePrefetch(targetTab, targetSearch, targetPage, result.totalPages);
+    } catch (err) {
+      console.warn('Backend users fetch error:', err);
+    } finally {
+      if (activeQueryKeyRef.current === key) {
+        setIsLoadingUsers(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers({ targetPage: page, targetTab: activeTab, targetSearch: debouncedSearch });
+    const handleMutationSync = () =>
+      fetchUsers({ targetPage: page, targetTab: activeTab, targetSearch: debouncedSearch, force: true });
+    const handleFocusSync = () =>
+      fetchUsers({ targetPage: page, targetTab: activeTab, targetSearch: debouncedSearch, force: true, quiet: true });
+    window.addEventListener('storage', handleMutationSync);
+    window.addEventListener('propertygroup_leads_updated', handleMutationSync);
+    window.addEventListener('propertygroup_users_updated', handleMutationSync);
+    window.addEventListener('focus', handleFocusSync);
+    return () => {
+      window.removeEventListener('storage', handleMutationSync);
+      window.removeEventListener('propertygroup_leads_updated', handleMutationSync);
+      window.removeEventListener('propertygroup_users_updated', handleMutationSync);
+      window.removeEventListener('focus', handleFocusSync);
+    };
+  }, [page, activeTab, debouncedSearch]);
 
   const [showModalPassword, setShowModalPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -251,7 +363,7 @@ export const AdminUsersPage = () => {
       };
 
       setUsers((prev) => [newUser, ...prev]);
-      fetchUsers();
+      fetchUsers({ force: true });
       setIsAddModalOpen(false);
       setFormData({
         name: '',
@@ -423,7 +535,7 @@ export const AdminUsersPage = () => {
         payload.password = editFormData.password.trim();
       }
       await adminUsersAndRolesApi.updateUser(targetId, payload);
-      fetchUsers();
+      fetchUsers({ force: true });
     } catch (err) {
       console.warn('Backend update error:', err?.message || err);
     }
@@ -522,12 +634,12 @@ export const AdminUsersPage = () => {
 
   const tabs = useMemo(() => {
     return [
-      { id: 'All', label: 'All Users', count: users.length },
-      { id: 'super_admin', label: 'Admins', count: users.filter((u) => u.role === 'super_admin').length },
-      { id: 'surveyor', label: 'Surveyors', count: users.filter((u) => u.role === 'surveyor').length },
-      { id: 'customer', label: 'Customers', count: users.filter((u) => u.role === 'customer').length },
+      { id: 'All', label: 'All Users', count: roleCounts.all },
+      { id: 'super_admin', label: 'Admins', count: roleCounts.super_admin },
+      { id: 'surveyor', label: 'Surveyors', count: roleCounts.surveyor },
+      { id: 'customer', label: 'Customers', count: roleCounts.customer },
     ];
-  }, [users]);
+  }, [roleCounts]);
 
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
@@ -706,7 +818,7 @@ export const AdminUsersPage = () => {
             <Users className="w-3.5 h-3.5 text-[#2563EB]" />
             <span>User Accounts & Directory</span>
             <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-100 text-slate-700 font-semibold">
-              {users.length}
+              {roleCounts.all || totalUsers}
             </span>
           </button>
 
@@ -767,10 +879,71 @@ export const AdminUsersPage = () => {
           <Table
             columns={columns}
             data={filteredUsers}
-            pageSize={10}
+            isLoading={isLoadingUsers}
+            pageSize={Math.max(pageSize, filteredUsers.length || pageSize)}
             emptyTitle="No users found"
             emptyMessage="No platform users match the chosen role or search term."
           />
+
+          {/* Server-Side Pagination */}
+          {totalPages > 1 && (
+            <div className="px-4 py-3 rounded-2xl border border-slate-200/90 bg-white shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+              <div className="text-center sm:text-left">
+                Showing <strong className="text-slate-800">{(page - 1) * pageSize + 1}</strong> to{' '}
+                <strong className="text-slate-800">
+                  {Math.min(page * pageSize, totalUsers)}
+                </strong> of <strong className="text-slate-800">{totalUsers}</strong> entries
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page === 1 || isLoadingUsers}
+                  className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-700 font-semibold min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft className="w-4 h-4 mr-0 sm:mr-1" />
+                  <span className="hidden sm:inline">Prev</span>
+                </button>
+
+                <span className="sm:hidden px-3 py-1 text-xs font-bold text-slate-700">
+                  {page} / {totalPages}
+                </span>
+
+                <div className="hidden sm:flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .slice(Math.max(0, page - 3), page + 2)
+                    .map((p) => (
+                      <button
+                        type="button"
+                        key={p}
+                        onClick={() => setPage(p)}
+                        disabled={isLoadingUsers}
+                        className={`min-w-[36px] h-9 rounded-xl text-xs font-bold transition-all min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer ${
+                          p === page
+                            ? 'bg-[#0B1F4D] text-white shadow-sm'
+                            : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages || isLoadingUsers}
+                  className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-700 font-semibold min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+                  aria-label="Next page"
+                >
+                  <span className="hidden sm:inline">Next</span>
+                  <ChevronRight className="w-4 h-4 ml-0 sm:ml-1" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

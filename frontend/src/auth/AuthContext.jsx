@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ROLE_NAVIGATION } from '../data/navigation';
 import { useToast } from '../components/ToastContext';
 import { authApi } from '../api/authApi';
+import api from '../api/apiClient';
 import { siteConfig } from '../config/siteConfig';
 
 const AuthContext = createContext(null);
@@ -605,16 +606,30 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Profile update
-  const updateProfile = (data) => {
+  const updateProfile = async (data) => {
     if (!user) return;
-    const updated = { ...user, ...data };
-    setUser(updated);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    addToast({
-      type: 'success',
-      title: 'Profile Updated',
-      message: 'Your personal details have been saved.',
-    });
+    try {
+      const res = await api.patch('/auth/me', {
+        name: data.name,
+        phone: data.phone,
+        avatar: data.avatar,
+      });
+      const serverUser = res?.data?.user || {};
+      const updated = { ...user, ...data, ...serverUser };
+      setUser(updated);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      addToast({
+        type: 'success',
+        title: 'Profile Updated',
+        message: 'Your personal details have been saved.',
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: err?.response?.data?.message || err?.message || 'Unable to save profile changes.',
+      });
+    }
   };
 
   const forgotPassword = useCallback(async (email) => {
