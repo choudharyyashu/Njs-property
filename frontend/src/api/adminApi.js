@@ -175,6 +175,13 @@ export const adminCrmAndLeadsApi = {
     statsCache.invalidate();
     return api.post('/crm-and-leads/client-file/archive', payload);
   },
+  unarchiveClientFile: (payload) => {
+    leadsCache.invalidate();
+    jobsCache.invalidate();
+    bucketsCache.invalidate();
+    statsCache.invalidate();
+    return api.post('/crm-and-leads/client-file/unarchive', payload);
+  },
   updateClientFileDetails: (payload) => {
     leadsCache.invalidate();
     jobsCache.invalidate();

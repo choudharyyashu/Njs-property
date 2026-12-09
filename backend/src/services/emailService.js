@@ -269,7 +269,7 @@ export const sendWebsiteEnquiryNotificationEmail = async ({
     const formattedCustomerName = capitalizeName(customerName);
     const customerHtml = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 12px rgba(11, 31, 77, 0.06);">
-        ${buildEmailHeader('NJS PROPERTY GROUP', 'Official Quotation Request Acknowledgment')}
+        ${buildEmailHeader('NJS PROPERTY GROUP — ENQUIRY ACKNOWLEDGMENT', 'Official Quotation Request Acknowledgment')}
         
         <div style="padding: 28px; color: #1e293b; font-size: 14px; line-height: 1.6;">
           <h2 style="color: #0B1F4D; font-size: 18px; margin-top: 0;">Dear ${escapeHtml(formattedCustomerName)},</h2>
@@ -1213,7 +1213,7 @@ export const sendClientMessageToAdminNotificationEmail = async ({
   const subject = `[New Client Message] ${formattedClientName} (${clientEmail}) — NJS Property Group Portal`;
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 12px rgba(11, 31, 77, 0.06);">
-      ${buildEmailHeader('NJS PROPERTY GROUP', 'Customer Portal Direct Communications Desk')}
+      ${buildEmailHeader('NJS PROPERTY GROUP — NEW CLIENT MESSAGE', 'Customer Portal Direct Communications Desk')}
       <div style="padding: 28px; color: #1e293b; font-size: 14px; line-height: 1.6;">
         <div style="display: inline-block; padding: 4px 10px; border-radius: 9999px; background: #eff6ff; color: #1d4ed8; font-weight: 700; font-size: 11px; text-transform: uppercase; margin-bottom: 12px;">
           New Client Message Received
@@ -1292,7 +1292,7 @@ export const sendAdminReplyToClientNotificationEmail = async ({
   const portalUrl = `${getFrontendBaseUrl()}/customer/messages${conversationId ? `?conversationId=${encodeURIComponent(String(conversationId))}` : ''}`;
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 12px rgba(11, 31, 77, 0.06);">
-      ${buildEmailHeader('NJS PROPERTY GROUP', 'RICS Regulated Surveying Practice • Secure Message Update')}
+      ${buildEmailHeader('NJS PROPERTY GROUP — NEW MESSAGE', 'RICS Regulated Surveying Practice • Secure Message Update')}
       <div style="padding: 28px; color: #1e293b; font-size: 14px; line-height: 1.6;">
         <p style="margin-top: 0;">Dear ${escapeHtml(formattedClientName)},</p>
         <p>You have received a new message from <strong>${escapeHtml(formattedAdminName)}</strong>${jobReference ? ` regarding survey reference <strong>${escapeHtml(jobReference)}</strong>` : ' regarding your survey instruction'}.</p>
