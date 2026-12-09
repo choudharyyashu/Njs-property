@@ -22,6 +22,8 @@ import {
   Award,
   Copy,
   MapPin,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { Tabs } from '../../components/common/Tabs';
@@ -63,20 +65,50 @@ export const AdminUsersPage = () => {
   const [selectedClientEmail, setSelectedClientEmail] = useState(null);
   const [clientModalTab, setClientModalTab] = useState('calls');
 
-  // Sync users with backend API (Single Source of Truth)
-  const fetchUsers = async () => {
-    try {
-      const [usersRes, leadsRes] = await Promise.allSettled([
-        adminUsersAndRolesApi.getUsers(),
-        adminCrmAndLeadsApi.getLeads(),
-      ]);
+  const [searchParams] = useSearchParams();
+  const initialView = searchParams.get('view') === 'permissions' || searchParams.get('tab') === 'permissions' ? 'permissions' : 'users';
+  const [activeTab, setActiveTab] = useState('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [roleCounts, setRoleCounts] = useState({ all: 0, super_admin: 0, surveyor: 0, customer: 0 });
+  const [isLoadingUsers, setIsLoadingUsers] = useState(true);
+  const [users, setUsers] = useState([]);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [mainView, setMainView] = useState(initialView); // 'users' | 'permissions'
 
-      const rawUsers = usersRes.status === 'fulfilled'
-        ? (usersRes.value?.data?.users || usersRes.value?.users || (Array.isArray(usersRes.value?.data) ? usersRes.value.data : (Array.isArray(usersRes.value) ? usersRes.value : [])))
-        : [];
-      const apiLeads = leadsRes.status === 'fulfilled'
-        ? (leadsRes.value?.data?.leads || leadsRes.value?.leads || (Array.isArray(leadsRes.value) ? leadsRes.value : []))
-        : [];
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, debouncedSearch]);
+
+  // Sync users with backend API (Single Source of Truth, paginated)
+  const fetchUsers = async ({ targetPage = page, targetTab = activeTab, targetSearch = debouncedSearch } = {}) => {
+    setIsLoadingUsers(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('page', String(targetPage));
+      params.set('limit', String(pageSize));
+      if (targetTab !== 'All') {
+        const apiRole = targetTab === 'super_admin' ? 'ADMIN' : targetTab.toUpperCase();
+        params.set('role', apiRole);
+      }
+      if (targetSearch) {
+        params.set('search', targetSearch);
+      }
+
+      const usersRes = await adminUsersAndRolesApi.getUsers(params.toString());
+      const payload = usersRes?.data || usersRes || {};
+      const rawUsers = payload.users || (Array.isArray(payload) ? payload : []);
 
       const roleLabelMap = { ADMIN: 'Admin', SURVEYOR: 'Chartered Surveyor', CUSTOMER: 'Customer' };
       const mapped = rawUsers
@@ -123,16 +155,21 @@ export const AdminUsersPage = () => {
         });
 
       setUsers(mapped);
+      setTotalUsers(typeof payload.total === 'number' ? payload.total : mapped.length);
+      setTotalPages(typeof payload.totalPages === 'number' ? payload.totalPages : 1);
+      if (payload.counts) {
+        setRoleCounts(payload.counts);
+      }
     } catch (err) {
       console.warn('Backend users fetch error:', err);
+    } finally {
+      setIsLoadingUsers(false);
     }
   };
 
-  const [users, setUsers] = useState([]);
-
   useEffect(() => {
-    fetchUsers();
-    const handleSync = () => fetchUsers();
+    fetchUsers({ targetPage: page, targetTab: activeTab, targetSearch: debouncedSearch });
+    const handleSync = () => fetchUsers({ targetPage: page, targetTab: activeTab, targetSearch: debouncedSearch });
     window.addEventListener('storage', handleSync);
     window.addEventListener('propertygroup_leads_updated', handleSync);
     window.addEventListener('propertygroup_users_updated', handleSync);
@@ -143,14 +180,7 @@ export const AdminUsersPage = () => {
       window.removeEventListener('propertygroup_users_updated', handleSync);
       window.removeEventListener('focus', handleSync);
     };
-  }, []);
-
-  const [searchParams] = useSearchParams();
-  const initialView = searchParams.get('view') === 'permissions' || searchParams.get('tab') === 'permissions' ? 'permissions' : 'users';
-  const [activeTab, setActiveTab] = useState('All');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [mainView, setMainView] = useState(initialView); // 'users' | 'permissions'
+  }, [page, activeTab, debouncedSearch]);
 
   const [showModalPassword, setShowModalPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -522,12 +552,12 @@ export const AdminUsersPage = () => {
 
   const tabs = useMemo(() => {
     return [
-      { id: 'All', label: 'All Users', count: users.length },
-      { id: 'super_admin', label: 'Admins', count: users.filter((u) => u.role === 'super_admin').length },
-      { id: 'surveyor', label: 'Surveyors', count: users.filter((u) => u.role === 'surveyor').length },
-      { id: 'customer', label: 'Customers', count: users.filter((u) => u.role === 'customer').length },
+      { id: 'All', label: 'All Users', count: roleCounts.all },
+      { id: 'super_admin', label: 'Admins', count: roleCounts.super_admin },
+      { id: 'surveyor', label: 'Surveyors', count: roleCounts.surveyor },
+      { id: 'customer', label: 'Customers', count: roleCounts.customer },
     ];
-  }, [users]);
+  }, [roleCounts]);
 
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
@@ -706,7 +736,7 @@ export const AdminUsersPage = () => {
             <Users className="w-3.5 h-3.5 text-[#2563EB]" />
             <span>User Accounts & Directory</span>
             <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-100 text-slate-700 font-semibold">
-              {users.length}
+              {roleCounts.all || totalUsers}
             </span>
           </button>
 
@@ -767,10 +797,71 @@ export const AdminUsersPage = () => {
           <Table
             columns={columns}
             data={filteredUsers}
-            pageSize={10}
+            isLoading={isLoadingUsers}
+            pageSize={Math.max(pageSize, filteredUsers.length || pageSize)}
             emptyTitle="No users found"
             emptyMessage="No platform users match the chosen role or search term."
           />
+
+          {/* Server-Side Pagination */}
+          {totalPages > 1 && (
+            <div className="px-4 py-3 rounded-2xl border border-slate-200/90 bg-white shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+              <div className="text-center sm:text-left">
+                Showing <strong className="text-slate-800">{(page - 1) * pageSize + 1}</strong> to{' '}
+                <strong className="text-slate-800">
+                  {Math.min(page * pageSize, totalUsers)}
+                </strong> of <strong className="text-slate-800">{totalUsers}</strong> entries
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page === 1 || isLoadingUsers}
+                  className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-700 font-semibold min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft className="w-4 h-4 mr-0 sm:mr-1" />
+                  <span className="hidden sm:inline">Prev</span>
+                </button>
+
+                <span className="sm:hidden px-3 py-1 text-xs font-bold text-slate-700">
+                  {page} / {totalPages}
+                </span>
+
+                <div className="hidden sm:flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .slice(Math.max(0, page - 3), page + 2)
+                    .map((p) => (
+                      <button
+                        type="button"
+                        key={p}
+                        onClick={() => setPage(p)}
+                        disabled={isLoadingUsers}
+                        className={`min-w-[36px] h-9 rounded-xl text-xs font-bold transition-all min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer ${
+                          p === page
+                            ? 'bg-[#0B1F4D] text-white shadow-sm'
+                            : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages || isLoadingUsers}
+                  className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-700 font-semibold min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+                  aria-label="Next page"
+                >
+                  <span className="hidden sm:inline">Next</span>
+                  <ChevronRight className="w-4 h-4 ml-0 sm:ml-1" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
