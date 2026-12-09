@@ -725,7 +725,14 @@ export const AdminJobsPage = () => {
       }
 
       // Surveyor filter
-      if (surveyorFilter !== 'All' && j?.surveyor !== surveyorFilter) {
+      if (surveyorFilter === 'Pending Allocation') {
+        const isUnassigned =
+          !j?.surveyor ||
+          j.surveyor === 'Pending Allocation' ||
+          j.surveyor === 'Unassigned' ||
+          j.surveyor === 'Unassigned Surveyor';
+        if (!isUnassigned) return false;
+      } else if (surveyorFilter !== 'All' && j?.surveyor !== surveyorFilter) {
         return false;
       }
 
@@ -1121,9 +1128,6 @@ export const AdminJobsPage = () => {
                                 <div className="text-xs font-bold text-slate-800">
                                   {row.surveyor}
                                 </div>
-                                <div className="text-[10px] text-slate-500 font-medium">
-                                  {assignedSurveyorObj?.surveyorProfile?.accreditation || 'RICS Chartered Surveyor'}
-                                </div>
                               </div>
                             </div>
                           )}
@@ -1131,7 +1135,7 @@ export const AdminJobsPage = () => {
 
                         {/* 5. SurveyBooker Stage */}
                         <td className="py-3.5 px-4 min-w-[170px] whitespace-nowrap">
-                          <div className="space-y-1">
+                          <div className="flex flex-col items-start gap-1">
                             <StatusPill status={row.status} />
                             {row.bookingReminderCount ? (
                               <span
