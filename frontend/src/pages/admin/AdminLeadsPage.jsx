@@ -811,6 +811,15 @@ export const AdminLeadsPage = () => {
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [viewingLead, setViewingLead] = useState(null);
+  const [isEditingLeadContact, setIsEditingLeadContact] = useState(false);
+  const [isSavingLeadEdit, setIsSavingLeadEdit] = useState(false);
+  const [leadEditForm, setLeadEditForm] = useState({
+    clientName: '',
+    clientEmail: '',
+    clientPhone: '',
+    propertyAddress: '',
+    postcode: '',
+  });
   const [quotingLead, setQuotingLead] = useState(null);
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
   const [selectedClientEmail, setSelectedClientEmail] = useState(null);
@@ -2312,18 +2321,128 @@ export const AdminLeadsPage = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-2">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Client Contact
-                </span>
-                <div className="text-sm font-bold text-slate-900">{viewingLead.customerName || viewingLead.clientName || viewingLead.customer || 'Private Client'}</div>
-                <div className="text-xs text-slate-600 flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-slate-400" />
-                  {viewingLead.customerEmail}
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                    Client Contact
+                  </span>
+                  {!isEditingLeadContact ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLeadEditForm({
+                          clientName: viewingLead.customerName || viewingLead.clientName || viewingLead.customer || '',
+                          clientEmail: viewingLead.customerEmail || '',
+                          clientPhone: viewingLead.customerPhone || '',
+                          propertyAddress: viewingLead.property || '',
+                          postcode: viewingLead.location || '',
+                        });
+                        setIsEditingLeadContact(true);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                  ) : null}
                 </div>
-                <div className="text-xs text-slate-600 flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-slate-400" />
-                  {viewingLead.customerPhone}
-                </div>
+                {isEditingLeadContact ? (
+                  <div className="space-y-2 pt-1">
+                    <input
+                      type="text"
+                      value={leadEditForm.clientName}
+                      onChange={(e) => setLeadEditForm((f) => ({ ...f, clientName: e.target.value }))}
+                      placeholder="Client Name"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <input
+                      type="email"
+                      value={leadEditForm.clientEmail}
+                      onChange={(e) => setLeadEditForm((f) => ({ ...f, clientEmail: e.target.value }))}
+                      placeholder="Email Address"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <input
+                      type="text"
+                      value={leadEditForm.clientPhone}
+                      onChange={(e) => setLeadEditForm((f) => ({ ...f, clientPhone: e.target.value }))}
+                      placeholder="Phone Number"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <input
+                      type="text"
+                      value={leadEditForm.propertyAddress}
+                      onChange={(e) => setLeadEditForm((f) => ({ ...f, propertyAddress: e.target.value }))}
+                      placeholder="Property Address"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <input
+                      type="text"
+                      value={leadEditForm.postcode}
+                      onChange={(e) => setLeadEditForm((f) => ({ ...f, postcode: e.target.value }))}
+                      placeholder="Postcode"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={isSavingLeadEdit}
+                        onClick={async () => {
+                          setIsSavingLeadEdit(true);
+                          try {
+                            await adminCrmAndLeadsApi.updateClientFileDetails({
+                              leadId: viewingLead.dbId || viewingLead.id,
+                              email: viewingLead.customerEmail || undefined,
+                              newEmail: leadEditForm.clientEmail || undefined,
+                              name: leadEditForm.clientName,
+                              phone: leadEditForm.clientPhone,
+                              propertyAddress: leadEditForm.propertyAddress,
+                              postcode: leadEditForm.postcode,
+                            });
+                            const updatedFields = {
+                              customerName: leadEditForm.clientName,
+                              clientName: leadEditForm.clientName,
+                              customer: leadEditForm.clientName,
+                              customerEmail: leadEditForm.clientEmail,
+                              customerPhone: leadEditForm.clientPhone,
+                              property: leadEditForm.propertyAddress,
+                              location: leadEditForm.postcode,
+                            };
+                            setViewingLead((prev) => (prev ? { ...prev, ...updatedFields } : prev));
+                            setIsEditingLeadContact(false);
+                            if (typeof fetchBackendLeads === 'function') {
+                              fetchBackendLeads();
+                            }
+                          } catch (err) {
+                            alert(err?.response?.data?.message || err?.message || 'Failed to update customer details.');
+                          } finally {
+                            setIsSavingLeadEdit(false);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {isSavingLeadEdit ? 'Saving...' : 'Save'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingLeadContact(false)}
+                        className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="text-sm font-bold text-slate-900">{viewingLead.customerName || viewingLead.clientName || viewingLead.customer || 'Private Client'}</div>
+                    <div className="text-xs text-slate-600 flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-slate-400" />
+                      {viewingLead.customerEmail}
+                    </div>
+                    <div className="text-xs text-slate-600 flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-slate-400" />
+                      {viewingLead.customerPhone}
+                    </div>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => {
