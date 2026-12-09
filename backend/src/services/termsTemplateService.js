@@ -345,7 +345,14 @@ export const renderTermsFromTemplate = async ({
     .replace(/\[\[t\|[^\]]*id:access_details[^\]]*\]\]/gi, accessDetails)
     .replace(/\[\[t\|[^\]]*id:survey_purpose[^\]]*\]\]/gi, 'Residential property inspection / valuation')
     .replace(/\[\[t\|[^\]]*id:survey_type[^\]]*\]\]/gi, resolvedService)
-    .replace(/\[\[t\|[^\]]*id:total_quote[^\]]*\]\]/gi, feeNumericStr);
+    .replace(/\[\[t\|[^\]]*id:total_quote[^\]]*\]\]/gi, feeNumericStr)
+    .replace(/\[\[s\|1\|[^\]]*\]\]/gi, customerSupplied.signatureText || 'Electronic acceptance (signed by Client)')
+    .replace(
+      /\[\[s\|2\|[^\]]*\]\]/gi,
+      secondClientName && secondClientName !== 'None'
+        ? 'Electronic acceptance (signed by Additional Client)'
+        : 'N/A'
+    );
 
   // Check for any unmapped [[t|...]] merge tags
   const unmappedSb = body.match(/\[\[t\|[^\]]+\]\]/gi);
