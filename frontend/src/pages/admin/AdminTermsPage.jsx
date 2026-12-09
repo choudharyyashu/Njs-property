@@ -348,7 +348,7 @@ export const AdminTermsPage = () => {
                   jobNo: t.job?.reference || (t.jobId ? `JOB-${t.jobId}` : null),
                   client: t.clientName || t.job?.clientName || 'Client',
                   signerEmail: t.clientEmail || t.job?.clientEmail || 'client@example.com',
-                  property: t.job?.propertyAddress || '14 Mayfair Gate, London',
+                  property: t.job?.propertyAddress || '—',
                   location: 'London, UK',
                   serviceKey: matchedServiceKey,
                   templateName: t.documentTitle || matchedTemplate.name,
@@ -358,7 +358,7 @@ export const AdminTermsPage = () => {
                   signedDate: t.signedAt
                     ? `${new Date(t.signedAt).toLocaleDateString('en-GB')}, ${new Date(t.signedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
                     : null,
-                  signerIp: t.signerIp || (t.signed ? '86.142.19.45 (London, UK)' : null),
+                  signerIp: t.signerIp || null,
                   auditCode: t.tamperAuditHash || (t.signed ? `DOC-ESIGN-${t.id}-VERIFIED` : `DOC-SENT-${t.id}-DISPATCHED`),
                   signatureType: 'drawn',
                   signatureValue: t.signatureData || t.clientName,
