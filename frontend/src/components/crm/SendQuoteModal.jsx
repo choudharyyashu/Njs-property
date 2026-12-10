@@ -529,7 +529,7 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
                       <input
                         id="base-fee-input"
                         type="number"
-                        step="5"
+                        step="0.01"
                         min="50"
                         value={baseFee}
                         onFocus={(e) => e.target.select()}
@@ -552,7 +552,7 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
                       <input
                         id="discount-input"
                         type="number"
-                        step="5"
+                        step="0.01"
                         min="0"
                         value={discount}
                         onFocus={(e) => e.target.select()}
