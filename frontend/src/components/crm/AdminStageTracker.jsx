@@ -4,6 +4,7 @@ import { CheckCircle2, Circle, Clock } from 'lucide-react';
 const STEPS = [
   { key: 'quote', label: 'Quote' },
   { key: 'quote_accepted', label: 'Quote accepted by client' },
+  { key: 'terms_sent', label: 'Terms sent to client' },
   { key: 'terms_signed', label: 'Terms signed by client' },
   { key: 'booked', label: 'Booked' },
   { key: 'preparing_report', label: 'Inspection complete and preparing report' },
@@ -45,6 +46,10 @@ function resolveProgress({ job = null, clientFile = null }) {
     stages.some((s) =>
       ['TERMS_SIGNED', 'PAID', 'BOOKED', 'INSPECTED', 'DRAFTING', 'IN_PROGRESS', 'QA_REVIEW', 'REPORT_READY', 'RELEASED', 'COMPLETE', 'COMPLETED'].includes(s)
     );
+  const termsSent =
+    activeTerms.length > 0 ||
+    termsSigned ||
+    stages.some((s) => ['TERMS_SENT'].includes(s));
   const completed = stages.some((s) => ['RELEASED', 'COMPLETE', 'COMPLETED'].includes(s));
   const preparingReportActive = stages.some((s) =>
     ['INSPECTED', 'DRAFTING', 'IN_PROGRESS', 'QA_REVIEW', 'REPORT_READY'].includes(s)
@@ -60,6 +65,7 @@ function resolveProgress({ job = null, clientFile = null }) {
   const doneMap = {
     quote,
     quote_accepted: quoteAccepted,
+    terms_sent: termsSent,
     terms_signed: termsSigned,
     booked,
     preparing_report: preparingReportDone,

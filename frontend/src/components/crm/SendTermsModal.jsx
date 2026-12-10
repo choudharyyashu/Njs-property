@@ -106,7 +106,7 @@ export const SendTermsModal = ({
   const [postcode, setPostcode] = useState('');
   const [baseFee, setBaseFee] = useState(700.0);
   const [selectedSurveyor, setSelectedSurveyor] = useState(SURVEYORS[0].name);
-  const [turnaroundTime, setTurnaroundTime] = useState('48 business hours from inspection');
+  const [turnaroundTime, setTurnaroundTime] = useState('4-5 business working days');
   const [notes, setNotes] = useState('');
 
   // Expert Witness Editable Blanks (CPR Part 35)
