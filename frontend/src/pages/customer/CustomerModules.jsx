@@ -1250,40 +1250,61 @@ export const CustomerTermsPage = () => {
             </div>
 
             <div className="h-96 max-h-[420px] overflow-y-auto p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-600 space-y-3 leading-relaxed font-sans">
-              <p className="font-bold text-slate-900">
-                1. Scope of the {surveyType}
-              </p>
-              <p>
-                NJS Property Group agrees to carry out a physical visual inspection of {propertyAddress} in accordance with {activeTemplate.governingBody || 'RICS Home Survey Standard (6th Edition)'}. The surveyor is a qualified Chartered Surveyor (MRICS) registered with the Royal Institution of Chartered Surveyors.
-              </p>
-              {(activeTemplate.clauses || activeTemplate.keyClauses || []).length > 0 ? (
-                (activeTemplate.clauses || activeTemplate.keyClauses || []).map((c, i) => (
-                  <div key={i} className="space-y-1">
-                    <p className="font-bold text-slate-900">
-                      Clause {c.num}: {c.title}
+              {apiTerm?.content ? (
+                String(apiTerm.content)
+                  .split(/\r?\n/)
+                  .map((line) => line.trim())
+                  .filter(Boolean)
+                  .map((para, idx) => (
+                    <p
+                      key={idx}
+                      className={
+                        /^\d+\.|^[A-Z][A-Za-z0-9\s&,/():-]{2,80}$/.test(para) || /^={3,}/.test(para)
+                          ? 'font-bold text-slate-900 pt-1'
+                          : ''
+                      }
+                    >
+                      {para}
                     </p>
-                    <p>{c.text}</p>
-                  </div>
-                ))
+                  ))
               ) : (
-                getServiceTermsParagraphs(surveyType).map((para, idx) => (
-                  <p key={idx} className={/^\d+\.|^[A-Z][A-Za-z\s&,/()-]{2,60}$/.test(para) ? 'font-bold text-slate-900 pt-1' : ''}>
-                    {para}
+                <>
+                  <p className="font-bold text-slate-900">
+                    1. Scope of the {surveyType}
                   </p>
-                ))
+                  <p>
+                    NJS Property Group agrees to carry out a physical visual inspection of {propertyAddress} in accordance with {activeTemplate.governingBody || 'RICS Home Survey Standard (6th Edition)'}. The surveyor is a qualified Chartered Surveyor (MRICS) registered with the Royal Institution of Chartered Surveyors.
+                  </p>
+                  {(activeTemplate.clauses || activeTemplate.keyClauses || []).length > 0 ? (
+                    (activeTemplate.clauses || activeTemplate.keyClauses || []).map((c, i) => (
+                      <div key={i} className="space-y-1">
+                        <p className="font-bold text-slate-900">
+                          Clause {c.num}: {c.title}
+                        </p>
+                        <p>{c.text}</p>
+                      </div>
+                    ))
+                  ) : (
+                    getServiceTermsParagraphs(surveyType).map((para, idx) => (
+                      <p key={idx} className={/^\d+\.|^[A-Z][A-Za-z\s&,/()-]{2,60}$/.test(para) ? 'font-bold text-slate-900 pt-1' : ''}>
+                        {para}
+                      </p>
+                    ))
+                  )}
+                  <p className="font-bold text-slate-900">
+                    Fees, Cancellation &amp; Refunds
+                  </p>
+                  <p>
+                    The total fixed fee of £{grossTotal.toFixed(2)} (inclusive of 20% VAT) is payable upon execution of these terms. Under the Consumer Contracts Regulations 2013, you hold a 14-day statutory right of cancellation.
+                  </p>
+                  <p className="font-bold text-slate-900">
+                    Professional Indemnity Cover
+                  </p>
+                  <p>
+                    NJS Property Group maintains comprehensive Professional Indemnity Insurance backed by RSA with indemnity cover up to {activeTemplate.piiCap || '£2,000,000'}.
+                  </p>
+                </>
               )}
-              <p className="font-bold text-slate-900">
-                Fees, Cancellation &amp; Refunds
-              </p>
-              <p>
-                The total fixed fee of £{grossTotal.toFixed(2)} (inclusive of 20% VAT) is payable upon execution of these terms. Under the Consumer Contracts Regulations 2013, you hold a 14-day statutory right of cancellation.
-              </p>
-              <p className="font-bold text-slate-900">
-                Professional Indemnity Cover
-              </p>
-              <p>
-                NJS Property Group maintains comprehensive Professional Indemnity Insurance backed by RSA with indemnity cover up to {activeTemplate.piiCap || '£2,000,000'}.
-              </p>
             </div>
 
             {/* Single Required Agreement Checkbox */}
