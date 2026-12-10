@@ -1498,7 +1498,7 @@ export const AdminQuotesPage = () => {
               </label>
               <input
                 type="number"
-                step="10"
+                step="0.01"
                 min="0"
                 name="baseFee"
                 value={formData.baseFee}
@@ -1513,7 +1513,7 @@ export const AdminQuotesPage = () => {
               </label>
               <input
                 type="number"
-                step="5"
+                step="0.01"
                 min="0"
                 name="discount"
                 value={formData.discount}
@@ -1837,7 +1837,7 @@ export const AdminQuotesPage = () => {
                   <span className="absolute left-3 top-2.5 text-slate-400 font-bold">£</span>
                   <input
                     type="number"
-                    step="10"
+                    step="0.01"
                     min="0"
                     required
                     value={editFormData.baseFee}
@@ -1855,7 +1855,7 @@ export const AdminQuotesPage = () => {
                   <span className="absolute left-3 top-2.5 text-slate-400 font-bold">£</span>
                   <input
                     type="number"
-                    step="5"
+                    step="0.01"
                     min="0"
                     value={editFormData.discount}
                     onChange={(e) => setEditFormData({ ...editFormData, discount: e.target.value })}
