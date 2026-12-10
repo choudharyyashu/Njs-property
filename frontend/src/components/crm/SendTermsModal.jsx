@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { getServiceTermsParagraphs } from '../../data/serviceTermsClauses';
 import {
   X,
   FileSignature,
@@ -1066,6 +1067,12 @@ export const SendTermsModal = ({
                       </p>
                     </div>
                   ))}
+                  {selectedTemplate.clauses.length === 0 &&
+                    getServiceTermsParagraphs(selectedTemplate.serviceKey || selectedTemplate.name).map((para, idx) => (
+                      <div key={`svc-${idx}`} className="bg-slate-50/90 p-3 rounded-xl border border-slate-200/80 text-[11px] text-slate-700 leading-relaxed">
+                        {para}
+                      </div>
+                    ))}
 
                   {/* Appended Bespoke Clause if Admin added custom conditions */}
                   {customClausesText.trim() && (
@@ -1090,6 +1097,13 @@ export const SendTermsModal = ({
                 <span>
                   Upon dispatch, {signerEmail} will receive a secure digital signature link. Full IP address, timestamp, and audit hash will be appended to the Certificate of Digital Execution.
                 </span>
+              </div>
+
+              {/* Company Details Footer */}
+              <div className="pt-3 border-t border-slate-200 text-center text-[11px] text-slate-500 space-y-0.5">
+                <div className="font-bold text-[#0B1F4D]">NJS Property Group Ltd • Independent RICS-Regulated Surveying Practice</div>
+                <div>Company No. 14367377 • The Belmont, Belmont Road, Uxbridge, UB8 1HE</div>
+                <div>Tel: 0333 305 2777 • Email: info@njspropertygroup.com</div>
               </div>
             </div>
           )}

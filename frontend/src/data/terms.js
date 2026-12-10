@@ -69,9 +69,19 @@ export const TERMS_TEMPLATES = [
   {
     id: 'defect_report',
     serviceKey: 'Defect Report',
-    aliases: ['defect', 'snagging'],
+    aliases: ['defect'],
     name: 'Specific Defect Report Terms of Engagement',
     shortName: 'Specific Defect Terms',
+    version: '2026-11',
+    isExpertWitness: false,
+    clauses: [],
+  },
+  {
+    id: 'snagging_survey',
+    serviceKey: 'Snagging',
+    aliases: ['snagging', 'new build snagging'],
+    name: 'Snagging Survey Terms of Engagement',
+    shortName: 'Snagging Survey Terms',
     version: '2026-11',
     isExpertWitness: false,
     clauses: [],
@@ -96,7 +106,10 @@ export const getTemplateForService = (surveyType = '') => {
   if (lower.includes('damp') || lower.includes('timber')) {
     return TERMS_TEMPLATES.find((t) => t.id === 'damp_and_timber');
   }
-  if (lower.includes('defect') || lower.includes('snagging')) {
+  if (lower.includes('snagging')) {
+    return TERMS_TEMPLATES.find((t) => t.id === 'snagging_survey');
+  }
+  if (lower.includes('defect')) {
     return TERMS_TEMPLATES.find((t) => t.id === 'defect_report');
   }
   if (lower.includes('level 3') || lower.includes('building survey')) {
