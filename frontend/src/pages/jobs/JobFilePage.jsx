@@ -35,6 +35,7 @@ import { ClientProfileModal } from '../../components/crm/ClientProfileModal';
 import { AdminStageTracker } from '../../components/crm/AdminStageTracker';
 import { RescheduleModal } from '../../components/crm/RescheduleModal';
 import { UploadSendReportModal } from '../../components/crm/UploadSendReportModal';
+import { quoteServices } from '../../config/services';
 
 const TABS = [
   { id: 'summary', label: 'Summary' },
@@ -73,12 +74,14 @@ const ACCESS_ARRANGEMENTS = [
 
 function InlineEditField({
   label,
+  labelRight = null,
   value,
   field,
   type = 'text',
   options = null,
   placeholder = 'Click to edit...',
   onSave,
+  onDraftChange = null,
   className = '',
 }) {
   const [editing, setEditing] = useState(false);
@@ -86,19 +89,30 @@ function InlineEditField({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setDraft(value ?? '');
-  }, [value]);
+    if (!editing) {
+      setDraft(value ?? '');
+    }
+  }, [value, editing]);
 
   const commit = async () => {
     setEditing(false);
     const prev = value ?? '';
-    if (String(draft ?? '') === String(prev)) return;
+    if (type === 'number' && String(draft ?? '').trim() === '') {
+      setDraft(prev);
+      onDraftChange?.(null);
+      return;
+    }
+    if (String(draft ?? '') === String(prev)) {
+      onDraftChange?.(null);
+      return;
+    }
     setSaving(true);
     try {
       await onSave(field, draft);
     } catch {
       setDraft(prev);
     } finally {
+      onDraftChange?.(null);
       setSaving(false);
     }
   };
@@ -109,6 +123,7 @@ function InlineEditField({
       commit();
     } else if (e.key === 'Escape') {
       setDraft(value ?? '');
+      onDraftChange?.(null);
       setEditing(false);
     }
   };
@@ -116,9 +131,12 @@ function InlineEditField({
   return (
     <div className={`group ${className}`}>
       {label && (
-        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
-          <span>{label}</span>
-          {saving && <span className="text-[#2563EB] lowercase font-normal">saving...</span>}
+        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <span>{label}</span>
+            {saving && <span className="text-[#2563EB] lowercase font-normal">saving...</span>}
+          </div>
+          {labelRight}
         </div>
       )}
       {editing ? (
@@ -126,7 +144,10 @@ function InlineEditField({
           <select
             autoFocus
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              onDraftChange?.(e.target.value);
+            }}
             onBlur={commit}
             className="w-full px-2.5 py-1.5 text-sm border border-[#2563EB] rounded-lg bg-white text-[#0B1F4D] focus:outline-none"
           >
@@ -141,7 +162,10 @@ function InlineEditField({
             autoFocus
             rows={3}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              onDraftChange?.(e.target.value);
+            }}
             onBlur={commit}
             onKeyDown={handleKeyDown}
             className="w-full px-2.5 py-1.5 text-sm border border-[#2563EB] rounded-lg bg-white text-[#0B1F4D] focus:outline-none"
@@ -150,8 +174,15 @@ function InlineEditField({
           <input
             autoFocus
             type={type}
+            step={type === 'number' ? 'any' : undefined}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onFocus={(e) => {
+              if (type === 'number') e.target.select();
+            }}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              onDraftChange?.(e.target.value);
+            }}
             onBlur={commit}
             onKeyDown={handleKeyDown}
             className="w-full px-2.5 py-1.5 text-sm border border-[#2563EB] rounded-lg bg-white text-[#0B1F4D] focus:outline-none"
@@ -165,15 +196,70 @@ function InlineEditField({
           className="w-full text-left px-2 py-1 -mx-2 rounded-lg hover:bg-blue-50/70 transition-colors flex items-center justify-between gap-2 cursor-pointer"
           title="Click to edit inline"
         >
-          <span className={`text-sm ${value ? 'text-[#0B1F4D] font-semibold' : 'text-slate-400 italic'}`}>
+          <span className={`text-sm ${(saving ? draft : value) ? 'text-[#0B1F4D] font-semibold' : 'text-slate-400 italic'}`}>
             {options
-              ? options.find((o) => String(o.value) === String(value ?? ''))?.label || value || placeholder
-              : value || placeholder}
+              ? options.find((o) => String(o.value) === String((saving ? draft : value) ?? ''))?.label || (saving ? draft : value) || placeholder
+              : (saving ? draft : value) || placeholder}
           </span>
           <Edit3 className="w-3.5 h-3.5 text-slate-400 opacity-0 group-hover:opacity-100 shrink-0" />
         </button>
       )}
     </div>
+  );
+}
+
+function InlineVatInput({ value, onSave, onDraftChange }) {
+  const [draft, setDraft] = useState(String(value ?? 20));
+
+  useEffect(() => {
+    setDraft(String(value ?? 20));
+  }, [value]);
+
+  const commit = async () => {
+    if (draft === '' || Number(draft) === Number(value)) {
+      setDraft(String(value ?? 20));
+      onDraftChange?.(null);
+      return;
+    }
+    try {
+      await onSave('vatRate', draft);
+    } catch {
+      setDraft(String(value ?? 20));
+    } finally {
+      onDraftChange?.(null);
+    }
+  };
+
+  return (
+    <label className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 normal-case tracking-normal">
+      <span>VAT</span>
+      <input
+        type="number"
+        min="0"
+        max="100"
+        step="any"
+        value={draft}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          onDraftChange?.(e.target.value);
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.blur();
+          } else if (e.key === 'Escape') {
+            setDraft(String(value ?? 20));
+            onDraftChange?.(null);
+            e.currentTarget.blur();
+          }
+        }}
+        className="w-12 px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-[#0B1F4D] font-bold text-[10px] text-right focus:outline-none focus:border-[#2563EB] focus:bg-white"
+        title="Enter VAT % (0-100)"
+      />
+      <span>%</span>
+    </label>
   );
 }
 
@@ -193,6 +279,7 @@ export const JobFilePage = () => {
   const [emails, setEmails] = useState([]);
   const [emailTrackingInfo, setEmailTrackingInfo] = useState({ provider: 'resend', openTrackingAvailable: true });
   const [previewEmail, setPreviewEmail] = useState(null);
+  const [liveFeeDraft, setLiveFeeDraft] = useState(null);
 
   // Modals
   const [sendTermsOpen, setSendTermsOpen] = useState(false);
@@ -258,17 +345,63 @@ export const JobFilePage = () => {
     let payloadValue = rawValue;
     if (field === 'surveyorId' || field === 'companyId' || field === 'contactId' || field === 'propertyId' || field === 'agentCompanyId' || field === 'agentContactId') {
       payloadValue = rawValue ? Number(rawValue) : null;
-    } else if (field === 'fee') {
+    } else if (field === 'fee' || field === 'totalIncVat' || field === 'vatRate') {
+      if (String(rawValue ?? '').trim() === '') {
+        addToast({ type: 'error', title: 'Error', message: 'Please enter a valid number' });
+        throw new Error('Empty numeric value');
+      }
       payloadValue = Number(rawValue);
-      if (!Number.isFinite(payloadValue) || payloadValue < 0) {
-        addToast({ type: 'error', title: 'Error', message: 'Fee must be a valid non-negative number' });
-        throw new Error('Invalid fee');
+      if (!Number.isFinite(payloadValue) || payloadValue < 0 || (field === 'vatRate' && payloadValue > 100)) {
+        addToast({
+          type: 'error',
+          title: 'Error',
+          message: field === 'vatRate' ? 'VAT % must be between 0 and 100' : 'Fee must be a valid non-negative number',
+        });
+        throw new Error('Invalid numeric value');
       }
     }
 
-    // Optimistic update for direct job fields
-    if (field !== 'fee') {
+    // Optimistic update for direct job fields & fee/VAT quotes
+    if (!['fee', 'totalIncVat', 'vatRate'].includes(field)) {
       setJob((prev) => ({ ...prev, [field]: payloadValue }));
+    } else {
+      setJob((prev) => {
+        if (!prev) return prev;
+        const existingQuote = prev.quotes?.[0] || null;
+        const vatRate = field === 'vatRate'
+          ? Math.round(payloadValue * 100) / 100
+          : (existingQuote ? Number(existingQuote.vatRate ?? 20) : 20);
+        let baseFee = existingQuote ? Number(existingQuote.baseFee ?? 0) : 0;
+        let vatAmount = 0;
+        let totalAmount = 0;
+
+        if (field === 'fee') {
+          baseFee = Math.round(payloadValue * 100) / 100;
+          vatAmount = Math.round(baseFee * (vatRate / 100) * 100) / 100;
+          totalAmount = Math.round((baseFee + vatAmount) * 100) / 100;
+        } else if (field === 'totalIncVat') {
+          totalAmount = Math.round(payloadValue * 100) / 100;
+          baseFee = Math.round((totalAmount / (1 + vatRate / 100)) * 100) / 100;
+          vatAmount = Math.round((totalAmount - baseFee) * 100) / 100;
+        } else {
+          vatAmount = Math.round(baseFee * (vatRate / 100) * 100) / 100;
+          totalAmount = Math.round((baseFee + vatAmount) * 100) / 100;
+        }
+
+        const nextQuote = existingQuote
+          ? { ...existingQuote, baseFee, vatRate, vatAmount, totalAmount }
+          : {
+              id: 'optimistic',
+              reference: `Q-${prev.reference}-R1`,
+              baseFee,
+              vatRate,
+              vatAmount,
+              totalAmount,
+              status: 'DRAFT',
+            };
+        const nextQuotes = existingQuote ? [nextQuote, ...prev.quotes.slice(1)] : [nextQuote];
+        return { ...prev, quotes: nextQuotes };
+      });
     }
 
     try {
@@ -420,7 +553,37 @@ export const JobFilePage = () => {
   }
 
   const latestQuote = job.quotes?.[0] || null;
-  const currentFee = latestQuote ? Number(latestQuote.baseFee).toFixed(2) : '';
+  const currentVatRate = latestQuote ? Number(latestQuote.vatRate ?? 20) : 20;
+  const hasLiveDraft =
+    liveFeeDraft !== null &&
+    String(liveFeeDraft.value ?? '').trim() !== '' &&
+    Number.isFinite(Number(liveFeeDraft.value)) &&
+    Number(liveFeeDraft.value) >= 0 &&
+    (liveFeeDraft.field !== 'vatRate' || Number(liveFeeDraft.value) <= 100);
+
+  let currentFee = latestQuote ? Number(latestQuote.baseFee).toFixed(2) : '';
+  let currentTotalIncVat = latestQuote ? Number(latestQuote.totalAmount).toFixed(2) : '';
+
+  if (hasLiveDraft) {
+    const liveNum = Number(liveFeeDraft.value);
+    if (liveFeeDraft.field === 'fee') {
+      currentFee = liveNum.toFixed(2);
+      currentTotalIncVat = (liveNum * (1 + currentVatRate / 100)).toFixed(2);
+    } else if (liveFeeDraft.field === 'totalIncVat') {
+      currentTotalIncVat = liveNum.toFixed(2);
+      currentFee = (liveNum / (1 + currentVatRate / 100)).toFixed(2);
+    } else if (liveFeeDraft.field === 'vatRate' && latestQuote) {
+      currentTotalIncVat = (Number(latestQuote.baseFee) * (1 + liveNum / 100)).toFixed(2);
+    }
+  }
+
+  const vatRateControl = (
+    <InlineVatInput
+      value={currentVatRate}
+      onSave={handleInlineSave}
+      onDraftChange={(val) => setLiveFeeDraft(val === null ? null : { field: 'vatRate', value: val })}
+    />
+  );
   const latestInvoice = job.invoices?.[0] || null;
   const latestTerm = job.terms?.[0] || null;
   const internalNotes = (job.jobNotes || []).filter((n) => n.noteType !== 'ACCESS');
@@ -522,6 +685,13 @@ export const JobFilePage = () => {
               label="Survey Service"
               field="serviceType"
               value={job.serviceType}
+              options={[
+                { value: '', label: 'Select Survey Service' },
+                ...quoteServices.map((s) => ({ value: s.name, label: s.name })),
+                ...(job.serviceType && !quoteServices.some((s) => s.name === job.serviceType)
+                  ? [{ value: job.serviceType, label: job.serviceType }]
+                  : []),
+              ]}
               onSave={handleInlineSave}
             />
             <InlineEditField
@@ -531,6 +701,18 @@ export const JobFilePage = () => {
               value={currentFee}
               placeholder="Set fee..."
               onSave={handleInlineSave}
+              onDraftChange={(val) => setLiveFeeDraft(val === null ? null : { field: 'fee', value: val })}
+              className="mt-2"
+            />
+            <InlineEditField
+              label="Fee (£ inc VAT)"
+              labelRight={vatRateControl}
+              field="totalIncVat"
+              type="number"
+              value={currentTotalIncVat}
+              placeholder="Set fee inc VAT..."
+              onSave={handleInlineSave}
+              onDraftChange={(val) => setLiveFeeDraft(val === null ? null : { field: 'totalIncVat', value: val })}
               className="mt-2"
             />
           </div>
@@ -566,11 +748,10 @@ export const JobFilePage = () => {
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-3.5 py-2.5 text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap -mb-px transition-colors cursor-pointer ${
-                activeTab === t.id
-                  ? 'border-[#2563EB] text-[#0B1F4D] bg-white rounded-t-lg'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
+              className={`px-3.5 py-2.5 text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap -mb-px transition-colors cursor-pointer ${activeTab === t.id
+                ? 'border-[#2563EB] text-[#0B1F4D] bg-white rounded-t-lg'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
             >
               {t.label}
             </button>
@@ -635,14 +816,29 @@ export const JobFilePage = () => {
                     Editing the base fee on an issued quote creates a new revision without altering paid invoices.
                   </p>
                 </div>
-                <div className="w-48">
-                  <InlineEditField
-                    label="Base Fee (£ ex VAT)"
-                    field="fee"
-                    type="number"
-                    value={currentFee}
-                    onSave={handleInlineSave}
-                  />
+                <div className="flex flex-wrap items-start gap-4">
+                  <div className="w-44">
+                    <InlineEditField
+                      label="Base Fee (£ ex VAT)"
+                      field="fee"
+                      type="number"
+                      value={currentFee}
+                      onSave={handleInlineSave}
+                      onDraftChange={(val) => setLiveFeeDraft(val === null ? null : { field: 'fee', value: val })}
+                    />
+                  </div>
+                  <div className="w-48">
+                    <InlineEditField
+                      label="Fee (£ inc VAT)"
+                      labelRight={vatRateControl}
+                      field="totalIncVat"
+                      type="number"
+                      value={currentTotalIncVat}
+                      placeholder="Set fee inc VAT..."
+                      onSave={handleInlineSave}
+                      onDraftChange={(val) => setLiveFeeDraft(val === null ? null : { field: 'totalIncVat', value: val })}
+                    />
+                  </div>
                 </div>
               </div>
               {job.quotes?.length ? (
@@ -1316,11 +1512,10 @@ export const JobFilePage = () => {
                       key={k}
                       type="button"
                       onClick={() => setTimelineFilter(k)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                        timelineFilter === k
-                          ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${timelineFilter === k
+                        ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        }`}
                     >
                       {label}
                     </button>
@@ -1372,9 +1567,8 @@ export const JobFilePage = () => {
                         <div
                           key={ev.id}
                           onClick={() => targetTab && setActiveTab(targetTab)}
-                          className={`p-3 rounded-xl border border-slate-200 flex items-start justify-between gap-3 ${
-                            targetTab ? 'hover:bg-slate-50 cursor-pointer' : ''
-                          }`}
+                          className={`p-3 rounded-xl border border-slate-200 flex items-start justify-between gap-3 ${targetTab ? 'hover:bg-slate-50 cursor-pointer' : ''
+                            }`}
                         >
                           <div className="flex items-start gap-2.5">
                             <div className="mt-0.5 p-1.5 rounded-lg bg-slate-100">{renderIcon(ev.type)}</div>
@@ -1430,9 +1624,9 @@ export const JobFilePage = () => {
           surveyor: job.surveyor?.name || '',
           quote: latestQuote
             ? {
-                baseFee: Number(latestQuote.baseFee || 0),
-                totalAmount: Number(latestQuote.totalAmount || 0),
-              }
+              baseFee: Number(latestQuote.baseFee || 0),
+              totalAmount: Number(latestQuote.totalAmount || 0),
+            }
             : null,
           totalAmount: latestQuote ? Number(latestQuote.totalAmount || 0) : job.totalAmount,
           terms: job.terms || [],
