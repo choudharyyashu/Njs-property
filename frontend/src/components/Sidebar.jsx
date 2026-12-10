@@ -69,7 +69,7 @@ const ICON_MAP = {
   Handshake,
 };
 
-export const Sidebar = ({ isOpen, onClose }) => {
+export const Sidebar = ({ isOpen, onClose, isHidden = false, onToggleHide }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -257,7 +257,9 @@ export const Sidebar = ({ isOpen, onClose }) => {
         className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col bg-white text-slate-700 shadow-xl border-r border-slate-300/80 transition-all duration-300 ease-in-out
           ${isOpen
             ? 'translate-x-0 w-[270px] sm:w-[280px] lg:w-[260px]'
-            : '-translate-x-full lg:translate-x-0 lg:w-[260px]'
+            : isHidden
+              ? '-translate-x-full lg:-translate-x-full lg:w-[260px]'
+              : '-translate-x-full lg:translate-x-0 lg:w-[260px]'
           }
         `}
       >
@@ -272,6 +274,19 @@ export const Sidebar = ({ isOpen, onClose }) => {
               style={{ maxHeight: isHovered ? '56px' : undefined }}
             />
           </div>
+
+          {/* Hide button for desktop */}
+          {onToggleHide && (
+            <button
+              type="button"
+              onClick={onToggleHide}
+              title="Hide navigation menu"
+              className="hidden lg:flex p-1.5 text-slate-400 hover:text-[#0B1F4D] hover:bg-slate-100 rounded-lg transition-colors items-center justify-center cursor-pointer"
+              aria-label="Hide navigation menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
 
           {/* Close button for mobile drawer */}
           <button
