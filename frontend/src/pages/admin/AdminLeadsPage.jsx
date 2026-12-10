@@ -389,7 +389,9 @@ const LeadTableRow = React.memo(({
       ? `£${lsdEstNum.toFixed(2)}`
       : null;
   const hasValidValue = row.estimatedValue && row.estimatedValue !== 'Pending Quote';
-  const displayFee = hasValidValue ? row.estimatedValue : lsdEstFormatted || 'Pending Quote';
+  const displayFee = (!isQuoted && !isConverted && isLsd && lsdEstFormatted)
+    ? lsdEstFormatted
+    : (hasValidValue ? row.estimatedValue : lsdEstFormatted || 'Pending Quote');
   const isPending = displayFee === 'Pending Quote';
   const showLsdEstimateLabel = isLsd && !isPending && !isQuoted && !isConverted;
 
@@ -418,23 +420,7 @@ const LeadTableRow = React.memo(({
         )}
       </td>
 
-      {/* 2. Lead / Date */}
-      <td className="py-2 px-1.5 whitespace-nowrap">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setViewingLead(row);
-          }}
-          className="text-[#2563EB] hover:text-[#0B1F4D] font-mono font-bold hover:underline cursor-pointer block text-xs"
-          title="Click to view full lead details"
-        >
-          {row.id}
-        </button>
-        <div className="text-[10px] text-slate-400 font-mono mt-0.5">{row.created}</div>
-      </td>
-
-      {/* 3. Customer Name */}
+      {/* 2. Customer Name */}
       <td className="py-2 px-1.5 max-w-[115px]">
         <button
           type="button"
@@ -475,6 +461,22 @@ const LeadTableRow = React.memo(({
             )}
           </div>
         )}
+      </td>
+
+      {/* 3. Lead / Date */}
+      <td className="py-2 px-1.5 whitespace-nowrap">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setViewingLead(row);
+          }}
+          className="text-[#2563EB] hover:text-[#0B1F4D] font-mono font-bold hover:underline cursor-pointer block text-xs"
+          title="Click to view full lead details"
+        >
+          {row.id}
+        </button>
+        <div className="text-[10px] text-slate-400 font-mono mt-0.5">{row.created}</div>
       </td>
 
       {/* 4. Phone */}
@@ -1686,12 +1688,12 @@ export const AdminLeadsPage = () => {
                       </div>
                     </th>
                     <th
-                      onClick={() => handleSort('id')}
+                      onClick={() => handleSort('customerName')}
                       className="py-2.5 px-1.5 whitespace-nowrap cursor-pointer hover:bg-slate-100/60 transition-colors select-none"
                     >
                       <div className="flex items-center gap-1">
-                        <span>Lead / Date</span>
-                        {sortKey === 'id' ? (
+                        <span>Customer</span>
+                        {sortKey === 'customerName' ? (
                           sortDir === 'asc' ? <ChevronUp className="w-3.5 h-3.5 text-[#2563EB]" /> : <ChevronDown className="w-3.5 h-3.5 text-[#2563EB]" />
                         ) : (
                           <ChevronsUpDown className="w-3 h-3 opacity-40" />
@@ -1699,12 +1701,12 @@ export const AdminLeadsPage = () => {
                       </div>
                     </th>
                     <th
-                      onClick={() => handleSort('customerName')}
+                      onClick={() => handleSort('id')}
                       className="py-2.5 px-1.5 whitespace-nowrap cursor-pointer hover:bg-slate-100/60 transition-colors select-none"
                     >
                       <div className="flex items-center gap-1">
-                        <span>Customer</span>
-                        {sortKey === 'customerName' ? (
+                        <span>Lead / Date</span>
+                        {sortKey === 'id' ? (
                           sortDir === 'asc' ? <ChevronUp className="w-3.5 h-3.5 text-[#2563EB]" /> : <ChevronDown className="w-3.5 h-3.5 text-[#2563EB]" />
                         ) : (
                           <ChevronsUpDown className="w-3 h-3 opacity-40" />
