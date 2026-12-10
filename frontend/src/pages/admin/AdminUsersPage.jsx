@@ -609,13 +609,19 @@ export const AdminUsersPage = () => {
       const apiTarget = targetUser?.dbId || cleanEmail || userId;
       await adminUsersAndRolesApi.deleteUser(apiTarget);
     } catch (err) {
-      console.error('Backend user delete error:', err?.message || err);
-      addToast({
-        type: 'error',
-        title: 'Delete Failed',
-        message: err?.message || 'Could not delete user account from database.',
-      });
-      return;
+      const isNotFound =
+        err?.status === 404 ||
+        err?.response?.status === 404 ||
+        String(err?.message || '').toLowerCase().includes('not found');
+      if (!isNotFound) {
+        console.error('Backend user delete error:', err?.message || err);
+        addToast({
+          type: 'error',
+          title: 'Delete Failed',
+          message: err?.message || 'Could not delete user account from database.',
+        });
+        return;
+      }
     }
     try {
       if (cleanEmail) {
