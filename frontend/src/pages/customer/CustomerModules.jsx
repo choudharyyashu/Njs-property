@@ -74,6 +74,7 @@ import {
   customerDetailsApi,
   customerPreviousSurveysApi,
 } from '../../api/customerApi';
+import { getServiceTermsParagraphs } from '../../data/serviceTermsClauses';
 import { siteConfig } from '../../config/siteConfig';
 import { getApiBaseUrl, api, getAuthToken } from '../../api/apiClient';
 import { dispatchQuoteAcceptance } from '../../services/autoQuoteService';
@@ -1265,24 +1266,11 @@ export const CustomerTermsPage = () => {
                   </div>
                 ))
               ) : (
-                <>
-                  <div className="space-y-1">
-                    <p className="font-bold text-slate-900">2. Access &amp; Client Obligations</p>
-                    <p>You agree to ensure safe, clear, and unobstructed access to all parts of the property (including roof spaces, cellars, and outbuildings where applicable) on the agreed inspection date. We do not move heavy furniture, lift fitted carpets, or carry out invasive/destructive testing.</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-bold text-slate-900">3. Limitations &amp; Exclusions</p>
-                    <p>The inspection is a non-invasive visual assessment of readily accessible areas. Concealed defects, underground drainage, specialist M&amp;E systems (gas, electrical, heating), and asbestos testing are excluded unless expressly agreed in writing.</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-bold text-slate-900">4. Reliance &amp; Confidentiality</p>
-                    <p>The report is prepared solely for the named instructing client(s) for the stated purpose and may not be relied upon by any third party without our prior written consent.</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-bold text-slate-900">5. Complaints Handling Procedure</p>
-                    <p>NJS Property Group operates a formal RICS-regulated Complaints Handling Procedure. Details are available upon request and include referral to an independent redress scheme if any matter cannot be resolved internally.</p>
-                  </div>
-                </>
+                getServiceTermsParagraphs(surveyType).map((para, idx) => (
+                  <p key={idx} className={/^\d+\.|^[A-Z][A-Za-z\s&,/()-]{2,60}$/.test(para) ? 'font-bold text-slate-900 pt-1' : ''}>
+                    {para}
+                  </p>
+                ))
               )}
               <p className="font-bold text-slate-900">
                 Fees, Cancellation &amp; Refunds
