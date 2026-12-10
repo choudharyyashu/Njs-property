@@ -391,6 +391,11 @@ export const AdminJobsPage = () => {
   const { setJobs: syncContextJobs, addJob } = useJobs();
   const [_backendMetrics, setBackendMetrics] = useState(null);
   const [serverMeta, setServerMeta] = useState(null);
+  const [isLoadingPage, setIsLoadingPage] = useState(true);
+  const pageCacheRef = useRef({});
+  const inFlightPrefetchRef = useRef(new Set());
+  const activeQueryKeyRef = useRef('');
+  const hasLoadedMetricsRef = useRef(false);
 
   const DASHBOARD_FILTER_LABELS = {
     'terms-to-send': 'Terms to send',
@@ -436,67 +441,185 @@ export const AdminJobsPage = () => {
     navigate('/admin/jobs', { replace: true });
   }, [navigate]);
 
-  // Fetch survey jobs + metrics from backend API (server-side paginated)
-  const fetchBackendJobs = useCallback(async () => {
-    try {
-      const queryParams = {
-        page: currentPage,
-        limit: pageSize,
-        ...(activeTab && activeTab !== 'All' ? { tab: activeTab } : {}),
-        ...(debouncedSearch ? { search: debouncedSearch } : {}),
-        ...(dashboardFilter ? { dashboardFilter } : {}),
-      };
-      const [jobsRes, metricsRes] = await Promise.allSettled([
-        adminSurveyJobsApi.getJobs(queryParams),
-        adminSurveyJobsApi.getMetrics(),
-      ]);
+  const ALL_JOB_TABS = ['All', 'Action Required', 'Scheduled', 'In Progress', 'Completed'];
 
-      if (jobsRes.status === 'fulfilled') {
-        const payload = jobsRes.value?.data?.data || jobsRes.value?.data || jobsRes.value;
-        const apiJobs = payload?.jobs || (Array.isArray(payload) ? payload : []);
-        if (payload?.totalPages !== undefined) {
-          setServerMeta({
+  const buildJobsCacheKey = useCallback(
+    (tabVal, searchVal, dashFilterVal, pageNum) =>
+      `${tabVal || 'All'}::${searchVal || ''}::${dashFilterVal || ''}::${pageNum}`,
+    []
+  );
+
+  const mapApiJobsPayload = useCallback((payload, dashFilterVal) => {
+    const apiJobs = payload?.jobs || (Array.isArray(payload) ? payload : []);
+    const meta =
+      payload?.totalPages !== undefined
+        ? {
             total: payload.total ?? apiJobs.length,
             totalPages: payload.totalPages ?? 1,
             counts: payload.counts || null,
-          });
-        }
-        if (Array.isArray(apiJobs)) {
-          if (apiJobs.length === 0) {
-            setJobs([]);
-            syncContextJobs([]);
-          } else {
-            const mapped = apiJobs.map(mapBackendJobToFrontend);
-            if (dashboardFilter) {
-              setJobs(mapped);
-              syncContextJobs(mapped);
-            } else {
-              // Deduplicate multiple entries for identical client instruction
-              const seen = new Set();
-              const deduplicated = [];
-              for (const item of mapped) {
-                const key = `${(item.customerEmail || '').toLowerCase()}_${(item.property || '').toLowerCase().replace(/\s+/g, '')}`;
-                if (!seen.has(key)) {
-                  seen.add(key);
-                  deduplicated.push(item);
-                }
-              }
-              setJobs(deduplicated);
-              syncContextJobs(deduplicated);
-            }
+          }
+        : null;
+
+    let mappedJobs = [];
+    if (Array.isArray(apiJobs) && apiJobs.length > 0) {
+      const mapped = apiJobs.map(mapBackendJobToFrontend);
+      if (dashFilterVal) {
+        mappedJobs = mapped;
+      } else {
+        const seen = new Set();
+        for (const item of mapped) {
+          const key = `${(item.customerEmail || '').toLowerCase()}_${(item.property || '').toLowerCase().replace(/\s+/g, '')}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            mappedJobs.push(item);
           }
         }
       }
-
-      if (metricsRes.status === 'fulfilled' && metricsRes.value?.data?.data) {
-        setBackendMetrics(metricsRes.value.data.data);
-      }
-    } catch (err) {
-      console.warn('Jobs backend sync error:', err);
     }
-  }, [syncContextJobs, currentPage, pageSize, activeTab, debouncedSearch, dashboardFilter]);
 
-  const { updatedLabel, isRefreshing, refreshNow } = useLiveRefresh(fetchBackendJobs, {
+    return { jobs: mappedJobs, meta };
+  }, []);
+
+  const requestJobsPage = useCallback(
+    async (tabVal, searchVal, dashFilterVal, pageNum) => {
+      const queryParams = {
+        page: pageNum,
+        limit: pageSize,
+        ...(tabVal && tabVal !== 'All' ? { tab: tabVal } : {}),
+        ...(searchVal ? { search: searchVal } : {}),
+        ...(dashFilterVal ? { dashboardFilter: dashFilterVal } : {}),
+      };
+      const res = await adminSurveyJobsApi.getJobs(queryParams);
+      const payload = res?.data?.data || res?.data || res;
+      return mapApiJobsPayload(payload, dashFilterVal);
+    },
+    [pageSize, mapApiJobsPayload]
+  );
+
+  const prefetchJobsPage = useCallback(
+    async (tabVal, searchVal, dashFilterVal, pageNum) => {
+      const key = buildJobsCacheKey(tabVal, searchVal, dashFilterVal, pageNum);
+      if (pageCacheRef.current[key] || inFlightPrefetchRef.current.has(key)) return;
+      inFlightPrefetchRef.current.add(key);
+      try {
+        const result = await requestJobsPage(tabVal, searchVal, dashFilterVal, pageNum);
+        pageCacheRef.current[key] = result;
+      } catch {
+        // Silent background prefetch failure
+      } finally {
+        inFlightPrefetchRef.current.delete(key);
+      }
+    },
+    [buildJobsCacheKey, requestJobsPage]
+  );
+
+  const scheduleJobsPrefetch = useCallback(
+    async (tabVal, searchVal, dashFilterVal, pageNum, knownTotalPages) => {
+      const originKey = buildJobsCacheKey(tabVal, searchVal, dashFilterVal, pageNum);
+      const tasks = [];
+
+      const neighborPages = [pageNum + 1, pageNum - 1].filter(
+        (p) => p >= 1 && p <= (knownTotalPages || 1)
+      );
+      neighborPages.forEach((p) => tasks.push([tabVal, searchVal, dashFilterVal, p]));
+
+      if (!searchVal && !dashFilterVal) {
+        ALL_JOB_TABS.filter((t) => t !== tabVal).forEach((t) =>
+          tasks.push([t, '', null, 1])
+        );
+      }
+
+      for (const [t, s, df, p] of tasks) {
+        if (activeQueryKeyRef.current !== originKey) break;
+        await prefetchJobsPage(t, s, df, p);
+      }
+    },
+    [buildJobsCacheKey, prefetchJobsPage]
+  );
+
+  // Fetch survey jobs from backend API (server-side paginated + cached + prefetched)
+  const fetchBackendJobs = useCallback(
+    async ({ force = false } = {}) => {
+      const key = buildJobsCacheKey(activeTab, debouncedSearch, dashboardFilter, currentPage);
+      activeQueryKeyRef.current = key;
+
+      if (force) {
+        pageCacheRef.current = {};
+      }
+
+      // Refresh metrics non-blocking so page flips don't wait on it
+      if (force || !hasLoadedMetricsRef.current) {
+        hasLoadedMetricsRef.current = true;
+        adminSurveyJobsApi
+          .getMetrics()
+          .then((metricsRes) => {
+            if (metricsRes?.data?.data) {
+              setBackendMetrics(metricsRes.data.data);
+            }
+          })
+          .catch(() => {});
+      }
+
+      const cached = !force ? pageCacheRef.current[key] : null;
+      if (cached) {
+        if (cached.meta) setServerMeta(cached.meta);
+        setJobs(cached.jobs);
+        syncContextJobs(cached.jobs);
+        setIsLoadingPage(false);
+        scheduleJobsPrefetch(
+          activeTab,
+          debouncedSearch,
+          dashboardFilter,
+          currentPage,
+          cached.meta?.totalPages || 1
+        );
+        return;
+      }
+
+      setIsLoadingPage(true);
+      try {
+        const result = await requestJobsPage(activeTab, debouncedSearch, dashboardFilter, currentPage);
+        pageCacheRef.current[key] = result;
+
+        if (activeQueryKeyRef.current === key) {
+          if (result.meta) setServerMeta(result.meta);
+          setJobs(result.jobs);
+          syncContextJobs(result.jobs);
+        }
+
+        scheduleJobsPrefetch(
+          activeTab,
+          debouncedSearch,
+          dashboardFilter,
+          currentPage,
+          result.meta?.totalPages || 1
+        );
+      } catch (err) {
+        console.warn('Jobs backend sync error:', err);
+      } finally {
+        if (activeQueryKeyRef.current === key) {
+          setIsLoadingPage(false);
+        }
+      }
+    },
+    [
+      buildJobsCacheKey,
+      activeTab,
+      debouncedSearch,
+      dashboardFilter,
+      currentPage,
+      requestJobsPage,
+      syncContextJobs,
+      scheduleJobsPrefetch,
+    ]
+  );
+
+  const forceRefreshJobs = useCallback(
+    () => fetchBackendJobs({ force: true }),
+    [fetchBackendJobs]
+  );
+
+  const { updatedLabel, isRefreshing, refreshNow } = useLiveRefresh(forceRefreshJobs, {
     intervalMs: 45000,
     refreshOnRoute: false,
   });
@@ -504,6 +627,12 @@ export const AdminJobsPage = () => {
   useEffect(() => {
     fetchBackendJobs();
   }, [fetchBackendJobs]);
+
+  useEffect(() => {
+    return () => {
+      activeQueryKeyRef.current = '__unmounted__';
+    };
+  }, []);
 
   const [isNewBookingModalOpen, setIsNewBookingModalOpen] = useState(false);
   const [selectedRescheduleJob, setSelectedRescheduleJob] = useState(null);
@@ -845,7 +974,14 @@ export const AdminJobsPage = () => {
       </div>
 
       {/* SurveyBooker Stage Tabs */}
-      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
+      <Tabs
+        tabs={tabs}
+        activeTab={activeTab}
+        onChange={(nextTab) => {
+          setActiveTab(nextTab);
+          setCurrentPage(1);
+        }}
+      />
 
       {/* Active Dashboard Filter Chip */}
       {dashboardFilter && (
@@ -925,8 +1061,14 @@ export const AdminJobsPage = () => {
       </div>
 
       {/* Main Table Component */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-        {filteredJobs.length === 0 ? (
+      <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden relative">
+        {isLoadingPage && (
+          <div className="px-4 py-2 bg-blue-50/90 border-b border-blue-200/70 text-[11px] font-bold text-[#0B1F4D] flex items-center gap-2">
+            <span className="w-3 h-3 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin inline-block" />
+            <span>Loading page {currentPage}...</span>
+          </div>
+        )}
+        {!isLoadingPage && filteredJobs.length === 0 ? (
           <div className="p-12 text-center">
             <Filter className="w-10 h-10 text-slate-300 mx-auto mb-3" />
             <p className="text-sm font-bold text-slate-700">No survey jobs found</p>

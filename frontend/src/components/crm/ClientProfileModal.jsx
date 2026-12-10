@@ -42,6 +42,8 @@ import {
   formatLondonEmailDateTime,
 } from '../../utils/sentEmailUtils';
 
+const clientFileCache = new Map();
+
 export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, contactId = null, initialTab = 'overview', asPage = false }) => {
   const navigate = useNavigate();
   const { addToast } = useToast();
@@ -80,14 +82,22 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   }, [initialTab, isOpen]);
 
   const isFetchingFileRef = React.useRef(false);
-  const fetchClientFile = React.useCallback(async () => {
+  const fetchClientFile = React.useCallback(async (forceRefresh = false) => {
     const emailParam = clientEmail || lead?.customerEmail || lead?.email || '';
     const leadParam = lead?.dbId || (typeof lead?.id === 'number' ? lead.id : null);
     const jobParam = jobId || null;
     const contactParam = contactId || null;
     if ((!emailParam && !leadParam && !jobParam && !contactParam) || isFetchingFileRef.current) return;
+
+    const cacheKey = `${emailParam}::${leadParam || ''}::${jobParam || ''}::${contactParam || ''}`;
+    if (!forceRefresh && clientFileCache.has(cacheKey)) {
+      setClientFile(clientFileCache.get(cacheKey));
+      setIsLoadingFile(false);
+    } else {
+      setIsLoadingFile(true);
+    }
+
     isFetchingFileRef.current = true;
-    setIsLoadingFile(true);
     try {
       const res = await adminCrmAndLeadsApi.getClientFile({
         email: emailParam || undefined,
@@ -97,6 +107,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       });
       const payload = res?.data || res;
       if (payload) {
+        clientFileCache.set(cacheKey, payload);
         setClientFile(payload);
       }
     } catch {

@@ -15,6 +15,14 @@ import { BackendStatusBanner } from './components/common/BackendStatusBanner';
 
 // Core Landing Page - Statically loaded for instant First Contentful Paint
 import { HomePage } from './pages/public/HomePage';
+// Core Admin Sidebar Pages - Statically loaded for instant sidebar switching (no lazy suspension)
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { AdminCrmEntitiesPage } from './pages/admin/AdminCrmEntitiesPage';
+import { AdminQuotesPage } from './pages/admin/AdminQuotesPage';
+import { AdminJobsPage } from './pages/admin/AdminJobsPage';
+import { AdminReportsPage } from './pages/admin/AdminReportsPage';
+import { AdminMessagesPage } from './pages/admin/AdminMessagesPage';
+import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 
 // Lazy loader helper for named exports (auto-recovers once on stale chunk after deploy)
 const lazyNamed = (fn, name) =>
@@ -84,8 +92,7 @@ const NotFound404Page = lazyNamed(() => import('./pages/error/NotFound404Page'),
 const ProfilePage = lazyNamed(() => import('./pages/profile/ProfilePage'), 'ProfilePage');
 const ChangePasswordPage = lazyNamed(() => import('./pages/profile/ChangePasswordPage'), 'ChangePasswordPage');
 
-// Super Admin Pages (Lazy loaded)
-const AdminDashboardPage = lazyNamed(() => import('./pages/admin/AdminDashboardPage'), 'AdminDashboardPage');
+// Super Admin Pages (Lazy loaded for secondary routes; core sidebar pages imported statically above)
 const Admin2faSetupPage = lazyNamed(() => import('./pages/admin/Admin2faSetupPage'), 'Admin2faSetupPage');
 const Admin2faVerifyPage = lazyNamed(() => import('./pages/admin/Admin2faVerifyPage'), 'Admin2faVerifyPage');
 const AdminUsersPage = lazyNamed(() => import('./pages/admin/AdminUsersPage'), 'AdminUsersPage');
@@ -93,16 +100,10 @@ const AdminCompaniesPage = lazyNamed(() => import('./pages/admin/AdminCompaniesP
 const AdminSurveyorsPage = lazyNamed(() => import('./pages/admin/AdminSurveyorsPage'), 'AdminSurveyorsPage');
 const AdminLeadsPage = lazyNamed(() => import('./pages/admin/AdminLeadsPage'), 'AdminLeadsPage');
 const AdminClientFilePage = lazyNamed(() => import('./pages/admin/AdminClientFilePage'), 'AdminClientFilePage');
-const AdminJobsPage = lazyNamed(() => import('./pages/admin/AdminJobsPage'), 'AdminJobsPage');
 const JobDetailsPage = lazyNamed(() => import('./pages/jobs/JobDetailsPage'), 'JobDetailsPage');
 const JobFilePage = lazyNamed(() => import('./pages/jobs/JobFilePage'), 'JobFilePage');
-const AdminCrmEntitiesPage = lazyNamed(() => import('./pages/admin/AdminCrmEntitiesPage'), 'AdminCrmEntitiesPage');
-const AdminQuotesPage = lazyNamed(() => import('./pages/admin/AdminQuotesPage'), 'AdminQuotesPage');
 const AdminTermsPage = lazyNamed(() => import('./pages/admin/AdminTermsPage'), 'AdminTermsPage');
-const AdminReportsPage = lazyNamed(() => import('./pages/admin/AdminReportsPage'), 'AdminReportsPage');
-const AdminSettingsPage = lazyNamed(() => import('./pages/admin/AdminSettingsPage'), 'AdminSettingsPage');
 const AdminImportReportPage = lazyNamed(() => import('./pages/admin/AdminImportReportPage'), 'AdminImportReportPage');
-const AdminMessagesPage = lazyNamed(() => import('./pages/admin/AdminMessagesPage'), 'AdminMessagesPage');
 
 // Admin / Staff Pages (Lazy loaded)
 const StaffDashboardPage = lazyNamed(() => import('./pages/staff/StaffDashboardPage'), 'StaffDashboardPage');
