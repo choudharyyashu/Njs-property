@@ -19,7 +19,6 @@ import {
   Check,
   Copy,
   Receipt,
-  Briefcase,
   ShieldCheck,
   Tag,
   FileText,
@@ -599,7 +598,9 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             email: client.email || undefined,
                             leadId: lead?.dbId || lead?.id || undefined,
                             jobId: jobId || undefined,
+                            contactId: contactId || undefined,
                           });
+                          clientFileCache.clear();
                           addToast({ type: 'success', title: 'Client Unarchived', message: `${client.name} is now active.` });
                           triggerLiveRefresh();
                           onClose();
@@ -1384,40 +1385,6 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
           {/* ================================================= */}
           {activeTab === 'overview' && (
             <div className="space-y-4">
-              {/* 3 Metric Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
-                  <div className="flex items-center justify-between text-slate-400 mb-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider">Account Classification</span>
-                    <User className="w-4 h-4 text-blue-500" />
-                  </div>
-                  <div className="text-sm font-bold text-[#0B1F4D] mt-1">{client.clientType}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">UK Residential Registry</div>
-                </div>
-
-                <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
-                  <div className="flex items-center justify-between text-slate-400 mb-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider">Total Fees Settled</span>
-                    <Receipt className="w-4 h-4 text-emerald-500" />
-                  </div>
-                  <div className="text-sm font-extrabold text-emerald-700 font-mono mt-1">
-                    {client.totalSpent}
-                  </div>
-                  <div className="text-xs text-slate-500 mt-0.5">Paid via Bank Transfer (BACS)</div>
-                </div>
-
-                <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
-                  <div className="flex items-center justify-between text-slate-400 mb-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider">Active Survey Jobs</span>
-                    <Briefcase className="w-4 h-4 text-indigo-500" />
-                  </div>
-                  <div className="text-sm font-bold text-[#2563EB] font-mono mt-1">
-                    {client.activeJobs?.join(', ') || 'None in progress'}
-                  </div>
-                  <div className="text-xs text-slate-500 mt-0.5">RICS Standard SLA</div>
-                </div>
-              </div>
-
               {/* LSD Enquiry Cost vs LSD Estimate vs Actual Survey Quotation */}
               {(() => {
                 const lsdLead = apiLeads.find(
@@ -2246,13 +2213,16 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         email: client.email || undefined,
                         leadId: lead?.dbId || lead?.id || undefined,
                         jobId: jobId || undefined,
+                        contactId: contactId || undefined,
                         ...(clientActionModal === 'delete' ? { confirmText: deleteConfirmInput.trim().toUpperCase() } : {}),
                       };
                       if (clientActionModal === 'archive') {
                         await adminCrmAndLeadsApi.archiveClientFile(payload);
+                        clientFileCache.clear();
                         addToast({ type: 'success', title: 'Client Archived', message: `${client.name} has been archived.` });
                       } else {
                         await adminCrmAndLeadsApi.deleteClientFile(payload);
+                        clientFileCache.clear();
                         addToast({ type: 'success', title: 'Client Deleted', message: `${client.name} has been permanently deleted.` });
                       }
                       setClientActionModal(null);
