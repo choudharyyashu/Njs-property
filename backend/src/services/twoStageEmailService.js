@@ -1060,6 +1060,7 @@ export async function renderStage2QuoteEmail({
   const safeAddress = String(propertyAddress || 'Subject Property').trim();
   const safeService = String(serviceType || 'RICS Home Survey')
     .replace(/\s*\(Matrimonial\/Tax\/Probate\)/gi, '')
+    .replace(/\s*\((with\s+(?:RICS\s+)?Valuation)\)/gi, ' $1')
     .trim();
   const safeName = String(clientName || 'Client').trim();
   const safeLink = quoteLink || `${getFrontendBaseUrl()}/customer/my-quotations`;
@@ -1105,8 +1106,10 @@ export async function renderStage2QuoteEmail({
 
   const bodyHtml = `
     <div style="background:#0B1F4D;color:#ffffff;border-radius:14px;padding:22px 20px;text-align:center;margin-bottom:20px;">
-      <h2 style="margin:12px 0 8px;font-size:20px;line-height:1.3;font-weight:800;color:#ffffff;">
-        Here is your official ${escapeHtml(String(safeService || 'Home Survey').replace(/\b\w/g, (c) => c.toUpperCase()))} Quotation
+      <h2 style="margin:0 0 8px;font-size:20px;line-height:1.35;font-weight:800;color:#ffffff;">
+        Here is your official<br />
+        ${escapeHtml(String(safeService || 'Home Survey').replace(/\b\w/g, (c) => c.toUpperCase()))}<br />
+        Quotation
       </h2>
       <div style="font-size:12px;color:#e2e8f0;">
         <strong>Excellent</strong> <span style="color:#10b981;font-size:14px;">★★★★★</span>
