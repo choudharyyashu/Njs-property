@@ -1105,7 +1105,7 @@ export async function renderStage2QuoteEmail({
         Here is your official ${escapeHtml(String(safeService || 'Home Survey').replace(/\b\w/g, (c) => c.toUpperCase()))} Quotation
       </h2>
       <div style="font-size:12px;color:#e2e8f0;">
-        <strong>Excellent</strong> <span style="color:#10b981;font-size:14px;">★★★★★</span> 4.9 / 5.0 based on verified client reviews
+        <strong>Excellent</strong> <span style="color:#10b981;font-size:14px;">★★★★★</span>
       </div>
     </div>
 
