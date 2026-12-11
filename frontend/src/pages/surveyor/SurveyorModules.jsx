@@ -304,7 +304,7 @@ export const SurveyorCalendarPage = () => {
             className="px-3.5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs hover:scale-[1.02]"
           >
             <Smartphone className="w-4 h-4 text-white" />
-            <span>ðŸ“² Sync Mobile Diary</span>
+            <span>Sync Mobile Diary</span>
           </button>
           <button
             onClick={() => navigate('/surveyor/upload-reports')}

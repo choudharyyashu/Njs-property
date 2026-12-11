@@ -569,7 +569,7 @@ export const SurveyorDashboardPage = () => {
           title="Surveyor Mobile Field Portal"
           subtitle="Manage allocated appointments, log site arrival & completion, record defect photos, and submit reports for QA."
           breadcrumb={['Surveyor', 'Field Portal']}
-          actionLabel="ðŸ“² Sync Mobile Diary"
+          actionLabel="Sync Mobile Diary"
           actionIcon={Smartphone}
           onAction={() => setIsSyncModalOpen(true)}
         />
