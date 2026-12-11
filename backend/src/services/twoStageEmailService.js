@@ -1105,14 +1105,11 @@ export async function renderStage2QuoteEmail({
 
   const bodyHtml = `
     <div style="background:#0B1F4D;color:#ffffff;border-radius:14px;padding:22px 20px;text-align:center;margin-bottom:20px;">
-      <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);font-size:10px;font-weight:800;letter-spacing:0.08em;color:#fde68a;text-transform:uppercase;">
-        RICS REGULATED CHARTERED SURVEYORS
-      </div>
       <h2 style="margin:12px 0 8px;font-size:20px;line-height:1.3;font-weight:800;color:#ffffff;">
         Here is your official ${escapeHtml(String(safeService || 'Home Survey').replace(/\b\w/g, (c) => c.toUpperCase()))} Quotation
       </h2>
       <div style="font-size:12px;color:#e2e8f0;">
-        <strong>Excellent</strong> <span style="color:#10b981;font-size:14px;">★★★★★</span> 4.9 / 5.0 based on verified client reviews
+        <strong>Excellent</strong> <span style="color:#10b981;font-size:14px;">★★★★★</span>
       </div>
     </div>
 
