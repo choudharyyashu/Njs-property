@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { ServerQuotesTable } from '../../components/crm/ServerQuotesTable';
+import { SendQuoteModal } from '../../components/crm/SendQuoteModal';
 import { useCompanySettings } from '../../context/CompanySettingsContext';
 import {
   Search,
@@ -451,6 +452,8 @@ export const AdminQuotesPage = () => {
   const [isNewQuoteModalOpen, setIsNewQuoteModalOpen] = useState(false);
   const [selectedQuoteDetail, setSelectedQuoteDetail] = useState(null);
   const [selectedClientEmail, setSelectedClientEmail] = useState(null);
+  const [quoteToResendLead, setQuoteToResendLead] = useState(null);
+  const [serverReloadTick, setServerReloadTick] = useState(0);
   const [quoteToDelete, setQuoteToDelete] = useState(null);
   const [isDeletingQuote, setIsDeletingQuote] = useState(false);
 
@@ -1293,6 +1296,28 @@ export const AdminQuotesPage = () => {
         <ServerQuotesTable
           onAddQuote={() => setIsNewQuoteModalOpen(true)}
           onSoftDeleteQuote={(q) => setQuoteToDelete(q)}
+          reloadTick={serverReloadTick}
+          onEditAndResendQuote={(q) =>
+            setQuoteToResendLead({
+              id: q.leadId || null,
+              dbId: q.leadId || null,
+              jobId: q.jobId || undefined,
+              customerName: q.clientName || 'Valued Client',
+              clientName: q.clientName || 'Valued Client',
+              customerEmail: q.clientEmail || '',
+              clientEmail: q.clientEmail || '',
+              customerPhone: q.clientPhone || '',
+              clientPhone: q.clientPhone || '',
+              property: q.propertyAddress || q.postcode || 'Subject Property',
+              propertyAddress: q.propertyAddress || q.postcode || 'Subject Property',
+              postcode: q.postcode || '',
+              location: q.postcode || '',
+              serviceType: q.serviceType || 'RICS Level 2 Home Survey',
+              enquiry: q.serviceType || 'RICS Level 2 Home Survey',
+              baseFee: q.baseFee || undefined,
+              source: q.source || 'Direct',
+            })
+          }
         />
       ) : (
         <Table
@@ -1950,6 +1975,17 @@ export const AdminQuotesPage = () => {
           </p>
         </div>
       </Modal>
+
+      <SendQuoteModal
+        isOpen={Boolean(quoteToResendLead)}
+        onClose={() => setQuoteToResendLead(null)}
+        lead={quoteToResendLead}
+        onQuoteSent={() => {
+          setQuoteToResendLead(null);
+          setServerReloadTick((t) => t + 1);
+          fetchBackendData().catch(() => {});
+        }}
+      />
     </div>
   );
 };
