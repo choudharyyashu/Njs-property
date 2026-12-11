@@ -11,6 +11,7 @@ import {
   handleUnconfiguredOrFailedEmail,
 } from './emailService.js';
 import { sendViaProvider, maskSensitiveLinks } from './emailProvider.js';
+import { isUserInactiveByEmail } from './emailAutomationService.js';
 import { getCompanyConfig } from '../config/companyConfig.js';
 import { ensureCustomerUser, generateActivationToken } from './customerUserService.js';
 import { STORAGE_ROOT } from '../utils/fileStorage.js';
@@ -844,6 +845,9 @@ export async function sendStage1WelcomeEmail({ lead, force = false, manualServic
   if (!lead || !lead.clientEmail) return { skipped: true, reason: 'No recipient email' };
   if (lead.isHistorical && !force) return { skipped: true, reason: 'Historical import suppressed' };
   if (lead.isTestLead && !force) return { skipped: true, reason: 'LSD test lead suppressed' };
+  if (!force && (await isUserInactiveByEmail(lead.clientEmail))) {
+    return { skipped: true, reason: 'User is inactive/archived' };
+  }
 
   const dedupeKey = force
     ? `STAGE_1_WELCOME:lead:${lead.id}:resend:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`
@@ -1261,6 +1265,9 @@ export async function sendStage2QuoteIssuedEmail({
 }) {
   if (!to || !quote) return { skipped: true, reason: 'Missing quote or recipient' };
   if (quote.isHistorical && !isExplicitResend) return { skipped: true, reason: 'Historical import suppressed' };
+  if (!isExplicitResend && (await isUserInactiveByEmail(to))) {
+    return { skipped: true, reason: 'User is inactive/archived' };
+  }
 
   const rendered = await renderStage2QuoteEmail({
     quote,
