@@ -787,12 +787,18 @@ export async function renderWelcomeEmailForService({
   const sampleReportSentence =
     spec.requiresAttachment && loadedAttachments.length > 0 ? spec.sampleSentence : '';
 
+  const isLevel3Welcome = spec.stageKey === 'STAGE_1_WELCOME_LEVEL_3';
   const activationBlock = renderActivationBlockHtml({
     isActive,
     activationUrl,
     portalDescriptionHtml: spec.portalDescriptionHtml,
+    hideButton: isLevel3Welcome,
   });
-  const loginToBookButton = renderLoginToBookButtonHtml(loginUrl);
+  const loginToBookButton = renderLoginToBookButtonHtml(loginUrl, {
+    isActive,
+    activationUrl,
+    showActivateBelow: isLevel3Welcome,
+  });
 
   const vars = {
     customerFirstName,
