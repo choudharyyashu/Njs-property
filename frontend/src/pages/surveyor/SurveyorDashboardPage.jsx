@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Clock,
@@ -6,7 +6,6 @@ import {
   Key,
   UploadCloud,
   CheckCircle2,
-  Camera,
   Navigation,
   ShieldCheck,
   Calendar,
@@ -19,10 +18,9 @@ import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { LiveFreshnessBadge } from '../../components/common/LiveFreshnessBadge';
 import { TileCard } from '../../components/common/TileCard';
 import { useToast } from '../../components/ToastContext';
-import { Modal } from '../../components/common/Modal';
 import { useAuth } from '../../auth/AuthContext';
 import { useJobs, isJobForSurveyor } from '../../data/jobs';
-import { surveyorJobsApi, surveyorSiteVisitsApi } from '../../api/surveyorApi';
+import { surveyorJobsApi } from '../../api/surveyorApi';
 import { dispatchPostInspectionUpdate } from '../../services/autoQuoteService';
 import { emitNotification } from '../../utils/notificationService';
 import { SurveyorCalendarSyncModal } from '../../components/surveyor/SurveyorCalendarSyncModal';
@@ -53,12 +51,6 @@ export const SurveyorDashboardPage = () => {
   // 1. Fetch live jobs strictly assigned to this surveyor from backend API
   const [liveJobs, setLiveJobs] = useState([]);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
-  const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
-  const [selectedRoom, setSelectedRoom] = useState('Dining Room (Damp Defect)');
-  const [defectNote, setDefectNote] = useState('Moisture meter reading 24% WME at skirting board level behind radiator.');
-  const [photoPreviewUrl, setPhotoPreviewUrl] = useState(null);
-  const [photoFileName, setPhotoFileName] = useState('');
-  const photoInputRef = useRef(null);
 
   const loadSurveyorJobs = useCallback(async () => {
     try {
@@ -167,23 +159,6 @@ export const SurveyorDashboardPage = () => {
     }, 60000);
     return () => clearInterval(timer);
   }, [primaryJob?.inspectedAt]);
-
-  // Photo & Note Upload State (DB-backed via AuditLog / siteEvidence)
-  const [capturedPhotos, setCapturedPhotos] = useState(() => {
-    if (Array.isArray(primaryJob?.siteEvidence) && primaryJob.siteEvidence.length > 0) {
-      return primaryJob.siteEvidence;
-    }
-    return [];
-  });
-
-  useEffect(() => {
-    if (!primaryJob?.id) return;
-    if (Array.isArray(primaryJob.siteEvidence) && primaryJob.siteEvidence.length > 0) {
-      setCapturedPhotos(primaryJob.siteEvidence);
-    } else {
-      setCapturedPhotos([]);
-    }
-  }, [primaryJob?.id, primaryJob?.siteEvidence]);
 
   // QA Submission State
   const [isQASubmitted, setIsQASubmitted] = useState(isJobQASubmitted);
@@ -334,157 +309,6 @@ export const SurveyorDashboardPage = () => {
       type: 'success',
       title: 'Inspection Completed',
       message: `On-site survey marked complete at ${timeStr}. Notifications and emails dispatched across roles.`,
-    });
-  };
-
-  const handlePhotoFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setPhotoFileName(file.name || 'site-photo.jpg');
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const rawDataUrl = typeof reader.result === 'string' ? reader.result : null;
-      if (!rawDataUrl) return;
-      // Compress large mobile camera photos to lightweight JPEG preview
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const maxDim = 1024;
-          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            setPhotoPreviewUrl(canvas.toDataURL('image/jpeg', 0.75));
-            return;
-          }
-        } catch {
-          // fallback to raw data url
-        }
-        setPhotoPreviewUrl(rawDataUrl);
-      };
-      img.onerror = () => setPhotoPreviewUrl(rawDataUrl);
-      img.src = rawDataUrl;
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  const handleAddPhoto = async (e) => {
-    e.preventDefault();
-    if (!defectNote.trim() || !primaryJob) return;
-
-    const timeStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    const surveyorName = user?.name || primaryJob?.surveyor || 'test surveyor';
-    const jobRef = primaryJob?.jobNo || primaryJob?.id || 'JOB';
-    const propertyAddr = primaryJob?.property || 'Subject Property';
-
-    let savedPhoto = {
-      id: Date.now(),
-      room: selectedRoom,
-      note: defectNote.trim(),
-      url: photoPreviewUrl || null,
-      time: timeStr,
-    };
-
-    try {
-      const targetId = primaryJob.dbId || primaryJob.id;
-      const res = await surveyorSiteVisitsApi.addSiteEvidence(targetId, {
-        room: selectedRoom,
-        note: defectNote.trim(),
-        time: timeStr,
-        ...(photoPreviewUrl ? { url: photoPreviewUrl } : {}),
-      });
-      const dbEvidence = res?.data?.evidence || res?.evidence;
-      if (dbEvidence) {
-        savedPhoto = {
-          ...dbEvidence,
-          url: dbEvidence.url || photoPreviewUrl || null,
-        };
-      }
-    } catch (err) {
-      console.warn('Failed to persist site evidence to backend:', err);
-      addToast({
-        type: 'warning',
-        title: 'Saved Locally Only',
-        message: err?.message || 'Could not sync site evidence to server; saved in local session.',
-      });
-    }
-
-    const updated = [savedPhoto, ...capturedPhotos];
-    setCapturedPhotos(updated);
-
-    setIsPhotoModalOpen(false);
-    setDefectNote('');
-    setPhotoPreviewUrl(null);
-    setPhotoFileName('');
-
-    if (primaryJob.id) {
-      updateJob(primaryJob.id, {
-        status: 'Drafting',
-        timelineStep: 8,
-        stage: 'DRAFTING',
-        customerEmail: targetCustomerEmail,
-        activityLog: [
-          {
-            id: Date.now(),
-            time: `${new Date().toLocaleDateString('en-GB')}, ${timeStr}`,
-            text: `Defect observation & photographic evidence logged under ${selectedRoom} by Surveyor ${surveyorName}.`,
-          },
-          ...(primaryJob?.activityLog || []),
-        ],
-      });
-      dispatchPostInspectionUpdate({ ...primaryJob, customerEmail: targetCustomerEmail }).catch((err) => {
-        console.warn('Post-inspection email dispatch error:', err);
-      });
-    }
-
-    // 1. Dispatch Customer In-App Notification
-    emitNotification({
-      role: 'CUSTOMER',
-      userId: primaryJob?.clientId || primaryJob?.userId,
-      recipientEmail: targetCustomerEmail,
-      title: 'ðŸ“¸ Inspection Findings & Evidence Logged',
-      desc: `Surveyor ${surveyorName} logged defect observations & site evidence for ${propertyAddr} (${selectedRoom}).`,
-      type: 'booking',
-      link: '/customer/track-my-survey',
-    }).catch((err) => {
-      console.warn('Surveyor dashboard notification sync note:', err);
-    });
-
-    // 2. Dispatch Admin In-App Notification
-    emitNotification({
-      role: 'ADMIN',
-      title: `Site Defect Evidence Added — ${jobRef}`,
-      desc: `Surveyor ${surveyorName} uploaded observations for ${propertyAddr} (${selectedRoom}).`,
-      type: 'booking',
-      link: `/admin/jobs/${primaryJob?.id}`,
-    }).catch((err) => {
-      console.warn('Surveyor dashboard notification sync note:', err);
-    });
-
-    // 3. Dispatch Surveyor In-App Notification
-    emitNotification({
-      role: 'SURVEYOR',
-      userId: user?.id || user?.surveyorId,
-      title: `Evidence Saved — ${jobRef}`,
-      desc: `Site photo & observation recorded under ${selectedRoom}.`,
-      type: 'booking',
-      link: '/surveyor/field-dashboard',
-    }).catch((err) => {
-      console.warn('Surveyor dashboard notification sync note:', err);
-    });
-
-    window.dispatchEvent(new Event('propertygroup_jobs_updated'));
-    window.dispatchEvent(new Event('storage'));
-
-    addToast({
-      type: 'success',
-      title: 'Site Evidence Saved',
-      message: `Observation logged under ${selectedRoom}. Customer & Admin notifications dispatched.`,
     });
   };
 
@@ -900,68 +724,6 @@ export const SurveyorDashboardPage = () => {
           </div>
         </div>
 
-        {/* 3. PHOTO & NOTE CAPTURE SECTION (Camera Button) */}
-        <div className="space-y-3 pt-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Camera className="w-4 h-4 text-[#2563EB]" />
-              <h4 className="text-sm font-bold text-slate-900">
-                Site Evidence & Defect Notes ({capturedPhotos.length} Captured)
-              </h4>
-            </div>
-
-            <button
-              onClick={() => setIsPhotoModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <Camera className="w-3.5 h-3.5" />
-              <span>Add Photo / Note</span>
-            </button>
-          </div>
-
-          {/* Photo Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {capturedPhotos.map((photo) => (
-              <div
-                key={photo.id}
-                className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-3"
-              >
-                {photo.url && !photo.url.includes('unsplash.com') ? (
-                  <img
-                    src={photo.url}
-                    alt={photo.room}
-                    className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0"
-                  />
-                ) : (
-                  <div className="w-16 h-16 rounded-xl bg-blue-50 border border-blue-200 text-[#2563EB] flex flex-col items-center justify-center shrink-0">
-                    <Camera className="w-5 h-5 mb-0.5" />
-                    <span className="text-[9px] font-bold uppercase tracking-wider">Evidence</span>
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-900 truncate">
-                      {photo.room}
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                      {photo.time}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 mt-1 line-clamp-2">
-                    {photo.note}
-                  </p>
-                </div>
-              </div>
-            ))}
-
-            {capturedPhotos.length === 0 && (
-              <div className="col-span-full py-8 text-center text-xs text-slate-600 bg-slate-50/60 border border-dashed border-slate-200 rounded-2xl">
-                No site defect photos recorded yet. Tap &apos;Add Photo / Note&apos; to log defect observations.
-              </div>
-            )}
-          </div>
-        </div>
-
         {/* 4. DRAFT REPORT & QA SUBMISSION TO ADMIN (Point 14) */}
         <div className="p-5 rounded-2xl bg-purple-50/60 border border-purple-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -1018,126 +780,6 @@ export const SurveyorDashboardPage = () => {
             </div>
           </div>
         </div>
-      )}
-
-      {/* MODAL: ADD SITE PHOTO & DEFECT NOTE */}
-      {isPhotoModalOpen && (
-        <Modal
-          isOpen={isPhotoModalOpen}
-          onClose={() => setIsPhotoModalOpen(false)}
-          title="Add Site Inspection Photo & Defect Note"
-          subtitle="Record defects and moisture readings directly from mobile camera."
-          maxWidth="max-w-lg"
-          footer={
-            <div className="flex justify-end gap-2 w-full">
-              <button
-                type="button"
-                onClick={() => setIsPhotoModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleAddPhoto}
-                className="px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-xs font-bold text-white cursor-pointer"
-              >
-                Save Site Evidence
-              </button>
-            </div>
-          }
-        >
-          <div className="space-y-4 text-xs">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">
-                Property Room / Element
-              </label>
-              <select
-                value={selectedRoom}
-                onChange={(e) => setSelectedRoom(e.target.value)}
-                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900"
-              >
-                <option value="Dining Room (Damp Defect)">Dining Room (Damp Defect)</option>
-                <option value="Roof & Chimney Flashing">Roof & Chimney Flashing</option>
-                <option value="Loft Space & Insulation">Loft Space & Insulation</option>
-                <option value="Subfloor & Ventilation">Subfloor & Ventilation</option>
-                <option value="Windows & Joinery">Windows & Joinery</option>
-                <option value="External Masonry & Pointing">External Masonry & Pointing</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">
-                Defect Observation / Technical Moisture Readings
-              </label>
-              <textarea
-                rows={3}
-                value={defectNote}
-                onChange={(e) => setDefectNote(e.target.value)}
-                placeholder="Enter technical measurements (e.g. 24% WME dampness) or defect diagnosis..."
-                className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl"
-              />
-            </div>
-
-            <div>
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/*,.heic,.heif"
-                onChange={handlePhotoFileChange}
-                className="sr-only"
-              />
-              <button
-                type="button"
-                onClick={() => photoInputRef.current?.click()}
-                className="w-full block p-4 bg-slate-50 hover:bg-blue-50/50 border-2 border-dashed border-slate-300 hover:border-[#2563EB] rounded-2xl text-center space-y-2 cursor-pointer transition-colors"
-              >
-                {photoPreviewUrl ? (
-                  <div className="space-y-2">
-                    <img
-                      src={photoPreviewUrl}
-                      alt="Site inspection preview"
-                      className="max-h-40 mx-auto rounded-xl object-cover border border-slate-200 shadow-xs"
-                    />
-                    <div className="text-[11px] font-bold text-[#0B1F4D] truncate">{photoFileName}</div>
-                    <div className="flex items-center justify-center gap-3">
-                      <span className="text-[11px] font-bold text-[#2563EB] hover:underline">
-                        Tap to retake / change photo
-                      </span>
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setPhotoPreviewUrl(null);
-                          setPhotoFileName('');
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setPhotoPreviewUrl(null);
-                            setPhotoFileName('');
-                          }
-                        }}
-                        className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
-                      >
-                        Remove
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <Camera className="w-8 h-8 text-slate-400 mx-auto" />
-                    <div className="text-slate-600 font-bold">Tap to capture or upload photo</div>
-                    <p className="text-[10px] text-slate-400">Supports JPG, PNG, HEIC from camera or device</p>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </Modal>
       )}
 
       {/* Mobile Calendar Synchronization Modal */}
