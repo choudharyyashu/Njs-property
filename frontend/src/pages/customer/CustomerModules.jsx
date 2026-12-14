@@ -4978,11 +4978,12 @@ export const CustomerMessagesPage = () => {
 
   // Find active contact or default to first contact
   const activeContact =
-    isCustomer
+    people.find((c) => c.id === activeChannelId) ||
+    (isCustomer
       ? (people[0] || customerAdminContact)
       : isSurveyor
       ? (people[0] || surveyorAdminContact)
-      : (people.find((c) => c.id === activeChannelId) || people[0] || null);
+      : (people[0] || null));
 
   const activeId = activeChannelId || (isCustomer || isSurveyor ? (people[0]?.id || myConvId) : null);
   const currentMessages = (activeId && threadsMap[activeId]) || [];
@@ -4996,7 +4997,9 @@ export const CustomerMessagesPage = () => {
             id: 'default-intro',
             sender: activeContact?.name || 'Contact',
             role: 'incoming',
-            text: isCustomer
+            text: String(activeContact?.id || '').startsWith('conv-sc-')
+              ? `Direct messaging channel with ${activeContact?.name || 'Contact'}. Messages here are private between you and your assigned ${isCustomer ? 'surveyor' : 'client'} (monitored by Admin).`
+              : isCustomer
               ? `Hello ${user?.name || 'Customer'}, welcome to your dedicated NJS Property Group communications channel. How can our surveying team assist you today?`
               : isSurveyor
               ? `Hello ${user?.name || 'Surveyor'}, this is your direct channel with NJS Operations & Dispatch. Send updates or queries regarding your assigned survey jobs here.`
@@ -5247,19 +5250,17 @@ export const CustomerMessagesPage = () => {
                     key={person.id}
                     type="button"
                     onClick={() => {
-                      if (!isCustomer && !isSurveyor) {
-                        setActiveChannelId(person.id);
-                        if (hasUnread) {
-                          // Optimistically clear unread badge for snappy UI
-                          setPeople((prev) =>
-                            prev.map((p) =>
-                              p.id === person.id ? { ...p, unread: false, unreadCount: 0 } : p
-                            )
-                          );
-                          setTotalNeedsReplyContacts((c) =>
-                            typeof c === 'number' && c > 0 ? c - 1 : c
-                          );
-                        }
+                      setActiveChannelId(person.id);
+                      if (hasUnread) {
+                        // Optimistically clear unread badge for snappy UI
+                        setPeople((prev) =>
+                          prev.map((p) =>
+                            p.id === person.id ? { ...p, unread: false, unreadCount: 0 } : p
+                          )
+                        );
+                        setTotalNeedsReplyContacts((c) =>
+                          typeof c === 'number' && c > 0 ? c - 1 : c
+                        );
                       }
                       setMobileView('chat');
                     }}
