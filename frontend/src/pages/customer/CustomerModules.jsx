@@ -4854,19 +4854,15 @@ export const CustomerMessagesPage = () => {
 
           if (Array.isArray(mergedBatch) && mergedBatch.length > 0) {
             setPeople(mergedBatch);
-            if (isCustomer || isSurveyor) {
-              setActiveChannelId(mergedBatch[0].id || myConvId);
+            if (urlConvId && mergedBatch.some((c) => c.id === urlConvId)) {
+              setActiveChannelId(urlConvId);
             } else {
-              if (urlConvId && mergedBatch.some((c) => c.id === urlConvId)) {
-                setActiveChannelId(urlConvId);
-              } else {
-                setActiveChannelId((currentActive) => {
-                  if (currentActive && mergedBatch.some((c) => c.id === currentActive)) {
-                    return currentActive; // Keep the admin's currently selected contact thread!
-                  }
-                  return mergedBatch[0].id;
-                });
-              }
+              setActiveChannelId((currentActive) => {
+                if (currentActive && mergedBatch.some((c) => c.id === currentActive)) {
+                  return currentActive;
+                }
+                return mergedBatch[0].id || (isCustomer || isSurveyor ? myConvId : null);
+              });
             }
           } else {
             if (isCustomer) {
@@ -4922,7 +4918,7 @@ export const CustomerMessagesPage = () => {
 
   // Fetch remote messages for active channel from Database with strict isolation & event-driven updates
   useEffect(() => {
-    const targetChannel = isCustomer || isSurveyor ? (people[0]?.id || myConvId) : activeChannelId;
+    const targetChannel = activeChannelId || (isCustomer || isSurveyor ? (people[0]?.id || myConvId) : null);
     if (!targetChannel) return;
     let isMounted = true;
     const fetchMsgs = () => {
@@ -4982,13 +4978,14 @@ export const CustomerMessagesPage = () => {
 
   // Find active contact or default to first contact
   const activeContact =
-    isCustomer
+    people.find((c) => c.id === activeChannelId) ||
+    (isCustomer
       ? (people[0] || customerAdminContact)
       : isSurveyor
       ? (people[0] || surveyorAdminContact)
-      : (people.find((c) => c.id === activeChannelId) || people[0] || null);
+      : (people[0] || null));
 
-  const activeId = isCustomer || isSurveyor ? (people[0]?.id || myConvId) : activeChannelId;
+  const activeId = activeChannelId || (isCustomer || isSurveyor ? (people[0]?.id || myConvId) : null);
   const currentMessages = (activeId && threadsMap[activeId]) || [];
 
   const displayMessages =
@@ -5000,7 +4997,9 @@ export const CustomerMessagesPage = () => {
             id: 'default-intro',
             sender: activeContact?.name || 'Contact',
             role: 'incoming',
-            text: isCustomer
+            text: String(activeContact?.id || '').startsWith('conv-sc-')
+              ? `Direct messaging channel with ${activeContact?.name || 'Contact'}. Messages here are private between you and your assigned ${isCustomer ? 'surveyor' : 'client'} (monitored by Admin).`
+              : isCustomer
               ? `Hello ${user?.name || 'Customer'}, welcome to your dedicated NJS Property Group communications channel. How can our surveying team assist you today?`
               : isSurveyor
               ? `Hello ${user?.name || 'Surveyor'}, this is your direct channel with NJS Operations & Dispatch. Send updates or queries regarding your assigned survey jobs here.`
@@ -5034,7 +5033,7 @@ export const CustomerMessagesPage = () => {
     });
     const nowIso = new Date().toISOString();
 
-    const targetId = isCustomer || isSurveyor ? (people[0]?.id || myConvId) : activeChannelId;
+    const targetId = activeChannelId || (isCustomer || isSurveyor ? (people[0]?.id || myConvId) : null);
     const senderRole = isCustomer ? 'customer' : isSurveyor ? 'surveyor' : 'admin';
 
     const newMsg = {
@@ -5244,26 +5243,24 @@ export const CustomerMessagesPage = () => {
                 </div>
               )}
               {filteredPeople.map((person) => {
-                const isSelected = isCustomer || isSurveyor ? true : activeChannelId === person.id;
+                const isSelected = activeChannelId === person.id;
                 const hasUnread = person.unreadCount > 0 || person.unread;
                 return (
                   <button
                     key={person.id}
                     type="button"
                     onClick={() => {
-                      if (!isCustomer && !isSurveyor) {
-                        setActiveChannelId(person.id);
-                        if (hasUnread) {
-                          // Optimistically clear unread badge for snappy UI
-                          setPeople((prev) =>
-                            prev.map((p) =>
-                              p.id === person.id ? { ...p, unread: false, unreadCount: 0 } : p
-                            )
-                          );
-                          setTotalNeedsReplyContacts((c) =>
-                            typeof c === 'number' && c > 0 ? c - 1 : c
-                          );
-                        }
+                      setActiveChannelId(person.id);
+                      if (hasUnread) {
+                        // Optimistically clear unread badge for snappy UI
+                        setPeople((prev) =>
+                          prev.map((p) =>
+                            p.id === person.id ? { ...p, unread: false, unreadCount: 0 } : p
+                          )
+                        );
+                        setTotalNeedsReplyContacts((c) =>
+                          typeof c === 'number' && c > 0 ? c - 1 : c
+                        );
                       }
                       setMobileView('chat');
                     }}
@@ -5478,8 +5475,15 @@ export const CustomerMessagesPage = () => {
               }
 
               // Incoming Message (Contact - Left aligned, soft neutral grey bubble)
+              const showMonitoringSender = isAdmin && String(activeId || '').startsWith('conv-sc-');
+              const isSurveyorMsg = msgRole === 'surveyor';
               return (
                 <div key={m.id} className="flex flex-col items-start max-w-[85%] sm:max-w-md">
+                  {showMonitoringSender && (
+                    <span className={`text-[10px] font-bold mb-1 ml-4 px-2 py-0.5 rounded-full ${isSurveyorMsg ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`}>
+                      {m.sender || (isSurveyorMsg ? 'Surveyor' : 'Client')} • {isSurveyorMsg ? 'Surveyor' : 'Client'}
+                    </span>
+                  )}
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-slate-300 shrink-0" />
                     <div className="bg-slate-100/90 text-slate-800 rounded-3xl rounded-tl-xs px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-[13px] font-medium leading-relaxed shadow-2xs">

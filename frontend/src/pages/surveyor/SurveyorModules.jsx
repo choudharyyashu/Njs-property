@@ -1393,11 +1393,16 @@ export const SurveyorUploadReportsPage = () => {
     (currentJobObj?.stage || '').toUpperCase() === 'DRAFTING' ||
     currentJobObj?.timelineStep === 8;
 
+  const isCompleted =
+    currentJobObj?.status === 'Completed' ||
+    ['COMPLETE', 'COMPLETED'].includes((currentJobObj?.stage || '').toUpperCase()) ||
+    currentJobObj?.timelineStep >= 10;
+
   const isQaReviewSubmitted =
     currentJobObj?.status === 'QA_Review' ||
-    currentJobObj?.status === 'Completed' ||
-    ['QA_REVIEW', 'COMPLETE'].includes((currentJobObj?.stage || '').toUpperCase()) ||
-    currentJobObj?.timelineStep >= 9;
+    (currentJobObj?.stage || '').toUpperCase() === 'QA_REVIEW' ||
+    currentJobObj?.timelineStep === 9 ||
+    isCompleted;
 
   useEffect(() => {
     if (queryJobId) {
@@ -1407,18 +1412,7 @@ export const SurveyorUploadReportsPage = () => {
 
   const [reportStandard, setReportStandard] = useState('RICS Level 2 Home Survey (Final)');
   const [isDragging, setIsDragging] = useState(false);
-  const [uploadedFiles, setUploadedFiles] = useState(() => {
-    if (!defaultJobId) return [];
-    return [
-      {
-        name: `Draft_Report_${defaultJobId}_v1.pdf`,
-        size: '14.2 MB',
-        date: 'Today, 14:15',
-        jobId: defaultJobId,
-        status: 'Under Admin QA Review',
-      },
-    ];
-  });
+  const [uploadedFiles, setUploadedFiles] = useState([]);
 
   const handleDragOver = (e) => {
     e.preventDefault();
@@ -1635,6 +1629,60 @@ export const SurveyorUploadReportsPage = () => {
       title: 'Dispatched for Quality Assurance',
       message: `All condition rating drafts for ${jobRef} submitted to QA Desk. Notifications dispatched to Customer and Admin desk.`,
     });
+  };
+
+  const handleReleaseToClient = async () => {
+    const activeJobObj = jobs.find((j) => (j.jobNo || j.id) === selectedJob || String(j.id) === String(selectedJob)) || currentJobObj;
+    const targetBackendId = activeJobObj?.dbId || activeJobObj?.id || selectedJob;
+    const matchedFile = uploadedFiles.find((f) => String(f.jobId) === String(selectedJob) && f.url) || uploadedFiles[0];
+    const reportUrl = matchedFile?.url || null;
+
+    if (!reportUrl) {
+      addToast({
+        type: 'error',
+        title: 'PDF Required',
+        message: 'Please upload the report PDF file first before sending it to the client.',
+      });
+      return;
+    }
+
+    try {
+      await surveyorUploadReportsApi.releaseToClient(targetBackendId, {
+        reportPdfUrl: reportUrl,
+      });
+
+      if (selectedJob && updateJob) {
+        updateJob(selectedJob, {
+          status: 'Completed',
+          timelineStep: 10,
+          stage: 'COMPLETE',
+          reportPdfUrl: reportUrl,
+          activityLog: [
+            {
+              id: Date.now(),
+              time: `${new Date().toLocaleDateString('en-GB')}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
+              text: `Final survey report uploaded directly to client by ${user?.name || 'Surveyor'}. Status marked Completed.`,
+            },
+            ...(activeJobObj?.activityLog || []),
+          ],
+        });
+      }
+
+      window.dispatchEvent(new Event('propertygroup_jobs_updated'));
+      window.dispatchEvent(new Event('storage'));
+
+      addToast({
+        type: 'success',
+        title: 'Report Uploaded to Client',
+        message: 'Report is now available in the client portal and job tracker is marked Completed.',
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Release Failed',
+        message: err.response?.data?.message || err.message || 'Could not upload report to client.',
+      });
+    }
   };
 
   if (!currentJobObj) {
@@ -1867,16 +1915,29 @@ export const SurveyorUploadReportsPage = () => {
               Pending QA Documents ({uploadedFiles.length})
             </h4>
             <div className="flex flex-wrap items-center gap-2">
-              {isQaReviewSubmitted ? (
+              {isCompleted ? (
+                <div className="px-4 py-2 bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>Report Released to Client &amp; Completed ✓</span>
+                </div>
+              ) : isQaReviewSubmitted ? (
                 <>
                   <div className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 flex items-center gap-1.5 border border-slate-200 shadow-2xs">
                     <Check className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Drafting Concluded âœ“</span>
+                    <span>Drafting Concluded ✓</span>
                   </div>
                   <div className="px-4 py-2 bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>Submitted to Admin QA Review âœ“</span>
+                    <span>Submitted to Admin QA Review ✓</span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={handleReleaseToClient}
+                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <UploadCloud className="w-4 h-4" />
+                    <span>Upload Report to Client</span>
+                  </button>
                 </>
               ) : isDraftingActive ? (
                 <>
@@ -1891,6 +1952,14 @@ export const SurveyorUploadReportsPage = () => {
                   >
                     <ShieldCheck className="w-4 h-4" />
                     <span>Submit to QA (Stage 9) &rarr;</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReleaseToClient}
+                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <UploadCloud className="w-4 h-4" />
+                    <span>Upload Report to Client</span>
                   </button>
                 </>
               ) : (
@@ -1910,6 +1979,14 @@ export const SurveyorUploadReportsPage = () => {
                   >
                     <ShieldCheck className="w-4 h-4 text-slate-500" />
                     <span>Submit to QA (Stage 9)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReleaseToClient}
+                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <UploadCloud className="w-4 h-4" />
+                    <span>Upload Report to Client</span>
                   </button>
                 </>
               )}
