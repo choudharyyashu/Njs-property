@@ -585,11 +585,11 @@ export const SurveyorCalendarPage = () => {
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-black text-white bg-[#0B1F4D] px-2.5 py-1 rounded-xl shadow-2xs">
-                      ðŸ“… {apt.date || 'Scheduled'}
+                    <span className="font-mono text-xs font-black text-white bg-[#0B1F4D] px-2.5 py-1 rounded-xl shadow-2xs inline-flex items-center gap-1.5">
+                      <CalendarIcon className="w-3.5 h-3.5" /><span>{apt.date || 'Scheduled'}</span>
                     </span>
-                    <span className="font-mono text-xs font-bold text-blue-900 bg-blue-100 px-2.5 py-1 rounded-xl">
-                      â° {apt.time}
+                    <span className="font-mono text-xs font-bold text-blue-900 bg-blue-100 px-2.5 py-1 rounded-xl inline-flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5" /><span>{apt.time}</span>
                     </span>
                     <h4 className="font-bold text-slate-900 text-sm ml-1">
                       {apt.property}, {apt.location}

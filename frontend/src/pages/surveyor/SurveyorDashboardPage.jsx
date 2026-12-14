@@ -712,7 +712,7 @@ export const SurveyorDashboardPage = () => {
               <CheckCircle2 className="w-4 h-4" />
               <span>
                 {jobStage === 'arrived' || jobStage === 'completed' || jobStage === 'qa_submitted'
-                  ? `âœ“ Arrived (${arrivalTimestamp})`
+                  ? `Arrived (${arrivalTimestamp})`
                   : 'Log Arrival on Site'}
               </span>
             </button>
@@ -721,7 +721,7 @@ export const SurveyorDashboardPage = () => {
             {jobStage === 'completed' || jobStage === 'qa_submitted' ? (
               <div className="min-h-[48px] px-4 py-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs">
                 <Check className="w-4 h-4 text-emerald-600" />
-                <span>âœ“ Inspection Concluded ({completeTimestamp || 'Today'})</span>
+                <span>Inspection Concluded ({completeTimestamp || 'Today'})</span>
               </div>
             ) : (
               <button
@@ -763,7 +763,7 @@ export const SurveyorDashboardPage = () => {
               }`}
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>{isQASubmitted ? 'Submitted for QA Review âœ“' : 'Submit for Quality Review'}</span>
+            <span>{isQASubmitted ? 'Submitted for QA Review ✓' : 'Submit for Quality Review'}</span>
           </button>
         </div>
       </div>
