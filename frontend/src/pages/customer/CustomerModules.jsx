@@ -4854,19 +4854,15 @@ export const CustomerMessagesPage = () => {
 
           if (Array.isArray(mergedBatch) && mergedBatch.length > 0) {
             setPeople(mergedBatch);
-            if (isCustomer || isSurveyor) {
-              setActiveChannelId(mergedBatch[0].id || myConvId);
+            if (urlConvId && mergedBatch.some((c) => c.id === urlConvId)) {
+              setActiveChannelId(urlConvId);
             } else {
-              if (urlConvId && mergedBatch.some((c) => c.id === urlConvId)) {
-                setActiveChannelId(urlConvId);
-              } else {
-                setActiveChannelId((currentActive) => {
-                  if (currentActive && mergedBatch.some((c) => c.id === currentActive)) {
-                    return currentActive; // Keep the admin's currently selected contact thread!
-                  }
-                  return mergedBatch[0].id;
-                });
-              }
+              setActiveChannelId((currentActive) => {
+                if (currentActive && mergedBatch.some((c) => c.id === currentActive)) {
+                  return currentActive;
+                }
+                return mergedBatch[0].id || (isCustomer || isSurveyor ? myConvId : null);
+              });
             }
           } else {
             if (isCustomer) {
@@ -4922,7 +4918,7 @@ export const CustomerMessagesPage = () => {
 
   // Fetch remote messages for active channel from Database with strict isolation & event-driven updates
   useEffect(() => {
-    const targetChannel = isCustomer || isSurveyor ? (people[0]?.id || myConvId) : activeChannelId;
+    const targetChannel = activeChannelId || (isCustomer || isSurveyor ? (people[0]?.id || myConvId) : null);
     if (!targetChannel) return;
     let isMounted = true;
     const fetchMsgs = () => {
@@ -4988,7 +4984,7 @@ export const CustomerMessagesPage = () => {
       ? (people[0] || surveyorAdminContact)
       : (people.find((c) => c.id === activeChannelId) || people[0] || null);
 
-  const activeId = isCustomer || isSurveyor ? (people[0]?.id || myConvId) : activeChannelId;
+  const activeId = activeChannelId || (isCustomer || isSurveyor ? (people[0]?.id || myConvId) : null);
   const currentMessages = (activeId && threadsMap[activeId]) || [];
 
   const displayMessages =
@@ -5034,7 +5030,7 @@ export const CustomerMessagesPage = () => {
     });
     const nowIso = new Date().toISOString();
 
-    const targetId = isCustomer || isSurveyor ? (people[0]?.id || myConvId) : activeChannelId;
+    const targetId = activeChannelId || (isCustomer || isSurveyor ? (people[0]?.id || myConvId) : null);
     const senderRole = isCustomer ? 'customer' : isSurveyor ? 'surveyor' : 'admin';
 
     const newMsg = {
@@ -5244,7 +5240,7 @@ export const CustomerMessagesPage = () => {
                 </div>
               )}
               {filteredPeople.map((person) => {
-                const isSelected = isCustomer || isSurveyor ? true : activeChannelId === person.id;
+                const isSelected = activeChannelId === person.id;
                 const hasUnread = person.unreadCount > 0 || person.unread;
                 return (
                   <button
