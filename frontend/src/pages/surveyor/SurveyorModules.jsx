@@ -1367,9 +1367,25 @@ export const SurveyorUploadReportsPage = () => {
   const [searchParams] = useSearchParams();
   const queryJobId = searchParams.get('jobId');
 
-  // Fetch pending reports upload API
+  const [liveDueDates, setLiveDueDates] = useState({});
+
+  // Fetch pending reports upload API + live surveyor jobs (for up-to-date reportDueDate)
   useEffect(() => {
     surveyorUploadReportsApi.getPendingReports().catch((err) => { console.warn('Surveyor API fetch note:', err); });
+    surveyorJobsApi.getJobs().then((res) => {
+      const list = res?.data?.data?.jobs || res?.data?.jobs || res?.jobs || [];
+      if (Array.isArray(list)) {
+        const map = {};
+        for (const j of list) {
+          const ymd = j.reportDueDateYmd || (j.reportDueDate ? new Date(j.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) : null);
+          if (ymd) {
+            if (j.reference) map[j.reference] = ymd;
+            if (j.id) map[String(j.id)] = ymd;
+          }
+        }
+        setLiveDueDates(map);
+      }
+    }).catch(() => {});
   }, []);
 
   const myJobs = jobs.filter((j) => isJobForSurveyor(j, user));
@@ -1777,14 +1793,16 @@ export const SurveyorUploadReportsPage = () => {
         </div>
 
         {/* Assigned Property & Access Details Summary Card (Fix for Client Point 5) */}
-        {currentJobObj && (
+        {currentJobObj && (() => {
+          const dueYmd = currentJobObj.reportDueDateYmd || liveDueDates[currentJobObj.jobNo] || liveDueDates[String(currentJobObj.id)] || null;
+          return (
           <div className="bg-gradient-to-br from-slate-50 to-blue-50/50 border border-blue-200/90 rounded-2xl p-5 space-y-4">
-            {currentJobObj.reportDueDateYmd && (
+            {dueYmd && (
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold">
                 <Clock className="w-3.5 h-3.5 text-amber-700" />
                 <span>
                   Report Due Date:{' '}
-                  {new Date(`${currentJobObj.reportDueDateYmd}T12:00:00Z`).toLocaleDateString('en-GB', {
+                  {new Date(`${dueYmd}T12:00:00Z`).toLocaleDateString('en-GB', {
                     day: '2-digit',
                     month: 'short',
                     year: 'numeric',
@@ -1866,7 +1884,8 @@ export const SurveyorUploadReportsPage = () => {
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* Dropzone */}
         <div
