@@ -1380,11 +1380,16 @@ export const SurveyorUploadReportsPage = () => {
     (currentJobObj?.stage || '').toUpperCase() === 'DRAFTING' ||
     currentJobObj?.timelineStep === 8;
 
+  const isCompleted =
+    currentJobObj?.status === 'Completed' ||
+    ['COMPLETE', 'COMPLETED'].includes((currentJobObj?.stage || '').toUpperCase()) ||
+    currentJobObj?.timelineStep >= 10;
+
   const isQaReviewSubmitted =
     currentJobObj?.status === 'QA_Review' ||
-    currentJobObj?.status === 'Completed' ||
-    ['QA_REVIEW', 'COMPLETE'].includes((currentJobObj?.stage || '').toUpperCase()) ||
-    currentJobObj?.timelineStep >= 9;
+    (currentJobObj?.stage || '').toUpperCase() === 'QA_REVIEW' ||
+    currentJobObj?.timelineStep === 9 ||
+    isCompleted;
 
   useEffect(() => {
     if (queryJobId) {
@@ -1894,16 +1899,29 @@ export const SurveyorUploadReportsPage = () => {
               Pending QA Documents ({uploadedFiles.length})
             </h4>
             <div className="flex flex-wrap items-center gap-2">
-              {isQaReviewSubmitted ? (
+              {isCompleted ? (
+                <div className="px-4 py-2 bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>Report Released to Client &amp; Completed ✓</span>
+                </div>
+              ) : isQaReviewSubmitted ? (
                 <>
                   <div className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 flex items-center gap-1.5 border border-slate-200 shadow-2xs">
                     <Check className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Drafting Concluded âœ“</span>
+                    <span>Drafting Concluded ✓</span>
                   </div>
                   <div className="px-4 py-2 bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>Submitted to Admin QA Review âœ“</span>
+                    <span>Submitted to Admin QA Review ✓</span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={handleReleaseToClient}
+                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <UploadCloud className="w-4 h-4" />
+                    <span>Upload Report to Client</span>
+                  </button>
                 </>
               ) : isDraftingActive ? (
                 <>
