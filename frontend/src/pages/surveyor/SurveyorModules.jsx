@@ -1399,18 +1399,7 @@ export const SurveyorUploadReportsPage = () => {
 
   const [reportStandard, setReportStandard] = useState('RICS Level 2 Home Survey (Final)');
   const [isDragging, setIsDragging] = useState(false);
-  const [uploadedFiles, setUploadedFiles] = useState(() => {
-    if (!defaultJobId) return [];
-    return [
-      {
-        name: `Draft_Report_${defaultJobId}_v1.pdf`,
-        size: '14.2 MB',
-        date: 'Today, 14:15',
-        jobId: defaultJobId,
-        status: 'Under Admin QA Review',
-      },
-    ];
-  });
+  const [uploadedFiles, setUploadedFiles] = useState([]);
 
   const handleDragOver = (e) => {
     e.preventDefault();
