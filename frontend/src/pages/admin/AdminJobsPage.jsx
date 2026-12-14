@@ -45,8 +45,11 @@ import { NewBookingModal } from '../../components/calendar/NewBookingModal';
 import { RescheduleModal } from '../../components/crm/RescheduleModal';
 import { ClientProfileModal } from '../../components/crm/ClientProfileModal';
 import { UploadSendReportModal } from '../../components/crm/UploadSendReportModal';
+import { Modal } from '../../components/common/Modal';
 import { useToast } from '../../components/ToastContext';
+import { api } from '../../api/apiClient';
 import { adminSurveyJobsApi, adminSurveyorsApi } from '../../api/adminApi';
+import { quoteServices } from '../../config/services';
 import {
   dispatchUnbookedBookingReminder,
   scanAndDispatchUnbookedReminders,
@@ -109,6 +112,7 @@ const JobRowActions = ({
   baseJobsPath,
   onOpenClientProfile,
   onReschedule,
+  onChangeSurveyType,
   onConfirmInspection,
   onSendBookingReminder,
   onSendPostInspectionUpdate,
@@ -346,6 +350,20 @@ const JobRowActions = ({
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
             <span>Confirm Inspection Went Ahead</span>
+          </button>
+
+          {/* Change Survey Type Action */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsOpen(false);
+              if (onChangeSurveyType) onChangeSurveyType(job);
+            }}
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-[#0B1F4D] hover:bg-slate-50 transition-colors cursor-pointer text-left"
+          >
+            <FileCheck2 className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+            <span>Change Survey Type</span>
           </button>
 
           {/* Reschedule / Rearrange Inspection Action */}
@@ -636,6 +654,9 @@ export const AdminJobsPage = () => {
 
   const [isNewBookingModalOpen, setIsNewBookingModalOpen] = useState(false);
   const [selectedRescheduleJob, setSelectedRescheduleJob] = useState(null);
+  const [selectedSurveyTypeJob, setSelectedSurveyTypeJob] = useState(null);
+  const [nextSurveyType, setNextSurveyType] = useState('');
+  const [savingSurveyType, setSavingSurveyType] = useState(false);
   const [selectedClientEmail, setSelectedClientEmail] = useState(null);
   const [clientModalTab, setClientModalTab] = useState('calls');
 
@@ -1319,6 +1340,15 @@ export const AdminJobsPage = () => {
                               navigate(`/admin/client-file?${params.toString()}`);
                             }}
                             onReschedule={(targetJob) => setSelectedRescheduleJob(targetJob)}
+                            onChangeSurveyType={(targetJob) => {
+                              setSelectedSurveyTypeJob(targetJob);
+                              setNextSurveyType(
+                                targetJob?.surveyType ||
+                                  targetJob?.serviceType ||
+                                  quoteServices[0]?.name ||
+                                  ''
+                              );
+                            }}
                             onConfirmInspection={async (targetJob) => {
                               try {
                                 const targetId = targetJob?.dbId || targetJob?.id;
@@ -1454,6 +1484,84 @@ export const AdminJobsPage = () => {
         clientEmail={selectedClientEmail}
         initialTab={clientModalTab}
       />
+
+      {/* Change Survey Type Modal */}
+      {selectedSurveyTypeJob && (
+        <Modal
+          isOpen={!!selectedSurveyTypeJob}
+          onClose={() => !savingSurveyType && setSelectedSurveyTypeJob(null)}
+          title="Change Survey Type"
+          subtitle={`${selectedSurveyTypeJob.jobNo || `JOB-${selectedSurveyTypeJob.id}`} • ${selectedSurveyTypeJob.customer || ''}`}
+          maxWidth="max-w-md"
+          footer={
+            <div className="flex justify-end gap-2 w-full">
+              <button
+                type="button"
+                disabled={savingSurveyType}
+                onClick={() => setSelectedSurveyTypeJob(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingSurveyType || !nextSurveyType}
+                onClick={async () => {
+                  const targetId = selectedSurveyTypeJob?.dbId || selectedSurveyTypeJob?.id;
+                  if (!targetId || !nextSurveyType) return;
+                  setSavingSurveyType(true);
+                  try {
+                    await api.patch(`/survey-jobs/${targetId}/inline`, { serviceType: nextSurveyType });
+                    setJobs((prev) =>
+                      prev.map((j) =>
+                        j.id === selectedSurveyTypeJob.id || j.dbId === targetId
+                          ? { ...j, surveyType: nextSurveyType, serviceType: nextSurveyType }
+                          : j
+                      )
+                    );
+                    addToast({
+                      type: 'success',
+                      title: 'Survey Type Updated',
+                      message: `Updated to ${nextSurveyType}.`,
+                    });
+                    setSelectedSurveyTypeJob(null);
+                    fetchBackendJobs();
+                  } catch (err) {
+                    addToast({
+                      type: 'error',
+                      title: 'Update Failed',
+                      message: err?.message || 'Could not update survey type.',
+                    });
+                  } finally {
+                    setSavingSurveyType(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] disabled:opacity-50 text-xs font-bold text-white cursor-pointer"
+              >
+                {savingSurveyType ? 'Saving...' : 'Save Survey Type'}
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-3 text-xs">
+            <label className="block font-bold text-slate-700">Select Survey Type</label>
+            <select
+              value={nextSurveyType}
+              onChange={(e) => setNextSurveyType(e.target.value)}
+              className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900"
+            >
+              {quoteServices.map((s) => (
+                <option key={s.id || s.name} value={s.name}>
+                  {s.name}
+                </option>
+              ))}
+              {nextSurveyType && !quoteServices.some((s) => s.name === nextSurveyType) && (
+                <option value={nextSurveyType}>{nextSurveyType}</option>
+              )}
+            </select>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

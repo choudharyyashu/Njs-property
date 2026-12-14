@@ -75,11 +75,11 @@ function resolveProgress({ job = null, clientFile = null }) {
   let activeIdx = STEPS.findIndex((s) => !doneMap[s.key]);
   if (activeIdx === -1) activeIdx = STEPS.length - 1;
   if (completed) {
-    activeIdx = 5; // Step 6: Report issued and completed
+    activeIdx = 6; // Step 7: Report issued and completed
   } else if (preparingReportActive) {
-    activeIdx = 4; // Step 5: Inspection complete and preparing report (manual progression only)
+    activeIdx = 5; // Step 6: Inspection complete and preparing report (manual progression only)
   } else if (booked) {
-    activeIdx = 3; // Step 4: Booked (must stop at Step 4 until manual Step 5 action)
+    activeIdx = 4; // Step 5: Booked (must stop at Step 5 until manual Step 6 action)
   }
 
   return { doneMap, activeIdx };

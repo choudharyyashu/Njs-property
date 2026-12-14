@@ -506,8 +506,15 @@ export const AdminQuotesPage = () => {
   const editVat20 = editSubtotalExVat * 0.2;
   const editTotalIncVat = editSubtotalExVat + editVat20;
 
+  const [editFeeMode, setEditFeeMode] = useState('ex');
+  const [editIncVatInput, setEditIncVatInput] = useState('');
+  const [formFeeMode, setFormFeeMode] = useState('ex');
+  const [formIncVatInput, setFormIncVatInput] = useState('');
+
   const handleOpenEditQuoteModal = (quote) => {
     setEditingQuote(quote);
+    setEditFeeMode('ex');
+    setEditIncVatInput('');
     setEditFormData({
       baseFee: quote.baseFee !== undefined ? quote.baseFee : 550,
       discount: quote.discount !== undefined ? quote.discount : 0,
@@ -776,6 +783,7 @@ export const AdminQuotesPage = () => {
   // Handle form field change
   const handleFormChange = (e) => {
     const { name, value, type, checked } = e.target;
+    if (name === 'baseFee') setFormFeeMode('ex');
     setFormData((prev) => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value,
@@ -1533,6 +1541,29 @@ export const AdminQuotesPage = () => {
             </div>
 
             <div>
+              <label className="block font-semibold text-emerald-800 mb-1">
+                Total Fee (£ inc VAT)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={formFeeMode === 'inc' ? formIncVatInput : formTotalIncVat.toFixed(2)}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setFormFeeMode('inc');
+                  setFormIncVatInput(raw);
+                  const parsedInc = Math.max(0, parseFloat(raw) || 0);
+                  const disc = parseFloat(formData.discount) || 0;
+                  const netSub = parsedInc / 1.2;
+                  const computedBase = Math.max(0, +(netSub - formExtrasTotal + disc).toFixed(2));
+                  setFormData((prev) => ({ ...prev, baseFee: computedBase }));
+                }}
+                className="w-full px-3 py-2 bg-emerald-50/50 border border-emerald-200 rounded-xl font-bold font-mono text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:bg-white"
+              />
+            </div>
+
+            <div>
               <label className="block font-semibold text-slate-700 mb-1">
                 Discount (£ ex VAT)
               </label>
@@ -1866,8 +1897,35 @@ export const AdminQuotesPage = () => {
                     min="0"
                     required
                     value={editFormData.baseFee}
-                    onChange={(e) => setEditFormData({ ...editFormData, baseFee: e.target.value })}
+                    onChange={(e) => {
+                      setEditFeeMode('ex');
+                      setEditFormData({ ...editFormData, baseFee: e.target.value });
+                    }}
                     className="w-full pl-7 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 focus:bg-white text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-emerald-800 mb-1">
+                  Total Fee (£ inc. VAT)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2.5 text-emerald-600 font-bold">£</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editFeeMode === 'inc' ? editIncVatInput : editTotalIncVat.toFixed(2)}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setEditFeeMode('inc');
+                      setEditIncVatInput(raw);
+                      const parsedInc = Math.max(0, parseFloat(raw) || 0);
+                      const computedBase = Math.max(0, +(parsedInc / 1.2 + editDiscount).toFixed(2));
+                      setEditFormData({ ...editFormData, baseFee: computedBase });
+                    }}
+                    className="w-full pl-7 pr-3 py-2 bg-emerald-50/50 border border-emerald-200 rounded-xl font-bold font-mono text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:bg-white text-sm"
                   />
                 </div>
               </div>
