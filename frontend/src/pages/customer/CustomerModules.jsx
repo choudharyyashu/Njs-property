@@ -5475,8 +5475,15 @@ export const CustomerMessagesPage = () => {
               }
 
               // Incoming Message (Contact - Left aligned, soft neutral grey bubble)
+              const showMonitoringSender = isAdmin && String(activeId || '').startsWith('conv-sc-');
+              const isSurveyorMsg = msgRole === 'surveyor';
               return (
                 <div key={m.id} className="flex flex-col items-start max-w-[85%] sm:max-w-md">
+                  {showMonitoringSender && (
+                    <span className={`text-[10px] font-bold mb-1 ml-4 px-2 py-0.5 rounded-full ${isSurveyorMsg ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`}>
+                      {m.sender || (isSurveyorMsg ? 'Surveyor' : 'Client')} • {isSurveyorMsg ? 'Surveyor' : 'Client'}
+                    </span>
+                  )}
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-slate-300 shrink-0" />
                     <div className="bg-slate-100/90 text-slate-800 rounded-3xl rounded-tl-xs px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-[13px] font-medium leading-relaxed shadow-2xs">
