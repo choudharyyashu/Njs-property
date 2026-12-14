@@ -298,12 +298,12 @@ export const releaseReportToClient = async (req, res, next) => {
 
     if (uploadedDoc) {
       const existingCount = await prisma.document.count({
-        where: { jobId: job.id, type: 'FINAL_REPORT' },
+        where: { jobId: job.id, type: 'REPORT_FINAL' },
       });
       const createdDoc = await prisma.document.create({
         data: {
           jobId: job.id,
-          type: 'FINAL_REPORT',
+          type: 'REPORT_FINAL',
           storagePath: uploadedDoc.storagePath,
           originalName: uploadedDoc.originalName,
           mime: uploadedDoc.mime,
@@ -326,7 +326,7 @@ export const releaseReportToClient = async (req, res, next) => {
         }
         await prisma.document.update({
           where: { id: existingDoc.id },
-          data: { visibleToCustomer: true, type: 'FINAL_REPORT' },
+          data: { visibleToCustomer: true, type: 'REPORT_FINAL' },
         });
         targetDocumentId = existingDoc.id;
         reportPdfUrl = buildDocumentDownloadUrl(existingDoc.id);
@@ -337,7 +337,7 @@ export const releaseReportToClient = async (req, res, next) => {
         targetDocumentId = parseInt(docMatch[1], 10);
         await prisma.document.updateMany({
           where: { id: targetDocumentId, jobId: job.id },
-          data: { visibleToCustomer: true, type: 'FINAL_REPORT' },
+          data: { visibleToCustomer: true, type: 'REPORT_FINAL' },
         });
       }
     }
