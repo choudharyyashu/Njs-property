@@ -308,6 +308,8 @@ export const JobFilePage = () => {
   const [uploadReportOpen, setUploadReportOpen] = useState(false);
   const [activityTimeline, setActivityTimeline] = useState([]);
   const [timelineFilter, setTimelineFilter] = useState('ALL');
+  const [dueDateInput, setDueDateInput] = useState('');
+  const [savingDueDate, setSavingDueDate] = useState(false);
 
   const backPath = location.pathname.startsWith('/staff') ? '/staff/survey-jobs' : '/admin/jobs';
 
@@ -322,6 +324,11 @@ export const JobFilePage = () => {
         throw new Error('Job file not found');
       }
       setJob(data.job);
+      setDueDateInput(
+        data.job.reportDueDate
+          ? new Date(data.job.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
+          : ''
+      );
       setCompanies(data.companies || []);
       setSurveyors(data.surveyors || []);
       setContacts(data.contacts || []);
@@ -339,6 +346,31 @@ export const JobFilePage = () => {
     intervalMs: 20000,
     enabled: Boolean(jobId),
   });
+
+  const handleSaveDueDate = async () => {
+    if (!job?.id) return;
+    setSavingDueDate(true);
+    try {
+      const res = await adminSurveyJobsApi.updateReportDueDate(job.id, dueDateInput || null);
+      const savedYmd = res?.data?.data?.reportDueDateYmd ?? (dueDateInput || '');
+      setDueDateInput(savedYmd || '');
+      setJob((prev) => (prev ? { ...prev, reportDueDate: res?.data?.data?.job?.reportDueDate || prev.reportDueDate } : prev));
+      addToast({
+        type: 'success',
+        title: savedYmd ? 'Report Due Date Saved' : 'Report Due Date Cleared',
+        message: savedYmd ? `Surveyor report due on ${savedYmd} (UK).` : 'Report due date cleared.',
+      });
+      await loadJobFile();
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: err?.response?.data?.message || err?.message || 'Could not update report due date.',
+      });
+    } finally {
+      setSavingDueDate(false);
+    }
+  };
 
   const handleInlineSave = async (field, rawValue) => {
     const prevJob = job;
@@ -736,6 +768,29 @@ export const JobFilePage = () => {
               onSave={handleInlineSave}
               className="mt-2"
             />
+            {(['INSPECTED', 'DRAFTING', 'QA_REVIEW'].includes(String(job.stage || '').toUpperCase()) || job.reportDueDate) && (
+              <div className="mt-2.5 pt-2 border-t border-slate-100">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Report Due Date
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    value={dueDateInput}
+                    onChange={(e) => setDueDateInput(e.target.value)}
+                    className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-800 font-semibold"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingDueDate}
+                    onClick={handleSaveDueDate}
+                    className="px-2.5 py-1 bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-[11px] font-bold rounded-lg disabled:opacity-50 cursor-pointer"
+                  >
+                    {savingDueDate ? 'Saving...' : 'Save'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

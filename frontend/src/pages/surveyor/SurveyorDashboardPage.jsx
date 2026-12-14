@@ -70,6 +70,8 @@ export const SurveyorDashboardPage = () => {
           status: j.stage === 'INSPECTED' ? 'Inspected' : j.stage === 'DRAFTING' ? 'Drafting' : j.stage === 'QA_REVIEW' ? 'QA Review' : j.stage === 'COMPLETE' ? 'Completed' : (j.stage || 'Booked'),
           inspectedAt: j.inspectedAt || null,
           slaDeadline: j.slaDeadline || null,
+          reportDueDate: j.reportDueDate || null,
+          reportDueDateYmd: j.reportDueDateYmd || (j.reportDueDate ? new Date(j.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) : null),
           siteEvidence: Array.isArray(j.siteEvidence) ? j.siteEvidence : [],
           countdown: '48h SLA Target',
           propertyDetails: {
@@ -632,6 +634,20 @@ export const SurveyorDashboardPage = () => {
               <Navigation className="w-4 h-4 text-[#2563EB]" />
               <span>Open Navigation</span>
             </a>
+            {primaryJob.reportDueDateYmd && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                <span>
+                  Report Due:{' '}
+                  {new Date(`${primaryJob.reportDueDateYmd}T12:00:00Z`).toLocaleDateString('en-GB', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    timeZone: 'Europe/London',
+                  })}
+                </span>
+              </span>
+            )}
           </div>
         </div>
 

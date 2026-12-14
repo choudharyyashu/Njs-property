@@ -125,6 +125,10 @@ export const JobDetailsPage = () => {
             postcode: bj.postcode || '',
             surveyor: bj.surveyor?.name || 'Pending Allocation',
             surveyorId: bj.surveyorId,
+            reportDueDate: bj.reportDueDate || null,
+            reportDueDateYmd: bj.reportDueDate
+              ? new Date(bj.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
+              : '',
             status: statusStr,
             stage: stageUpper,
             termsStatus: termsSigned ? 'Signed' : 'Pending',
@@ -137,10 +141,43 @@ export const JobDetailsPage = () => {
               totalAmount: bj.invoices?.[0]?.total || 660.0,
             },
           });
+          setDueDateInput(
+            bj.reportDueDate
+              ? new Date(bj.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
+              : ''
+          );
         }
       })
       .catch((err) => console.warn('Failed to load backend job details:', err));
   }, [jobId]);
+
+  const [dueDateInput, setDueDateInput] = useState('');
+  const [savingDueDate, setSavingDueDate] = useState(false);
+
+  const handleSaveDueDate = async () => {
+    const targetId = backendJob?.id || job?.id || jobId;
+    if (!targetId) return;
+    setSavingDueDate(true);
+    try {
+      const res = await adminSurveyJobsApi.updateReportDueDate(targetId, dueDateInput || null);
+      const savedYmd = res?.data?.data?.reportDueDateYmd ?? (dueDateInput || '');
+      setDueDateInput(savedYmd || '');
+      setBackendJob((prev) => (prev ? { ...prev, reportDueDateYmd: savedYmd } : prev));
+      addToast({
+        type: 'success',
+        title: savedYmd ? 'Report Due Date Saved' : 'Report Due Date Cleared',
+        message: savedYmd ? `Surveyor report due on ${savedYmd} (UK).` : 'Report due date cleared.',
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: err?.response?.data?.message || err?.message || 'Could not update report due date.',
+      });
+    } finally {
+      setSavingDueDate(false);
+    }
+  };
 
   // Find job from persistent jobs collection, fallback to first available or dynamically reconstructed real job
   const baseJob = useMemo(() => {
@@ -885,25 +922,23 @@ export const JobDetailsPage = () => {
                   className="flex flex-col items-center cursor-pointer group relative z-10"
                 >
                   <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-300 ${
-                      isPast
+                    className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-300 ${isPast
                         ? 'bg-emerald-500 text-white shadow-sm'
                         : isCurrent
-                        ? 'bg-[#0284C7] text-white ring-4 ring-sky-400/30 shadow-md scale-110'
-                        : 'bg-[#1E293B] border-2 border-slate-600 text-slate-400 group-hover:border-slate-400'
-                    }`}
+                          ? 'bg-[#0284C7] text-white ring-4 ring-sky-400/30 shadow-md scale-110'
+                          : 'bg-[#1E293B] border-2 border-slate-600 text-slate-400 group-hover:border-slate-400'
+                      }`}
                   >
                     {isPast ? <Check className="w-4 h-4 stroke-[3]" /> : stepNumber}
                   </div>
 
                   <span
-                    className={`text-[11px] text-center font-bold mt-2 max-w-[85px] leading-tight transition-colors ${
-                      isCurrent
+                    className={`text-[11px] text-center font-bold mt-2 max-w-[85px] leading-tight transition-colors ${isCurrent
                         ? 'text-sky-300'
                         : isPast
-                        ? 'text-slate-200'
-                        : 'text-slate-400 group-hover:text-slate-300'
-                    }`}
+                          ? 'text-slate-200'
+                          : 'text-slate-400 group-hover:text-slate-300'
+                      }`}
                   >
                     {stepName}
                   </span>
@@ -939,11 +974,10 @@ export const JobDetailsPage = () => {
 
             {/* Terms status badge */}
             <span
-              className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shrink-0 ${
-                job.termsStatus === 'Signed'
+              className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shrink-0 ${job.termsStatus === 'Signed'
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                   : 'bg-amber-50 text-amber-800 border-amber-200'
-              }`}
+                }`}
             >
               <FileSignature className="w-3.5 h-3.5 text-current shrink-0" />
               Terms: {job.termsStatus}
@@ -951,11 +985,10 @@ export const JobDetailsPage = () => {
 
             {/* Payment status badge */}
             <span
-              className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shrink-0 ${
-                job.paymentStatus === 'Paid'
+              className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shrink-0 ${job.paymentStatus === 'Paid'
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                   : 'bg-rose-50 text-rose-800 border-rose-200'
-              }`}
+                }`}
             >
               <CreditCard className="w-3.5 h-3.5 text-current shrink-0" />
               Payment: {job.paymentStatus}
@@ -1258,13 +1291,12 @@ export const JobDetailsPage = () => {
                   </div>
 
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 self-start sm:self-center ${
-                      qaStatus === 'Approved'
+                    className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 self-start sm:self-center ${qaStatus === 'Approved'
                         ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
                         : qaStatus === 'Revisions Requested'
-                        ? 'bg-rose-100 text-rose-800 border-rose-300'
-                        : 'bg-amber-100 text-amber-800 border-amber-300'
-                    }`}
+                          ? 'bg-rose-100 text-rose-800 border-rose-300'
+                          : 'bg-amber-100 text-amber-800 border-amber-300'
+                      }`}
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-current" />
                     QA Status: {qaStatus}
@@ -1283,6 +1315,27 @@ export const JobDetailsPage = () => {
                     <p className="text-[11px] text-slate-600 leading-snug">
                       Moisture meter readings in rear dining room confirmed <strong>24% WME</strong> dampness in skirting. Roof void insulation non-standard.
                     </p>
+                    {!isSurveyor && (
+                      <div className="pt-2 mt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                        <label className="text-[10px] font-bold uppercase text-slate-500">
+                          Report Due Date:
+                        </label>
+                        <input
+                          type="date"
+                          value={dueDateInput}
+                          onChange={(e) => setDueDateInput(e.target.value)}
+                          className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-800 font-semibold"
+                        />
+                        <button
+                          type="button"
+                          disabled={savingDueDate}
+                          onClick={handleSaveDueDate}
+                          className="px-2.5 py-1 bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-[11px] font-bold rounded-lg disabled:opacity-50 cursor-pointer"
+                        >
+                          {savingDueDate ? 'Saving...' : 'Save Due Date'}
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5">
@@ -1680,9 +1733,8 @@ export const JobDetailsPage = () => {
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
             <span>Payment terms: 100% advance</span>
             <span
-              className={`font-semibold ${
-                job.paymentStatus === 'Paid' ? 'text-emerald-700' : 'text-amber-700'
-              }`}
+              className={`font-semibold ${job.paymentStatus === 'Paid' ? 'text-emerald-700' : 'text-amber-700'
+                }`}
             >
               {job.paymentStatus === 'Paid' ? 'Payment captured' : 'Awaiting payment'}
             </span>
@@ -1698,11 +1750,10 @@ export const JobDetailsPage = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-3 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap -mb-px cursor-pointer ${
-                activeTab === tab.id
+              className={`px-4 py-3 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap -mb-px cursor-pointer ${activeTab === tab.id
                   ? 'border-[#2563EB] text-[#0B1F4D]'
                   : 'border-transparent text-slate-400 hover:text-slate-700 hover:border-slate-300'
-              }`}
+                }`}
             >
               {tab.label}
             </button>
@@ -1812,22 +1863,20 @@ export const JobDetailsPage = () => {
                     <button
                       type="button"
                       onClick={() => setCallDirection('Inbound')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                        callDirection === 'Inbound'
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${callDirection === 'Inbound'
                           ? 'bg-blue-600 text-white shadow-xs'
                           : 'bg-white text-slate-600 border border-slate-200'
-                      }`}
+                        }`}
                     >
                       Inbound Call
                     </button>
                     <button
                       type="button"
                       onClick={() => setCallDirection('Outbound')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                        callDirection === 'Outbound'
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${callDirection === 'Outbound'
                           ? 'bg-blue-600 text-white shadow-xs'
                           : 'bg-white text-slate-600 border border-slate-200'
-                      }`}
+                        }`}
                     >
                       Outbound Call
                     </button>
@@ -1865,11 +1914,10 @@ export const JobDetailsPage = () => {
                         <span className="font-bold text-[#0B1F4D]">{note.author}</span>
                         {note.direction && (
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              note.direction === 'Inbound'
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${note.direction === 'Inbound'
                                 ? 'bg-blue-50 text-blue-700 border border-blue-200'
                                 : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            }`}
+                              }`}
                           >
                             {note.direction} Call
                           </span>
@@ -1910,9 +1958,8 @@ export const JobDetailsPage = () => {
                 {(job.tasks || []).map((task) => (
                   <label
                     key={task.id}
-                    className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
-                      task.done ? 'bg-slate-50 border-slate-200 line-through text-slate-400' : 'bg-white border-slate-200/80 text-slate-800'
-                    }`}
+                    className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer ${task.done ? 'bg-slate-50 border-slate-200 line-through text-slate-400' : 'bg-white border-slate-200/80 text-slate-800'
+                      }`}
                   >
                     <input
                       type="checkbox"
@@ -2116,11 +2163,10 @@ export const JobDetailsPage = () => {
                           </span>
                         </div>
                         <div
-                          className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs font-medium leading-relaxed shadow-2xs ${
-                            isAdmin
+                          className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs font-medium leading-relaxed shadow-2xs ${isAdmin
                               ? 'bg-[#0B1F4D] text-white rounded-tr-xs'
                               : 'bg-white text-slate-800 border border-slate-200 rounded-tl-xs'
-                          }`}
+                            }`}
                         >
                           {msg.text}
                         </div>

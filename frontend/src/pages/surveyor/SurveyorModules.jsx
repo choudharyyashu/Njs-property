@@ -856,7 +856,20 @@ export const SurveyorJobsPage = () => {
             </div>
 
             <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-slate-500">Client: <strong>{j.customer || j.client}</strong></span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-slate-500">Client: <strong>{j.customer || j.client}</strong></span>
+                {j.reportDueDateYmd && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold">
+                    Report Due:{' '}
+                    {new Date(`${j.reportDueDateYmd}T12:00:00Z`).toLocaleDateString('en-GB', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      timeZone: 'Europe/London',
+                    })}
+                  </span>
+                )}
+              </div>
 
               <div className="flex items-center gap-2">
                 <button
@@ -1718,6 +1731,20 @@ export const SurveyorUploadReportsPage = () => {
         {/* Assigned Property & Access Details Summary Card (Fix for Client Point 5) */}
         {currentJobObj && (
           <div className="bg-gradient-to-br from-slate-50 to-blue-50/50 border border-blue-200/90 rounded-2xl p-5 space-y-4">
+            {currentJobObj.reportDueDateYmd && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold">
+                <Clock className="w-3.5 h-3.5 text-amber-700" />
+                <span>
+                  Report Due Date:{' '}
+                  {new Date(`${currentJobObj.reportDueDateYmd}T12:00:00Z`).toLocaleDateString('en-GB', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    timeZone: 'Europe/London',
+                  })}
+                </span>
+              </div>
+            )}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-blue-100">
               <div>
                 <div className="flex flex-wrap items-center gap-2">

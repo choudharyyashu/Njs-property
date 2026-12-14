@@ -154,6 +154,8 @@ export const useJobs = () => {
                 date: j.inspectionDate ? normalizeToUKDate(j.inspectionDate) : 'Date: TBD',
                 timeSlot: j.inspectionTime || 'Time: TBD',
                 surveyor: j.surveyor?.name || 'Pending Allocation',
+                reportDueDate: j.reportDueDate || null,
+                reportDueDateYmd: j.reportDueDateYmd || (j.reportDueDate ? new Date(j.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) : null),
               }))
             );
           }

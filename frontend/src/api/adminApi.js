@@ -249,6 +249,12 @@ export const adminSurveyJobsApi = {
     statsCache.invalidate();
     return api.post(`/survey-jobs/${encodeURIComponent(String(id))}/confirm-inspection-went-ahead`, {});
   },
+  updateReportDueDate: (id, reportDueDate) => {
+    jobsCache.invalidate();
+    bucketsCache.invalidate();
+    statsCache.invalidate();
+    return api.patch(`/survey-jobs/${encodeURIComponent(String(id))}/report-due-date`, { reportDueDate });
+  },
   deleteJob: (id) => {
     jobsCache.invalidate();
     bucketsCache.invalidate();
@@ -302,6 +308,7 @@ export const adminTermsAndDocumentsApi = {
 export const adminReportsAndAnalyticsApi = {
   getReports: (params = '') => api.get(`/reports-and-analytics${params ? `?${params}` : ''}`),
   getMetrics: () => api.get('/reports-and-analytics/metrics'),
+  getDueReports: (filter = 'all') => api.get('/reports-and-analytics/due', { params: { filter } }),
   approveQa: (id, versionId = null) => api.patch(`/reports-and-analytics/${id}/qa-approve`, versionId ? { versionId } : {}),
   releaseReport: (id, versionId = null) => api.post(`/reports-and-analytics/${id}/release`, versionId ? { versionId } : {}),
   rejectQa: (id, notes, versionId = null) => api.patch(`/reports-and-analytics/${id}/qa-reject`, { notes, ...(versionId ? { versionId } : {}) }),
