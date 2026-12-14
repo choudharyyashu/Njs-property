@@ -741,6 +741,12 @@ export const SurveyorJobsPage = () => {
   const { user } = useAuth();
   const { jobs, updateJob } = useJobs();
   const [viewingJob, setViewingJob] = useState(null);
+  const closeViewingJob = () => {
+    setViewingJob(null);
+    if (viewJobId) {
+      navigate('/surveyor/my-jobs', { replace: true });
+    }
+  };
 
   // Fetch surveyor jobs API
   useEffect(() => {
@@ -908,7 +914,7 @@ export const SurveyorJobsPage = () => {
       {viewingJob && (
         <Modal
           isOpen={Boolean(viewingJob)}
-          onClose={() => setViewingJob(null)}
+          onClose={closeViewingJob}
           title={`Assigned Survey Job: ${viewingJob.jobNo || viewingJob.id}`}
           size="lg"
         >
@@ -1044,7 +1050,7 @@ export const SurveyorJobsPage = () => {
             <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setViewingJob(null)}
+                onClick={closeViewingJob}
                 className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs cursor-pointer"
               >
                 Close

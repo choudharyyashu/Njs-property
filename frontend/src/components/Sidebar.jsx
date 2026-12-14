@@ -101,6 +101,9 @@ export const Sidebar = ({ isOpen, onClose, isHidden = false, onToggleHide }) => 
   const [isHovered, setIsHovered] = useState(false);
   // Instant optimistic active path while React Router transitions/loads lazy chunks
   const [pendingNav, setPendingNav] = useState(null);
+  useEffect(() => {
+    setPendingNav(null);
+  }, [location.pathname]);
   const effectivePath =
     pendingNav && pendingNav.from === location.pathname
       ? pendingNav.to
