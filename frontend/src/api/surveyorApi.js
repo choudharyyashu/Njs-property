@@ -43,6 +43,7 @@ export const surveyorSiteVisitsApi = {
 export const surveyorUploadReportsApi = {
   getPendingReports: () => api.get('/surveyor/upload-reports'),
   submitDraft: (id, reportData) => api.post(`/surveyor/upload-reports/${id}`, reportData),
+  releaseToClient: (id, reportData) => api.post(`/surveyor/upload-reports/${id}/release-to-client`, reportData),
 };
 
 // Menu 6: My Availability

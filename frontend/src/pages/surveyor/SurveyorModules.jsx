@@ -1624,6 +1624,60 @@ export const SurveyorUploadReportsPage = () => {
     });
   };
 
+  const handleReleaseToClient = async () => {
+    const activeJobObj = jobs.find((j) => (j.jobNo || j.id) === selectedJob || String(j.id) === String(selectedJob)) || currentJobObj;
+    const targetBackendId = activeJobObj?.dbId || activeJobObj?.id || selectedJob;
+    const matchedFile = uploadedFiles.find((f) => String(f.jobId) === String(selectedJob) && f.url) || uploadedFiles[0];
+    const reportUrl = matchedFile?.url || null;
+
+    if (!reportUrl) {
+      addToast({
+        type: 'error',
+        title: 'PDF Required',
+        message: 'Please upload the report PDF file first before sending it to the client.',
+      });
+      return;
+    }
+
+    try {
+      await surveyorUploadReportsApi.releaseToClient(targetBackendId, {
+        reportPdfUrl: reportUrl,
+      });
+
+      if (selectedJob && updateJob) {
+        updateJob(selectedJob, {
+          status: 'Completed',
+          timelineStep: 10,
+          stage: 'COMPLETE',
+          reportPdfUrl: reportUrl,
+          activityLog: [
+            {
+              id: Date.now(),
+              time: `${new Date().toLocaleDateString('en-GB')}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
+              text: `Final survey report uploaded directly to client by ${user?.name || 'Surveyor'}. Status marked Completed.`,
+            },
+            ...(activeJobObj?.activityLog || []),
+          ],
+        });
+      }
+
+      window.dispatchEvent(new Event('propertygroup_jobs_updated'));
+      window.dispatchEvent(new Event('storage'));
+
+      addToast({
+        type: 'success',
+        title: 'Report Uploaded to Client',
+        message: 'Report is now available in the client portal and job tracker is marked Completed.',
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Release Failed',
+        message: err.response?.data?.message || err.message || 'Could not upload report to client.',
+      });
+    }
+  };
+
   if (!currentJobObj) {
     return (
       <div className="space-y-6 max-w-5xl mx-auto pb-12">
@@ -1865,6 +1919,14 @@ export const SurveyorUploadReportsPage = () => {
                     <ShieldCheck className="w-4 h-4" />
                     <span>Submit to QA (Stage 9) &rarr;</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleReleaseToClient}
+                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <UploadCloud className="w-4 h-4" />
+                    <span>Upload Report to Client</span>
+                  </button>
                 </>
               ) : (
                 <>
@@ -1883,6 +1945,14 @@ export const SurveyorUploadReportsPage = () => {
                   >
                     <ShieldCheck className="w-4 h-4 text-slate-500" />
                     <span>Submit to QA (Stage 9)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReleaseToClient}
+                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <UploadCloud className="w-4 h-4" />
+                    <span>Upload Report to Client</span>
                   </button>
                 </>
               )}
