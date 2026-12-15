@@ -135,7 +135,7 @@ export const NotificationDropdown = () => {
   const fetchNotifications = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-      const res = await apiRequest('/notifications').catch(() => null);
+      const res = await apiRequest('/notifications', { cache: 'no-store' }).catch(() => null);
       const rawNotifs = res?.notifications || res?.data?.notifications || (Array.isArray(res) ? res : []);
       let notifs = (Array.isArray(rawNotifs) ? rawNotifs : []).map((n) => ({
         ...n,
@@ -338,11 +338,19 @@ export const NotificationDropdown = () => {
   const unreadCount = visibleNotifications.filter((n) => !n.read).length;
 
   const markAllAsRead = async () => {
+    const prevNotifications = notifications;
     try {
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
       await apiRequest('/notifications/mark-all-read', { method: 'PATCH' });
+      await fetchNotifications(true);
     } catch (err) {
       console.error('Error marking all as read:', err);
+      setNotifications(prevNotifications);
+      addToast?.({
+        type: 'error',
+        title: 'Notification Update Failed',
+        message: err?.message || 'Could not mark notifications as read.',
+      });
     }
   };
 
