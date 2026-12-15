@@ -28,11 +28,21 @@ import {
   Trash2,
   Pencil,
   Eye,
+  Building2,
+  FileCheck2,
+  CalendarClock,
 } from 'lucide-react';
 import { useClientProfiles } from '../../data/clientProfiles';
 import { useToast } from '../ToastContext';
 import { useAuth } from '../../auth/AuthContext';
-import { adminCrmAndLeadsApi } from '../../api/adminApi';
+import { api } from '../../api/apiClient';
+import { adminCrmAndLeadsApi, adminSurveyJobsApi } from '../../api/adminApi';
+import { quoteServices } from '../../config/services';
+import {
+  dispatchUnbookedBookingReminder,
+  dispatchPostInspectionUpdate,
+} from '../../services/autoQuoteService';
+import { UploadSendReportModal } from './UploadSendReportModal';
 import { AdminStageTracker } from './AdminStageTracker';
 import { useLiveRefresh, triggerLiveRefresh } from '../../hooks/useLiveRefresh';
 import {
@@ -63,6 +73,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [resolvingComplaintId, setResolvingComplaintId] = useState(null);
   const [resolutionText, setResolutionText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [quickActionBusy, setQuickActionBusy] = useState('');
+  const [uploadReportJob, setUploadReportJob] = useState(null);
+  const [showChangeSurveyType, setShowChangeSurveyType] = useState(false);
+  const [nextSurveyType, setNextSurveyType] = useState('');
   const [clientFile, setClientFile] = useState(null);
   const [isLoadingFile, setIsLoadingFile] = useState(false);
   const [clientActionModal, setClientActionModal] = useState(null); // null | 'archive' | 'delete'
@@ -1502,6 +1516,287 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   </div>
                 </div>
               </div>
+
+              {/* Direct Job Operations & Quick Actions (Visible directly on Client Profile) */}
+              {apiJobs[0] && (() => {
+                const primaryJob = apiJobs[0];
+                const jobRefLabel = primaryJob.reference || `JOB-${primaryJob.id}`;
+                const jobAddrLabel = primaryJob.propertyAddress || client.address || '';
+                const mappedModalJob = {
+                  ...primaryJob,
+                  dbId: primaryJob.id,
+                  jobNo: jobRefLabel,
+                  customer: primaryJob.clientName || client.name,
+                  customerEmail: primaryJob.clientEmail || client.email,
+                  property: jobAddrLabel,
+                  surveyType: primaryJob.serviceType,
+                };
+                return (
+                  <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                        Job Operations &amp; Quick Actions ({jobRefLabel})
+                      </h4>
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        {primaryJob.serviceType || 'Survey Instruction'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-xs font-semibold text-[#0B1F4D] transition-colors cursor-pointer text-left"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span>Open Job Workspace</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('calls')}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-xs font-semibold text-[#0B1F4D] transition-colors cursor-pointer text-left"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span>Call Notes &amp; Complaints</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(jobRefLabel);
+                          addToast({ type: 'success', title: 'Copied', message: `${jobRefLabel} copied to clipboard.` });
+                        }}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer text-left"
+                      >
+                        <Copy className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span>Copy Job Reference</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!jobAddrLabel) return;
+                          navigator.clipboard?.writeText(jobAddrLabel);
+                          addToast({ type: 'success', title: 'Copied', message: 'Property address copied.' });
+                        }}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer text-left"
+                      >
+                        <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                        <span>Copy Property Address</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/admin/jobs/${primaryJob.id}?tab=access`)}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer text-left"
+                      >
+                        <Building2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        <span>View Access &amp; Keys</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={quickActionBusy === 'chase'}
+                        onClick={async () => {
+                          setQuickActionBusy('chase');
+                          try {
+                            await dispatchUnbookedBookingReminder(mappedModalJob);
+                            addToast({
+                              type: 'success',
+                              title: 'Booking Chase Sent',
+                              message: `Booking reminder sent to ${mappedModalJob.customerEmail || 'client'}.`,
+                            });
+                            triggerLiveRefresh();
+                          } catch (err) {
+                            addToast({
+                              type: 'error',
+                              title: 'Chase Failed',
+                              message: err?.message || 'Could not send booking chase.',
+                            });
+                          } finally {
+                            setQuickActionBusy('');
+                          }
+                        }}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-xs font-semibold text-blue-800 transition-colors cursor-pointer text-left disabled:opacity-50"
+                      >
+                        <Mail className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span>Send Booking Chase ({primaryJob.bookingReminderCount || 0}/2)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={quickActionBusy === 'post'}
+                        onClick={async () => {
+                          setQuickActionBusy('post');
+                          try {
+                            await dispatchPostInspectionUpdate(mappedModalJob);
+                            addToast({
+                              type: 'success',
+                              title: 'Post-Survey Update Sent',
+                              message: `Update email sent to ${mappedModalJob.customerEmail || 'client'}.`,
+                            });
+                            triggerLiveRefresh();
+                          } catch (err) {
+                            addToast({
+                              type: 'error',
+                              title: 'Dispatch Failed',
+                              message: err?.message || 'Could not send post-survey update.',
+                            });
+                          } finally {
+                            setQuickActionBusy('');
+                          }
+                        }}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-xs font-semibold text-amber-800 transition-colors cursor-pointer text-left disabled:opacity-50"
+                      >
+                        <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        <span>Send Post-Survey Update</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setUploadReportJob(mappedModalJob)}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer text-left"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>Upload Report &amp; Send PDF</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={quickActionBusy === 'wentAhead'}
+                        onClick={async () => {
+                          setQuickActionBusy('wentAhead');
+                          try {
+                            await adminSurveyJobsApi.confirmInspectionWentAhead(primaryJob.id);
+                            addToast({
+                              type: 'success',
+                              title: 'Inspection Confirmed',
+                              message: `Inspection went ahead confirmed for ${jobRefLabel}.`,
+                            });
+                            triggerLiveRefresh();
+                          } catch (err) {
+                            addToast({
+                              type: 'error',
+                              title: 'Action Failed',
+                              message: err?.message || 'Could not confirm inspection went ahead.',
+                            });
+                          } finally {
+                            setQuickActionBusy('');
+                          }
+                        }}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer text-left disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>Confirm Inspection Went Ahead</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNextSurveyType(primaryJob.serviceType || '');
+                          setShowChangeSurveyType((prev) => !prev);
+                        }}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-[#0B1F4D] transition-colors cursor-pointer text-left"
+                      >
+                        <FileCheck2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                        <span>Change Survey Type</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-xs font-semibold text-rose-800 transition-colors cursor-pointer text-left"
+                      >
+                        <CalendarClock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                        <span>Rearrange Inspection / Assign</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={quickActionBusy === 'deleteJob'}
+                        onClick={async () => {
+                          if (!window.confirm(`Permanently delete survey job ${jobRefLabel}?`)) return;
+                          setQuickActionBusy('deleteJob');
+                          try {
+                            await adminSurveyJobsApi.deleteJob(primaryJob.id);
+                            addToast({
+                              type: 'success',
+                              title: 'Job Deleted',
+                              message: `${jobRefLabel} has been deleted.`,
+                            });
+                            triggerLiveRefresh();
+                          } catch (err) {
+                            addToast({
+                              type: 'error',
+                              title: 'Delete Failed',
+                              message: err?.message || 'Could not delete survey job.',
+                            });
+                          } finally {
+                            setQuickActionBusy('');
+                          }
+                        }}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition-colors cursor-pointer text-left disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                        <span>Delete Survey Job</span>
+                      </button>
+                    </div>
+
+                    {showChangeSurveyType && (
+                      <div className="mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2">
+                        <select
+                          value={nextSurveyType}
+                          onChange={(e) => setNextSurveyType(e.target.value)}
+                          className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800"
+                        >
+                          <option value="">Select survey type...</option>
+                          {quoteServices.map((svc) => (
+                            <option key={svc.id} value={svc.title}>
+                              {svc.title}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={!nextSurveyType || quickActionBusy === 'surveyType'}
+                          onClick={async () => {
+                            setQuickActionBusy('surveyType');
+                            try {
+                              await api.patch(`/survey-jobs/${primaryJob.id}/inline`, { serviceType: nextSurveyType });
+                              addToast({
+                                type: 'success',
+                                title: 'Survey Type Updated',
+                                message: `Updated to ${nextSurveyType}.`,
+                              });
+                              setShowChangeSurveyType(false);
+                              triggerLiveRefresh();
+                            } catch (err) {
+                              addToast({
+                                type: 'error',
+                                title: 'Update Failed',
+                                message: err?.message || 'Could not update survey type.',
+                              });
+                            } finally {
+                              setQuickActionBusy('');
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowChangeSurveyType(false)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
 
@@ -2251,6 +2546,17 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
             </div>
           </div>
         </div>
+      )}
+
+      {uploadReportJob && (
+        <UploadSendReportModal
+          job={uploadReportJob}
+          onClose={() => setUploadReportJob(null)}
+          onSuccess={() => {
+            setUploadReportJob(null);
+            triggerLiveRefresh();
+          }}
+        />
       )}
     </div>
   );
