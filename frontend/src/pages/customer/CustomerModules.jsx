@@ -408,6 +408,9 @@ export const CustomerTermsPage = () => {
   const [signatureType, setSignatureType] = useState('typed'); // 'typed' | 'drawn'
   const [typedName, setTypedName] = useState(currentUser?.name || currentJob?.customer || '');
   const [customerPhoneInput, setCustomerPhoneInput] = useState(currentUser?.phone || '');
+  const [secondClientNameInput, setSecondClientNameInput] = useState('');
+  const [correspondenceAddressInput, setCorrespondenceAddressInput] = useState('');
+  const [clientConcernsInput, setClientConcernsInput] = useState('');
 
   const [savedSignatureDataUrl, setSavedSignatureDataUrl] = useState(() => currentAgreement?.signatureValue || '');
   const [savedSignatureType, setSavedSignatureType] = useState(() => currentAgreement?.signatureType || 'typed');
@@ -651,11 +654,20 @@ export const CustomerTermsPage = () => {
           signatureData: capturedSignature,
           clientName: currentUser?.name || typedName,
           customerPhone: customerPhoneInput || undefined,
+          secondCustomerName: secondClientNameInput.trim() || undefined,
+          correspondenceAddress: correspondenceAddressInput.trim() || undefined,
+          clientConcerns: clientConcernsInput.trim() || undefined,
           property: propertyAddress,
           surveyType: surveyType,
           agreedToTerms: true,
           confirmations: confirmedTexts,
           earlyStartRequested,
+          customerOrderFields: {
+            ...(customerPhoneInput ? { customerPhone: customerPhoneInput.trim() } : {}),
+            ...(secondClientNameInput.trim() ? { secondCustomerName: secondClientNameInput.trim() } : {}),
+            ...(correspondenceAddressInput.trim() ? { correspondenceAddress: correspondenceAddressInput.trim() } : {}),
+            ...(clientConcernsInput.trim() ? { clientConcerns: clientConcernsInput.trim() } : {}),
+          },
         }),
       }).catch((e) => console.warn('Backend terms sign notification error:', e));
     } catch (err) { console.warn('Customer local state note:', err); } finally { setIsSubmittingSign(false); }
@@ -1356,6 +1368,58 @@ export const CustomerTermsPage = () => {
                   <strong>Optional Early-Start Request:</strong> I request that NJS Property Group begin the survey service within the 14-day statutory cancellation period (acknowledging that reasonable costs may apply if I later cancel after work has started).
                 </span>
               </label>
+            </div>
+          </div>
+
+          {/* Client Details & Specific Concerns (shared with Admin & Surveyor) */}
+          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-4">
+            <div>
+              <h4 className="text-sm font-bold text-[#0B1F4D]">
+                Client Details &amp; Specific Concerns (Optional)
+              </h4>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Add any specific concerns about the property or update your contact details before signing. Your concerns are shared directly with NJS Admin and your Assigned Surveyor.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                Specific Property Concerns / Notes for the Surveyor
+              </label>
+              <textarea
+                rows={3}
+                value={clientConcernsInput}
+                onChange={(e) => setClientConcernsInput(e.target.value)}
+                placeholder="e.g. Damp patches in rear bedroom, roof tiles, cracking near extension, or areas you want checked closely..."
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Second Client Name (if joint instruction)
+                </label>
+                <input
+                  type="text"
+                  value={secondClientNameInput}
+                  onChange={(e) => setSecondClientNameInput(e.target.value)}
+                  placeholder="Optional second client full name"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Correspondence Address (if different)
+                </label>
+                <input
+                  type="text"
+                  value={correspondenceAddressInput}
+                  onChange={(e) => setCorrespondenceAddressInput(e.target.value)}
+                  placeholder="Optional correspondence address"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+                />
+              </div>
             </div>
           </div>
 
