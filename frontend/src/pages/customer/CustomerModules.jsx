@@ -1532,11 +1532,15 @@ export const CustomerTermsPage = () => {
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Sort Code</span>
-                    <strong className="text-slate-900 font-mono text-base font-black">{currentAgreement?.bankDetails?.sortCode || 'See Invoice / Settings'}</strong>
+                    <strong className="text-slate-900 font-mono text-base font-black">{currentAgreement?.bankDetails?.sortCode || '23-05-80'}</strong>
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Account Number</span>
-                    <strong className="text-slate-900 font-mono text-base font-black">{currentAgreement?.bankDetails?.accountNumber || 'See Invoice / Settings'}</strong>
+                    <strong className="text-slate-900 font-mono text-base font-black">{currentAgreement?.bankDetails?.accountNumber || '46452283'}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Bank</span>
+                    <strong className="text-slate-900 text-sm font-black">{currentAgreement?.bankDetails?.bankName || 'Metro'}</strong>
                   </div>
                 </div>
 
@@ -3388,11 +3392,15 @@ export const CustomerInvoicesPage = () => {
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Sort Code</span>
-                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{settlingInvoice?.bankDetails?.sortCode || 'See Invoice / Settings'}</strong>
+                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{settlingInvoice?.bankDetails?.sortCode || '23-05-80'}</strong>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Account Number</span>
-                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{settlingInvoice?.bankDetails?.accountNumber || 'See Invoice / Settings'}</strong>
+                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{settlingInvoice?.bankDetails?.accountNumber || '46452283'}</strong>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Bank</span>
+                  <strong className="text-slate-900 text-sm font-black">{settlingInvoice?.bankDetails?.bankName || 'Metro'}</strong>
                 </div>
               </div>
 

@@ -1091,6 +1091,11 @@ export const confirmInspectionWentAhead = async (req, res, next) => {
     });
     if (!job) throw ApiError.notFound('Survey job not found');
 
+    const blockedPreQuoteStages = ['ENQUIRY', 'QUOTE_ISSUED', 'CANCELLED', 'ARCHIVED'];
+    if (blockedPreQuoteStages.includes(job.stage)) {
+      throw ApiError.badRequest('Cannot confirm inspection went ahead before the client has accepted the quote.');
+    }
+
     const preInspectionStages = ['QUOTE_ACCEPTED', 'TERMS_SIGNED', 'PAID', 'BOOKED'];
     let updatedJob = job;
     if (preInspectionStages.includes(job.stage)) {
@@ -1118,7 +1123,7 @@ export const confirmInspectionWentAhead = async (req, res, next) => {
         jobRef: job.reference,
         propertyAddress: job.propertyAddress || 'Subject Property',
         surveyType: job.serviceType || 'RICS Property Survey',
-        surveyorName: job.surveyor?.name || req.user?.name || 'Assigned Chartered Surveyor',
+        surveyorName: job.surveyor?.name || 'Assigned Chartered Surveyor',
         jobId: job.id,
       }).catch((e) => ({ success: false, error: e.message }));
       emailSent = Boolean(emailRes?.success);
