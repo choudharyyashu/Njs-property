@@ -866,7 +866,7 @@ export const SurveyorJobsPage = () => {
                 <span className="text-slate-500">Client: <strong>{j.customer || j.client}</strong></span>
                 {j.quotedFee != null && (
                   <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-bold">
-                    Fee Quoted: £{Number(j.quotedFee).toFixed(2)}
+                    Survey Fee (ex VAT): £{Number(j.quotedFee).toFixed(2)}
                   </span>
                 )}
                 {j.reportDueDateYmd && (
@@ -948,7 +948,7 @@ export const SurveyorJobsPage = () => {
               <div className="flex items-center gap-2 flex-wrap">
                 {viewingJob.quotedFee != null && (
                   <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
-                    Fee Quoted: £{Number(viewingJob.quotedFee).toFixed(2)}
+                    Survey Fee (ex VAT): £{Number(viewingJob.quotedFee).toFixed(2)}
                   </span>
                 )}
                 <span className={`px-3 py-1 rounded-full text-xs font-bold ${

@@ -650,7 +650,7 @@ export const SurveyorDashboardPage = () => {
             </a>
             {primaryJob.quotedFee != null && (
               <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold">
-                <span>Fee Quoted: £{Number(primaryJob.quotedFee).toFixed(2)}</span>
+                <span>Survey Fee (ex VAT): £{Number(primaryJob.quotedFee).toFixed(2)}</span>
               </span>
             )}
             {primaryJob.reportDueDateYmd && (

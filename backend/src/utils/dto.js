@@ -208,10 +208,10 @@ export const toSurveyorJobDTO = (job) => {
     surveyorId: job.surveyorId ?? null,
     surveyor: job.surveyor ? { id: job.surveyor.id ?? null, name: job.surveyor.name } : null,
     quotedFee:
-      job.quotedFee != null
+      Array.isArray(job.quotes) && job.quotes[0]?.baseFee != null
+        ? Number(job.quotes[0].baseFee)
+        : job.quotedFee != null
         ? Number(job.quotedFee)
-        : Array.isArray(job.quotes) && job.quotes[0]?.totalAmount != null
-        ? Number(job.quotes[0].totalAmount)
         : null,
     jobNotes: Array.isArray(job.jobNotes)
       ? job.jobNotes.map((n) => ({

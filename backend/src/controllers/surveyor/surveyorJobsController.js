@@ -33,7 +33,7 @@ export const getSurveyorJobs = async (req, res, next) => {
           where: { deletedAt: null },
           orderBy: { createdAt: 'desc' },
           take: 1,
-          select: { totalAmount: true },
+          select: { baseFee: true, totalAmount: true },
         },
         jobNotes: {
           orderBy: { createdAt: 'desc' },
@@ -120,7 +120,7 @@ export const getSurveyorJobById = async (req, res, next) => {
           where: { deletedAt: null },
           orderBy: { createdAt: 'desc' },
           take: 1,
-          select: { totalAmount: true },
+          select: { baseFee: true, totalAmount: true },
         },
         jobNotes: {
           orderBy: { createdAt: 'desc' },

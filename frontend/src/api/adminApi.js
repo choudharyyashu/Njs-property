@@ -287,6 +287,7 @@ export const adminQuotationsAndPaymentsApi = {
   createQuote: (quoteData) => api.post('/quotations-and-payments/quotes', quoteData),
   updateQuote: (id, quoteData) => api.put(`/quotations-and-payments/quotes/${id}`, quoteData),
   updateQuoteStatus: (id, status) => api.patch(`/quotations-and-payments/quotes/${id}/status`, { status }),
+  resendQuote: (id) => api.post(`/quotations-and-payments/quotes/${id}/resend`, {}),
   deleteQuote: (id) => api.delete(`/quotations-and-payments/quotes/${id}`),
   restoreQuote: (id) => api.post(`/quotations-and-payments/quotes/${id}/restore`, {}),
   settleBacs: (id, bacsData) => api.post(`/quotations-and-payments/invoices/${id}/settle-bacs`, bacsData),
