@@ -757,8 +757,6 @@ export const SERVICE_TERMS_PARAGRAPHS = {
     "7.1       In accordance with the requirements of RICS, NJS PROPERTY GROUP LTD operates a complaints handling procedure. Should you wish to make a complaint or require a copy of our procedure please write in the first instance to:-",
     "N J SHERGILL (ASSOCRICS, MRPSA, MCIOB, LLB Hons)Managing DirectorNJS PROPERTY GROUP LTD",
     "The Belmont, Belmont Rd, Uxbridge UB8 1HE",
-    "FAREHAM",
-    "PO16 0EN",
     "[[d|1|p:1]]",
     "[[t|0|p:1|id:customer_name       ]]",
     "Correspondence Address:",
