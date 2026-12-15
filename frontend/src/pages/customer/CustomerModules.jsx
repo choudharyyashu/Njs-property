@@ -411,6 +411,9 @@ export const CustomerTermsPage = () => {
   const [secondClientNameInput, setSecondClientNameInput] = useState('');
   const [correspondenceAddressInput, setCorrespondenceAddressInput] = useState('');
   const [clientConcernsInput, setClientConcernsInput] = useState('');
+  const [purchasePriceInput, setPurchasePriceInput] = useState('');
+  const [propertyLinkInput, setPropertyLinkInput] = useState('');
+  const [vendorAgentInput, setVendorAgentInput] = useState('');
 
   const [savedSignatureDataUrl, setSavedSignatureDataUrl] = useState(() => currentAgreement?.signatureValue || '');
   const [savedSignatureType, setSavedSignatureType] = useState(() => currentAgreement?.signatureType || 'typed');
@@ -657,6 +660,9 @@ export const CustomerTermsPage = () => {
           secondCustomerName: secondClientNameInput.trim() || undefined,
           correspondenceAddress: correspondenceAddressInput.trim() || undefined,
           clientConcerns: clientConcernsInput.trim() || undefined,
+          purchasePrice: purchasePriceInput.trim() || undefined,
+          propertyLink: propertyLinkInput.trim() || undefined,
+          vendorAgentDetails: vendorAgentInput.trim() || undefined,
           property: propertyAddress,
           surveyType: surveyType,
           agreedToTerms: true,
@@ -667,6 +673,9 @@ export const CustomerTermsPage = () => {
             ...(secondClientNameInput.trim() ? { secondCustomerName: secondClientNameInput.trim() } : {}),
             ...(correspondenceAddressInput.trim() ? { correspondenceAddress: correspondenceAddressInput.trim() } : {}),
             ...(clientConcernsInput.trim() ? { clientConcerns: clientConcernsInput.trim() } : {}),
+            ...(purchasePriceInput.trim() ? { purchasePrice: purchasePriceInput.trim() } : {}),
+            ...(propertyLinkInput.trim() ? { propertyLink: propertyLinkInput.trim() } : {}),
+            ...(vendorAgentInput.trim() ? { vendorAgentDetails: vendorAgentInput.trim() } : {}),
           },
         }),
       }).catch((e) => console.warn('Backend terms sign notification error:', e));
@@ -1244,7 +1253,7 @@ export const CustomerTermsPage = () => {
               </div>
               <div className="p-3 bg-slate-50 rounded-xl">
                 <span className="text-slate-500 block text-[10px]">Turnaround Time</span>
-                <strong className="text-slate-900 font-extrabold">48 Hours post-visit</strong>
+                <strong className="text-slate-900 font-extrabold">4-5 working days</strong>
               </div>
             </div>
           </div>
@@ -1417,6 +1426,42 @@ export const CustomerTermsPage = () => {
                   value={correspondenceAddressInput}
                   onChange={(e) => setCorrespondenceAddressInput(e.target.value)}
                   placeholder="Optional correspondence address"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Purchase Price (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={purchasePriceInput}
+                  onChange={(e) => setPurchasePriceInput(e.target.value)}
+                  placeholder="e.g. £450,000"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Rightmove / Zoopla / Property Link (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={propertyLinkInput}
+                  onChange={(e) => setPropertyLinkInput(e.target.value)}
+                  placeholder="Paste listing URL if available"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Vendor / Estate Agent Details (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={vendorAgentInput}
+                  onChange={(e) => setVendorAgentInput(e.target.value)}
+                  placeholder="Estate agency name, contact person, phone or email"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
                 />
               </div>
@@ -4422,7 +4467,7 @@ export const CustomerAppointmentDetailsPage = () => {
                 <span className="font-bold text-emerald-950">Arranged Directly with Selling Agent</span>
               </div>
               <p className="text-[11.5px] text-slate-600 leading-relaxed pt-1">
-                Our chartered surveyor coordinates access logistics directly with the estate agency and keyholder prior to arrival.
+                Our admin team coordinates access logistics directly with the estate agency and keyholder prior to arrival.
               </p>
             </div>
 

@@ -156,6 +156,9 @@ export const executeDigitalSignature = async (req, res, next) => {
       correspondenceAddress,
       secondCustomerName,
       clientConcerns,
+      purchasePrice,
+      propertyLink,
+      vendorAgentDetails,
       agreedToTerms,
       confirmations,
       earlyStartRequested,
@@ -210,11 +213,24 @@ export const executeDigitalSignature = async (req, res, next) => {
         ''
     ).trim();
 
+    const resolvedPurchasePrice = String(
+      purchasePrice ?? customerOrderFields?.purchasePrice ?? ''
+    ).trim();
+    const resolvedPropertyLink = String(
+      propertyLink ?? customerOrderFields?.propertyLink ?? ''
+    ).trim();
+    const resolvedVendorAgent = String(
+      vendorAgentDetails ?? customerOrderFields?.vendorAgentDetails ?? ''
+    ).trim();
+
     const customerSupplied = {
       ...(customerPhone ? { customerPhone: String(customerPhone).trim() } : {}),
       ...(correspondenceAddress ? { correspondenceAddress: String(correspondenceAddress).trim() } : {}),
       ...(secondCustomerName ? { secondCustomerName: String(secondCustomerName).trim() } : {}),
       ...(resolvedConcerns ? { clientConcerns: resolvedConcerns } : {}),
+      ...(resolvedPurchasePrice ? { purchasePrice: resolvedPurchasePrice } : {}),
+      ...(resolvedPropertyLink ? { propertyLink: resolvedPropertyLink } : {}),
+      ...(resolvedVendorAgent ? { vendorAgentDetails: resolvedVendorAgent } : {}),
     };
 
     const signedAt = new Date();
@@ -225,13 +241,19 @@ export const executeDigitalSignature = async (req, res, next) => {
       customerSupplied.customerPhone ||
       customerSupplied.correspondenceAddress ||
       customerSupplied.secondCustomerName ||
-      customerSupplied.clientConcerns
+      customerSupplied.clientConcerns ||
+      customerSupplied.purchasePrice ||
+      customerSupplied.propertyLink ||
+      customerSupplied.vendorAgentDetails
     ) {
       const suppliedLines = [
         '\n--- CUSTOMER-SUPPLIED DETAILS AT SIGNING ---',
         ...(customerSupplied.customerPhone ? [`Customer Phone: ${customerSupplied.customerPhone}`] : []),
         ...(customerSupplied.correspondenceAddress ? [`Correspondence Address: ${customerSupplied.correspondenceAddress}`] : []),
         ...(customerSupplied.secondCustomerName ? [`Additional Client: ${customerSupplied.secondCustomerName}`] : []),
+        ...(customerSupplied.purchasePrice ? [`Purchase Price: ${customerSupplied.purchasePrice}`] : []),
+        ...(customerSupplied.propertyLink ? [`Property Details / Listing Link: ${customerSupplied.propertyLink}`] : []),
+        ...(customerSupplied.vendorAgentDetails ? [`Vendor / Estate Agent Details: ${customerSupplied.vendorAgentDetails}`] : []),
         ...(customerSupplied.clientConcerns ? [`Client Concerns / Specific Areas of Concern: ${customerSupplied.clientConcerns}`] : []),
       ].join('\n');
       finalContent = `${finalContent}${suppliedLines}`;

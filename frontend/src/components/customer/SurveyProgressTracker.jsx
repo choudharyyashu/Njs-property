@@ -70,7 +70,7 @@ export const getSurveyStages = (job, apiTracking = null) => {
   const surveyorVal = typeof job?.surveyor === 'object' ? (job?.surveyor?.name || '') : String(job?.surveyor || '');
   const surveyor = (surveyorVal && !['pending allocation', 'unassigned', 'tbd', 'none', ''].includes(surveyorVal.toLowerCase().trim()))
     ? surveyorVal
-    : 'Assigned Chartered Surveyor';
+    : 'Assigned Surveyor';
   const fee = job?.quote?.baseFee ? `£${job.quote.baseFee.toFixed(2)} (+VAT)` : 'agreed fee';
   const apiSteps = Array.isArray(apiTracking?.steps) ? apiTracking.steps : [];
   const stepTime = (stepNum, fallback) => {

@@ -155,3 +155,54 @@ This file tracks manual testing steps for recent fixes and features.
 3. **Verify Admin & Surveyor visibility:**
    - **Admin Job File (`Jobs` -> open job):** Verify `specialInstructions` shows `Client Concerns: ...` and the signed Terms record includes the customer-supplied details & concerns.
    - **Surveyor Portal (`Surveyor Dashboard` / `My Jobs` -> open job):** Verify **Specific Inspection Notes / Special Instructions** displays the client's concerns immediately.
+
+
+---
+
+## 11. Property Access Coordination Text (Customer Appointment Details)
+
+1. Log in as a **Customer** and open **Bookings / Appointment Details**.
+2. Under **Property Access Coordination → Arranged Directly with Selling Agent**, verify the text reads:
+   `Our admin team coordinates access logistics directly with the estate agency and keyholder prior to arrival.`
+
+
+---
+
+## 12. Terms Turnaround Time Text (Customer Terms to Sign)
+
+1. Log in as a **Customer** and open **Terms to Sign** (`1. Review & Sign Terms`).
+2. In the instruction summary card, verify **Turnaround Time** reads:
+   `4-5 working days`
+
+
+---
+
+## 13. Track My Survey Step 6 — Remove "Chartered"
+
+1. Log in as a **Customer** (with a job that does not yet have an assigned surveyor) and open **Track My Survey**.
+2. On **Step 6: Appointment Booked**, verify the description reads:
+   `Inspection confirmed with Assigned Surveyor.` (without the word `Chartered`).
+
+
+---
+
+## 14. Email Cleanups — Remove "RICS" Before "Terms of Engagement" & Remove "Digital Audit Hash"
+
+1. Trigger **Quote Accepted**, **Terms Issued**, and **Terms Signed** emails.
+2. Verify all email copy reads **`Terms of Engagement`** (without `RICS` in front of it).
+3. In the **Terms accepted and signed** email, verify the **`Digital Audit Hash:`** row is no longer shown.
+4. *(Already completed in Section 6)* Verify on **Customer Portal → My Booked Surveys** that there is no **Select Inspection Date & Time Slot** modal after signing Terms.
+
+
+---
+
+## 15. Surveyor Fee Excluding VAT & Additional Terms Details
+
+1. **Surveyor Fee (Excluding VAT):**
+   - Log in as a **Surveyor** and open **Surveyor Dashboard** and **My Jobs**.
+   - For a booked job whose quote is e.g. `£500.00 + 20% VAT (£600.00 total)`, verify the Surveyor sees:
+     `Survey Fee (ex VAT): £500.00` (not `£600.00`).
+
+2. **Additional Editable Terms Fields:**
+   - Log in as a **Customer** and open **Terms to Sign**.
+   - Under **Client Details & Specific Concerns (Optional)**, verify you can also enter **Purchase Price**, **Rightmove / Zoopla / Property Link**, and **Vendor / Estate Agent Details**, and that they save into the signed Terms record upon signing.
