@@ -888,8 +888,8 @@ export const getNotifications = async (req, res, next) => {
       return true;
     }).map((n) => {
       if (n.read) return n;
-      const isLive = typeof n.id === 'string' && n.id.startsWith('live-');
-      if (!isLive) return n;
+      const isSynthesized = typeof n.id === 'string' && (n.id.startsWith('live-') || n.id.startsWith('msg-'));
+      if (!isSynthesized) return n;
       const ts = n.createdAt ? new Date(n.createdAt).getTime() : 0;
       if (readLiveIds.has(String(n.id)) || (readBefore && ts && ts <= readBefore)) {
         return { ...n, read: true };
