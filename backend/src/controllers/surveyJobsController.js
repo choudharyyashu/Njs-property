@@ -101,7 +101,8 @@ export const getSurveyJobs = async (req, res, next) => {
         include: {
           surveyor: { select: { id: true, name: true, email: true, phone: true, surveyorProfile: { select: { accreditation: true } } } },
           company: { select: { id: true, name: true, branchName: true, keyCollectionProtocol: true } },
-          quotes: true,
+          quotes: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' } },
+          jobNotes: { orderBy: { createdAt: 'desc' }, take: 20, include: { author: { select: { name: true } } } },
           terms: true,
           invoices: true,
         },
@@ -122,7 +123,8 @@ export const getSurveyJobs = async (req, res, next) => {
         include: {
           surveyor: { select: { id: true, name: true, email: true, phone: true, surveyorProfile: { select: { accreditation: true } } } },
           company: { select: { id: true, name: true, branchName: true, keyCollectionProtocol: true } },
-          quotes: true,
+          quotes: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' } },
+          jobNotes: { orderBy: { createdAt: 'desc' }, take: 20, include: { author: { select: { name: true } } } },
           terms: true,
           invoices: true,
         },
@@ -891,20 +893,42 @@ export const rescheduleSurveyJob = async (req, res, next) => {
     let rescheduleEmailError = null;
     try {
       if (updated.clientEmail && updated.clientEmail.includes('@') && updated.inspectionDate) {
-        const emailRes = await sendInspectionBookedEmail({
-          to: updated.clientEmail,
-          clientName: updated.clientName || 'Valued Client',
-          jobRef: updated.reference,
-          jobId: updated.id,
-          propertyAddress: updated.propertyAddress || 'Subject Property',
-          surveyType: updated.serviceType || 'RICS Level 2 Home Survey',
-          inspectionDate: updated.inspectionDate,
-          inspectionTime: updated.inspectionTime,
-          surveyorName: updated.surveyor?.name || 'RICS Chartered Surveyor',
-          surveyorPhone: updated.surveyor?.phone,
-        });
-        rescheduleEmailSent = Boolean(emailRes?.success);
-        rescheduleEmailError = emailRes?.error || null;
+        const dateKey = formatLondonDate(updated.inspectionDate);
+        const slotKey = String(updated.inspectionTime || 'default').replace(/\s+/g, '_').slice(0, 40);
+        const dedupeKey = `APPT_RESCHEDULE_${updated.id}_${dateKey}_${slotKey}`;
+        const alreadySent = prisma.emailLog?.findUnique
+          ? await prisma.emailLog.findUnique({ where: { dedupeKey } }).catch(() => null)
+          : null;
+        if (!alreadySent) {
+          const emailRes = await sendInspectionBookedEmail({
+            to: updated.clientEmail,
+            clientName: updated.clientName || 'Valued Client',
+            jobRef: updated.reference,
+            jobId: updated.id,
+            propertyAddress: updated.propertyAddress || 'Subject Property',
+            surveyType: updated.serviceType || 'RICS Level 2 Home Survey',
+            inspectionDate: updated.inspectionDate,
+            inspectionTime: updated.inspectionTime,
+            surveyorName: updated.surveyor?.name || 'RICS Chartered Surveyor',
+            surveyorPhone: updated.surveyor?.phone,
+          });
+          rescheduleEmailSent = Boolean(emailRes?.success);
+          rescheduleEmailError = emailRes?.error || null;
+
+          if (prisma.emailLog?.create) {
+            await prisma.emailLog.create({
+              data: {
+                jobId: updated.id,
+                recipientEmail: updated.clientEmail.toLowerCase().trim(),
+                recipientRole: 'CUSTOMER',
+                templateKey: 'APPOINTMENT_CONFIRMATION',
+                dedupeKey,
+                status: emailRes?.success ? 'SENT' : 'FAILED',
+                errorMessage: emailRes?.error || null,
+              },
+            }).catch(() => {});
+          }
+        }
 
         const formattedDate = new Date(updated.inspectionDate).toLocaleDateString('en-GB', {
           weekday: 'short',
