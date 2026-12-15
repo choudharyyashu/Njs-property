@@ -343,13 +343,13 @@ export const AdminSurveyorsPage = () => {
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50/90 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[11px] font-bold">
                 <tr>
-                  <th className="py-3 px-4 sm:px-5 min-w-[240px]">Chartered Surveyor</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Status</th>
-                  <th className="py-3 px-4 min-w-[240px]">Direct Contact</th>
-                  <th className="py-3 px-4 text-center whitespace-nowrap">Territory</th>
-                  <th className="py-3 px-4 text-center whitespace-nowrap">Monthly Workload</th>
-                  <th className="py-3 px-4 whitespace-nowrap">PII Insurance</th>
-                  <th className="py-3 px-4 sm:px-5 text-right whitespace-nowrap">Actions</th>
+                  <th className="py-3 px-3">Chartered Surveyor</th>
+                  <th className="py-3 px-2.5 whitespace-nowrap">Status</th>
+                  <th className="py-3 px-2.5">Direct Contact</th>
+                  <th className="py-3 px-2.5 text-center whitespace-nowrap">Territory</th>
+                  <th className="py-3 px-2.5 text-center whitespace-nowrap">Monthly Workload</th>
+                  <th className="py-3 px-2.5 whitespace-nowrap">PII Insurance</th>
+                  <th className="py-3 px-3 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -360,7 +360,7 @@ export const AdminSurveyorsPage = () => {
                     className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
                   >
                     {/* 1. Chartered Surveyor Avatar + Name + Credentials */}
-                    <td className="py-3.5 px-4 sm:px-5 min-w-[240px]">
+                    <td className="py-3.5 px-3">
                       <div className="flex items-center gap-3">
                         <div className="relative shrink-0">
                           {surveyor.avatar && !surveyor.avatar.includes('unsplash.com') ? (
@@ -390,7 +390,7 @@ export const AdminSurveyorsPage = () => {
                           <div className="font-bold text-slate-900 group-hover:text-[#2563EB] transition-colors whitespace-nowrap">
                             {surveyor.name}
                           </div>
-                          <div className="text-[11px] text-slate-500 font-medium truncate max-w-[210px] mt-0.5">
+                          <div className="text-[11px] text-slate-500 font-medium truncate max-w-[160px] mt-0.5">
                             {surveyor.credentials}
                           </div>
                         </div>
@@ -398,7 +398,7 @@ export const AdminSurveyorsPage = () => {
                     </td>
 
                     {/* 2. Status Badge */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td className="py-3.5 px-2.5 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                         <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
                         <span>Active Field</span>
@@ -406,8 +406,8 @@ export const AdminSurveyorsPage = () => {
                     </td>
 
                     {/* 3. Direct Contact (Phone & Email Pills) */}
-                    <td className="py-3.5 px-4 min-w-[240px]">
-                      <div className="flex items-center gap-2 whitespace-nowrap">
+                    <td className="py-3.5 px-2.5">
+                      <div className="flex items-center gap-1.5 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={(e) => handleCopy(e, surveyor.phone, 'Mobile')}
@@ -431,29 +431,29 @@ export const AdminSurveyorsPage = () => {
                     </td>
 
                     {/* 4. Coverage Territory */}
-                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                      <span className="font-mono font-bold text-xs text-[#2563EB] bg-blue-50 px-2.5 py-1 rounded-xl border border-blue-200 inline-block">
+                    <td className="py-3.5 px-2.5 text-center">
+                      <span className="font-mono font-bold text-[11px] text-[#2563EB] bg-blue-50 px-2 py-1 rounded-xl border border-blue-200 inline-block max-w-[130px] break-all">
                         {surveyor.postcodes}
                       </span>
                     </td>
 
                     {/* 5. Monthly Workload */}
-                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                      <span className="font-mono font-bold text-xs text-slate-900 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200 inline-block">
+                    <td className="py-3.5 px-2.5 text-center whitespace-nowrap">
+                      <span className="font-mono font-bold text-[11px] text-slate-900 bg-slate-100 px-2 py-1 rounded-xl border border-slate-200 inline-block">
                         {surveyor.assignedJobs} Inspections
                       </span>
                     </td>
 
                     {/* 6. PII Insurance Validation */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className="text-[11px] font-mono font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200 inline-flex items-center gap-1">
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                    <td className="py-3.5 px-2.5 whitespace-nowrap">
+                      <span className="text-[11px] font-mono font-semibold text-emerald-800 bg-emerald-50 px-2 py-1 rounded-xl border border-emerald-200 inline-flex items-center gap-1">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                         <span>PII Valid: {surveyor.piiExpiry}</span>
                       </span>
                     </td>
 
                     {/* 7. Actions Dropdown */}
-                    <td className="py-3.5 px-4 sm:px-5 text-right whitespace-nowrap">
+                    <td className="py-3.5 px-3 text-right whitespace-nowrap">
                       <div className="relative inline-block text-left" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"

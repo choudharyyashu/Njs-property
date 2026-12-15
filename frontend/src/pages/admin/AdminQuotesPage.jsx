@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { ServerQuotesTable } from '../../components/crm/ServerQuotesTable';
+import { SendQuoteModal } from '../../components/crm/SendQuoteModal';
 import { useCompanySettings } from '../../context/CompanySettingsContext';
 import {
   Search,
@@ -451,6 +452,8 @@ export const AdminQuotesPage = () => {
   const [isNewQuoteModalOpen, setIsNewQuoteModalOpen] = useState(false);
   const [selectedQuoteDetail, setSelectedQuoteDetail] = useState(null);
   const [selectedClientEmail, setSelectedClientEmail] = useState(null);
+  const [quoteToResendLead, setQuoteToResendLead] = useState(null);
+  const [serverReloadTick, setServerReloadTick] = useState(0);
   const [quoteToDelete, setQuoteToDelete] = useState(null);
   const [isDeletingQuote, setIsDeletingQuote] = useState(false);
 
@@ -503,8 +506,15 @@ export const AdminQuotesPage = () => {
   const editVat20 = editSubtotalExVat * 0.2;
   const editTotalIncVat = editSubtotalExVat + editVat20;
 
+  const [editFeeMode, setEditFeeMode] = useState('ex');
+  const [editIncVatInput, setEditIncVatInput] = useState('');
+  const [formFeeMode, setFormFeeMode] = useState('ex');
+  const [formIncVatInput, setFormIncVatInput] = useState('');
+
   const handleOpenEditQuoteModal = (quote) => {
     setEditingQuote(quote);
+    setEditFeeMode('ex');
+    setEditIncVatInput('');
     setEditFormData({
       baseFee: quote.baseFee !== undefined ? quote.baseFee : 550,
       discount: quote.discount !== undefined ? quote.discount : 0,
@@ -773,6 +783,7 @@ export const AdminQuotesPage = () => {
   // Handle form field change
   const handleFormChange = (e) => {
     const { name, value, type, checked } = e.target;
+    if (name === 'baseFee') setFormFeeMode('ex');
     setFormData((prev) => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value,
@@ -950,9 +961,9 @@ export const AdminQuotesPage = () => {
     const lookupId = targetQuote?.dbId || targetQuote?.refNo || id;
     if (lookupId) {
       try {
-        await adminQuotationsAndPaymentsApi.updateQuoteStatus(lookupId, 'SENT');
+        await adminQuotationsAndPaymentsApi.resendQuote(lookupId);
       } catch (err) {
-        console.warn('Backend quote send synced locally:', err?.message || err);
+        console.warn('Backend quote resend error:', err?.message || err);
       }
     }
     addToast({
@@ -1293,6 +1304,28 @@ export const AdminQuotesPage = () => {
         <ServerQuotesTable
           onAddQuote={() => setIsNewQuoteModalOpen(true)}
           onSoftDeleteQuote={(q) => setQuoteToDelete(q)}
+          reloadTick={serverReloadTick}
+          onEditAndResendQuote={(q) =>
+            setQuoteToResendLead({
+              id: q.leadId || null,
+              dbId: q.leadId || null,
+              jobId: q.jobId || undefined,
+              customerName: q.clientName || 'Valued Client',
+              clientName: q.clientName || 'Valued Client',
+              customerEmail: q.clientEmail || '',
+              clientEmail: q.clientEmail || '',
+              customerPhone: q.clientPhone || '',
+              clientPhone: q.clientPhone || '',
+              property: q.propertyAddress || q.postcode || 'Subject Property',
+              propertyAddress: q.propertyAddress || q.postcode || 'Subject Property',
+              postcode: q.postcode || '',
+              location: q.postcode || '',
+              serviceType: q.serviceType || 'RICS Level 2 Home Survey',
+              enquiry: q.serviceType || 'RICS Level 2 Home Survey',
+              baseFee: q.baseFee || undefined,
+              source: q.source || 'Direct',
+            })
+          }
         />
       ) : (
         <Table
@@ -1498,7 +1531,7 @@ export const AdminQuotesPage = () => {
               </label>
               <input
                 type="number"
-                step="10"
+                step="0.01"
                 min="0"
                 name="baseFee"
                 value={formData.baseFee}
@@ -1508,12 +1541,35 @@ export const AdminQuotesPage = () => {
             </div>
 
             <div>
+              <label className="block font-semibold text-emerald-800 mb-1">
+                Total Fee (£ inc VAT)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={formFeeMode === 'inc' ? formIncVatInput : formTotalIncVat.toFixed(2)}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setFormFeeMode('inc');
+                  setFormIncVatInput(raw);
+                  const parsedInc = Math.max(0, parseFloat(raw) || 0);
+                  const disc = parseFloat(formData.discount) || 0;
+                  const netSub = parsedInc / 1.2;
+                  const computedBase = Math.max(0, +(netSub - formExtrasTotal + disc).toFixed(2));
+                  setFormData((prev) => ({ ...prev, baseFee: computedBase }));
+                }}
+                className="w-full px-3 py-2 bg-emerald-50/50 border border-emerald-200 rounded-xl font-bold font-mono text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:bg-white"
+              />
+            </div>
+
+            <div>
               <label className="block font-semibold text-slate-700 mb-1">
                 Discount (£ ex VAT)
               </label>
               <input
                 type="number"
-                step="5"
+                step="0.01"
                 min="0"
                 name="discount"
                 value={formData.discount}
@@ -1837,12 +1893,39 @@ export const AdminQuotesPage = () => {
                   <span className="absolute left-3 top-2.5 text-slate-400 font-bold">£</span>
                   <input
                     type="number"
-                    step="10"
+                    step="0.01"
                     min="0"
                     required
                     value={editFormData.baseFee}
-                    onChange={(e) => setEditFormData({ ...editFormData, baseFee: e.target.value })}
+                    onChange={(e) => {
+                      setEditFeeMode('ex');
+                      setEditFormData({ ...editFormData, baseFee: e.target.value });
+                    }}
                     className="w-full pl-7 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 focus:bg-white text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-emerald-800 mb-1">
+                  Total Fee (£ inc. VAT)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2.5 text-emerald-600 font-bold">£</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editFeeMode === 'inc' ? editIncVatInput : editTotalIncVat.toFixed(2)}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setEditFeeMode('inc');
+                      setEditIncVatInput(raw);
+                      const parsedInc = Math.max(0, parseFloat(raw) || 0);
+                      const computedBase = Math.max(0, +(parsedInc / 1.2 + editDiscount).toFixed(2));
+                      setEditFormData({ ...editFormData, baseFee: computedBase });
+                    }}
+                    className="w-full pl-7 pr-3 py-2 bg-emerald-50/50 border border-emerald-200 rounded-xl font-bold font-mono text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:bg-white text-sm"
                   />
                 </div>
               </div>
@@ -1855,7 +1938,7 @@ export const AdminQuotesPage = () => {
                   <span className="absolute left-3 top-2.5 text-slate-400 font-bold">£</span>
                   <input
                     type="number"
-                    step="5"
+                    step="0.01"
                     min="0"
                     value={editFormData.discount}
                     onChange={(e) => setEditFormData({ ...editFormData, discount: e.target.value })}
@@ -1950,6 +2033,17 @@ export const AdminQuotesPage = () => {
           </p>
         </div>
       </Modal>
+
+      <SendQuoteModal
+        isOpen={Boolean(quoteToResendLead)}
+        onClose={() => setQuoteToResendLead(null)}
+        lead={quoteToResendLead}
+        onQuoteSent={() => {
+          setQuoteToResendLead(null);
+          setServerReloadTick((t) => t + 1);
+          fetchBackendData().catch(() => {});
+        }}
+      />
     </div>
   );
 };

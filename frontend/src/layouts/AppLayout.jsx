@@ -9,6 +9,7 @@ import { checkBackendHealth, isBackendCurrentlyUnreachable } from '../api/apiCli
 
 export const AppLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
   const [backendDown, setBackendDown] = useState(() => isBackendCurrentlyUnreachable());
   const location = useLocation();
   const navigate = useNavigate();
@@ -44,11 +45,27 @@ export const AppLayout = () => {
           Skip to main content
         </a>
         {/* Sidebar: Slide-over drawer below 1024px / Fixed 260px on lg+ */}
-        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        <Sidebar
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          isHidden={sidebarHidden}
+          onToggleHide={() => setSidebarHidden((prev) => !prev)}
+        />
+
+        {sidebarHidden && (
+          <button
+            type="button"
+            onClick={() => setSidebarHidden(false)}
+            title="Show navigation menu"
+            className="hidden lg:inline-flex fixed top-3.5 left-3.5 z-50 items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white border border-slate-300 shadow-md text-slate-700 hover:text-[#0B1F4D] hover:bg-slate-50 text-xs font-bold cursor-pointer"
+          >
+            <span>☰ Menu</span>
+          </button>
+        )}
 
         {/* Main Content Area */}
         <div
-          className={`flex-1 flex flex-col lg:pl-[260px] min-w-0 w-full transition-all duration-300 ${
+          className={`flex-1 flex flex-col ${sidebarHidden ? 'lg:pl-0' : 'lg:pl-[260px]'} min-w-0 w-full transition-all duration-300 ${
             isMessagesPage ? 'h-full max-h-screen overflow-hidden' : ''
           }`}
         >

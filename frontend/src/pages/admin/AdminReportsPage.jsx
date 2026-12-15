@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BarChart3,
   TrendingUp,
@@ -136,11 +137,41 @@ const SurveyorRowActions = ({ surveyor, onView, onCopyEmail }) => {
 };
 
 export const AdminReportsPage = () => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { addToast } = useToast();
   const { jobs, updateJob, addJob } = useJobs();
 
   // Filter jobs pending QA audit or revision from backend-backed jobs queue
-  const [activeTab, setActiveTab] = useState('analytics');
+  const [activeTab, setActiveTab] = useState(() => {
+    const t = searchParams.get('tab');
+    return t === 'qa-desk' || t === 'due-reports' ? t : 'analytics';
+  });
+  const [dueFilter, setDueFilter] = useState(() => {
+    const f = searchParams.get('filter');
+    return f === 'today' || f === 'overdue' || f === 'all' ? f : 'today';
+  });
+  const [dueReports, setDueReports] = useState([]);
+  const [dueCounts, setDueCounts] = useState({ dueToday: 0, overdue: 0, upcoming: 0, total: 0 });
+  const [loadingDueReports, setLoadingDueReports] = useState(false);
+
+  const loadDueReports = useCallback(async (filterVal = dueFilter) => {
+    setLoadingDueReports(true);
+    try {
+      const res = await adminReportsAndAnalyticsApi.getDueReports(filterVal);
+      const data = res?.data?.data || res?.data || res;
+      setDueReports(Array.isArray(data?.reports) ? data.reports : []);
+      if (data?.counts) setDueCounts(data.counts);
+    } catch {
+      setDueReports([]);
+    } finally {
+      setLoadingDueReports(false);
+    }
+  }, [dueFilter]);
+
+  useEffect(() => {
+    loadDueReports(dueFilter);
+  }, [dueFilter, loadDueReports]);
   const [inspectingJob, setInspectingJob] = useState(null);
   const [revisionModalJob, setRevisionModalJob] = useState(null);
   const [revisionNotes, setRevisionNotes] = useState('');
@@ -560,6 +591,23 @@ export const AdminReportsPage = () => {
               </span>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('due-reports')}
+            className={`flex-1 sm:flex-none px-3.5 sm:px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer ${activeTab === 'due-reports'
+              ? 'bg-[#0B1F4D] text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
+              }`}
+          >
+            <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>Reports Due &amp; Outstanding</span>
+            {dueCounts.dueToday > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white shrink-0">
+                {dueCounts.dueToday} Due Today
+              </span>
+            )}
+          </button>
         </div>
 
         {activeTab === 'analytics' && (
@@ -582,6 +630,114 @@ export const AdminReportsPage = () => {
           </div>
         )}
       </div>
+
+      {/* ======================================================== */}
+      {/* VIEW 0: REPORTS DUE & OUTSTANDING (UK DUE DATE TRACKER)  */}
+      {/* ======================================================== */}
+      {activeTab === 'due-reports' && (
+        <div className="space-y-4 animate-in fade-in duration-150 min-w-0">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[#0B1F4D]">Reports Due &amp; Outstanding</h2>
+                <p className="text-xs text-slate-500">
+                  UK date tracking for inspected/drafting reports with a Surveyor due date set.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: 'today', label: `Due Today (${dueCounts.dueToday})` },
+                  { id: 'overdue', label: `Overdue (${dueCounts.overdue})` },
+                  { id: 'all', label: `All Outstanding (${dueCounts.total})` },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setDueFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      dueFilter === f.id
+                        ? 'bg-[#0B1F4D] text-white shadow-xs'
+                        : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {loadingDueReports ? (
+              <div className="p-8 text-center text-xs text-slate-500">Loading due reports...</div>
+            ) : dueReports.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                No reports match this filter. Set a Report Due Date on any inspected job in Job Details.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                      <th className="py-2.5 px-3">Job Ref</th>
+                      <th className="py-2.5 px-3">Property</th>
+                      <th className="py-2.5 px-3">Surveyor</th>
+                      <th className="py-2.5 px-3">Stage</th>
+                      <th className="py-2.5 px-3">Due Date</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {dueReports.map((r) => {
+                      const ukDate = r.reportDueDateYmd
+                        ? new Date(`${r.reportDueDateYmd}T12:00:00Z`).toLocaleDateString('en-GB', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            timeZone: 'Europe/London',
+                          })
+                        : '—';
+                      return (
+                        <tr key={r.id} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-3 font-mono font-bold text-[#0B1F4D]">{r.reference}</td>
+                          <td className="py-2.5 px-3 text-slate-700">
+                            <div className="font-semibold">{r.propertyAddress}</div>
+                            <div className="text-[11px] text-slate-400">{r.postcode} &bull; {r.serviceType}</div>
+                          </td>
+                          <td className="py-2.5 px-3 font-medium text-slate-800">{r.surveyorName}</td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-600">{r.stage}</td>
+                          <td className="py-2.5 px-3 font-bold text-slate-800">{ukDate}</td>
+                          <td className="py-2.5 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                r.dueStatus === 'OVERDUE'
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : r.dueStatus === 'DUE_TODAY'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-sky-100 text-sky-700'
+                              }`}
+                            >
+                              {r.dueStatus === 'OVERDUE' ? 'Overdue' : r.dueStatus === 'DUE_TODAY' ? 'Due Today' : 'Upcoming'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/admin/jobs/${r.id}`)}
+                              className="px-2.5 py-1 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                            >
+                              Open Job
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ======================================================== */}
       {/* VIEW 1: ADMIN QA REVIEW DESK (Mandatory Peer-Review Protocol) */}

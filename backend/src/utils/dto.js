@@ -1,3 +1,5 @@
+import { formatLondonDate } from './londonTime.js';
+
 /**
  * Central DTO allow-list helpers for Customer and Surveyor responses.
  * Prevents accidental leakage of internal notes, key collection details,
@@ -27,6 +29,7 @@ export const CUSTOMER_JOB_SELECT = {
   inspectionDate: true,
   inspectionTime: true,
   estimatedTurnaroundDays: true,
+  reportDueDate: true,
   reportPdfUrl: true,
   reportGeneratedAt: true,
   qaApprovedAt: true,
@@ -54,7 +57,9 @@ export const SURVEYOR_JOB_SELECT = {
   vendorName: true,
   vendorPhone: true,
   accessInstructions: true,
+  clientAccessNote: true,
   estimatedTurnaroundDays: true,
+  reportDueDate: true,
   reportPdfUrl: true,
   reportGeneratedAt: true,
   qaApprovedAt: true,
@@ -201,6 +206,22 @@ export const toSurveyorJobDTO = (job) => {
     reference: job.reference,
     stage: job.stage,
     surveyorId: job.surveyorId ?? null,
+    surveyor: job.surveyor ? { id: job.surveyor.id ?? null, name: job.surveyor.name } : null,
+    quotedFee:
+      Array.isArray(job.quotes) && job.quotes[0]?.baseFee != null
+        ? Number(job.quotes[0].baseFee)
+        : job.quotedFee != null
+        ? Number(job.quotedFee)
+        : null,
+    jobNotes: Array.isArray(job.jobNotes)
+      ? job.jobNotes.map((n) => ({
+          id: n.id,
+          noteType: n.noteType,
+          content: n.content,
+          authorName: n.author?.name || null,
+          createdAt: n.createdAt,
+        }))
+      : [],
     serviceType: job.serviceType,
     propertyAddress: job.propertyAddress,
     postcode: job.postcode,
@@ -223,6 +244,8 @@ export const toSurveyorJobDTO = (job) => {
     parkingDetails: job.parkingDetails ?? null,
     clientAccessNote: job.clientAccessNote ?? null,
     estimatedTurnaroundDays: job.estimatedTurnaroundDays,
+    reportDueDate: job.reportDueDate || null,
+    reportDueDateYmd: job.reportDueDate ? formatLondonDate(job.reportDueDate) : null,
     reportPdfUrl: job.reportPdfUrl,
     reportGeneratedAt: job.reportGeneratedAt,
     qaApprovedAt: job.qaApprovedAt,

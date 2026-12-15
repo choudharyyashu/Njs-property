@@ -11,6 +11,7 @@ import {
   handleUnconfiguredOrFailedEmail,
 } from './emailService.js';
 import { sendViaProvider, maskSensitiveLinks } from './emailProvider.js';
+import { isUserInactiveByEmail } from './emailAutomationService.js';
 import { getCompanyConfig } from '../config/companyConfig.js';
 import { ensureCustomerUser, generateActivationToken } from './customerUserService.js';
 import { STORAGE_ROOT } from '../utils/fileStorage.js';
@@ -412,7 +413,26 @@ export async function ensureStageTemplatesSeeded() {
   for (const def of Object.values(DEFAULT_STAGE_TEMPLATES)) {
     const existing = await prisma.emailTemplate.findUnique({ where: { stageKey: def.stageKey } });
     if (existing) {
-      results.push(existing);
+      const isLegacyDraftWelcome =
+        def.stageKey.startsWith('STAGE_1_WELCOME_') &&
+        (String(existing.name || '').includes('Draft') ||
+          String(existing.bodyHtml || '').includes('Our team holds accreditations') ||
+          (def.stageKey === 'STAGE_1_WELCOME_DEFECT' &&
+            !String(existing.bodyHtml || '').includes('How Does the Defect Inspection Process Work')));
+
+      if (isLegacyDraftWelcome && def.bodyHtml) {
+        const updated = await prisma.emailTemplate.update({
+          where: { stageKey: def.stageKey },
+          data: {
+            name: def.name,
+            subject: def.subject,
+            bodyHtml: def.bodyHtml,
+          },
+        });
+        results.push(updated);
+      } else {
+        results.push(existing);
+      }
     } else {
       const created = await prisma.emailTemplate.create({ data: def });
       results.push(created);
@@ -592,8 +612,8 @@ async function dispatchCustomerStageEmail({
         templateKey === 'STAGE_3_QUOTE_REMINDER'
           ? 'NJS PROPERTY GROUP — QUOTATION REMINDER'
           : templateKey === 'STAGE_2_QUOTE_ISSUED'
-          ? 'NJS PROPERTY GROUP — OFFICIAL QUOTATION'
-          : 'NJS PROPERTY GROUP';
+            ? 'NJS PROPERTY GROUP — OFFICIAL QUOTATION'
+            : 'NJS PROPERTY GROUP';
       wrappedHtml = await wrapCustomerEmailHtml(bodyHtml, useClientWelcomeChrome, stageHeaderTitle);
 
       const from = process.env.EMAIL_FROM || 'NJS Property Group <info@njspropertygroup.com>';
@@ -697,7 +717,7 @@ async function dispatchCustomerStageEmail({
               sentAt: new Date(),
             },
           })
-          .catch(() => {});
+          .catch(() => { });
       }
       await handleUnconfiguredOrFailedEmail({
         to,
@@ -705,7 +725,7 @@ async function dispatchCustomerStageEmail({
         html: wrappedHtml || '',
         jobId,
         error: preErrMsg,
-      }).catch(() => {});
+      }).catch(() => { });
       return {
         sent: false,
         preDispatchFailed: true,
@@ -741,11 +761,12 @@ export async function renderWelcomeEmailForService({
   const fullName = String(lead?.clientName || user?.name || 'Client').trim();
   const customerFirstName = fullName.split(/\s+/)[0] || 'Client';
 
-  const hasAddress = Boolean(String(lead?.propertyAddress || '').trim());
+  const rawAddress = String(lead?.propertyAddress || '').trim();
+  const hasAddress = Boolean(rawAddress) && !/^(uk property|uk property enquiry|subject property|n\/a)$/i.test(rawAddress);
   const rawPostcode = String(lead?.postcode || '').trim();
   const validPostcode = rawPostcode && rawPostcode.toUpperCase() !== 'N/A' ? rawPostcode : '';
   const propertyAddress = hasAddress
-    ? [lead.propertyAddress.trim(), validPostcode].filter(Boolean).join(', ')
+    ? [rawAddress, validPostcode && !rawAddress.toUpperCase().includes(validPostcode.toUpperCase()) ? validPostcode : ''].filter(Boolean).join(', ')
     : validPostcode || 'your enquiry';
 
   const isActive = user?.status === 'ACTIVE';
@@ -760,8 +781,8 @@ export async function renderWelcomeEmailForService({
     attachments !== null
       ? attachments
       : spec.attachmentSlug
-      ? await loadServiceAttachmentsAsync(spec.attachmentSlug)
-      : [];
+        ? await loadServiceAttachmentsAsync(spec.attachmentSlug)
+        : [];
 
   const missingAttachment = Boolean(spec.requiresAttachment && loadedAttachments.length === 0);
   const sampleReportSentence =
@@ -771,8 +792,13 @@ export async function renderWelcomeEmailForService({
     isActive,
     activationUrl,
     portalDescriptionHtml: spec.portalDescriptionHtml,
+    hideButton: true,
   });
-  const loginToBookButton = renderLoginToBookButtonHtml(loginUrl);
+  const loginToBookButton = renderLoginToBookButtonHtml(loginUrl, {
+    isActive,
+    activationUrl,
+    showActivateBelow: false,
+  });
 
   const vars = {
     customerFirstName,
@@ -784,7 +810,8 @@ export async function renderWelcomeEmailForService({
     loginToBookButton,
   };
 
-  const subject = renderTemplateStrict(tpl.subject, vars);
+  const rawSubject = renderTemplateStrict(tpl.subject, vars).trim();
+  const subject = /^\[WELCOME EMAIL\]/i.test(rawSubject) ? rawSubject : `[WELCOME EMAIL] ${rawSubject}`;
   let bodyHtml = renderTemplateStrict(tpl.bodyHtml, vars);
   bodyHtml = stripAttachmentMentionWhenEmpty(bodyHtml, loadedAttachments.length);
 
@@ -824,6 +851,9 @@ export async function sendStage1WelcomeEmail({ lead, force = false, manualServic
   if (!lead || !lead.clientEmail) return { skipped: true, reason: 'No recipient email' };
   if (lead.isHistorical && !force) return { skipped: true, reason: 'Historical import suppressed' };
   if (lead.isTestLead && !force) return { skipped: true, reason: 'LSD test lead suppressed' };
+  if (!force && (await isUserInactiveByEmail(lead.clientEmail))) {
+    return { skipped: true, reason: 'User is inactive/archived' };
+  }
 
   const dedupeKey = force
     ? `STAGE_1_WELCOME:lead:${lead.id}:resend:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`
@@ -867,7 +897,7 @@ export async function sendStage1WelcomeEmail({ lead, force = false, manualServic
               link: lead.reference ? `/admin/leads?highlight=${encodeURIComponent(lead.reference)}` : '/admin/leads',
             },
           })
-          .catch(() => {});
+          .catch(() => { });
       }
 
       return {
@@ -932,7 +962,7 @@ export async function sendStage1WelcomeEmail({ lead, force = false, manualServic
             link: '/admin/settings',
           },
         })
-        .catch(() => {});
+        .catch(() => { });
     }
 
     const dispatchResult = await dispatchCustomerStageEmail({
@@ -975,7 +1005,7 @@ export async function sendStage1WelcomeEmail({ lead, force = false, manualServic
         subject: fallbackSubject,
         html: '',
         error: preErrMsg,
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     return {
@@ -996,6 +1026,7 @@ export async function renderStage2QuoteEmail({
   quote = null,
   clientName = 'Client',
   propertyAddress = 'Subject Property',
+  postcode = '',
   serviceType = 'RICS Home Survey',
   quoteLink = '',
   vatStatus = null,
@@ -1016,26 +1047,33 @@ export async function renderStage2QuoteEmail({
     totalAmount !== null && totalAmount !== undefined
       ? Number(totalAmount)
       : quote?.totalAmount !== null && quote?.totalAmount !== undefined
-      ? Number(quote.totalAmount)
-      : 0;
+        ? Number(quote.totalAmount)
+        : 0;
   const resolvedBase =
     baseFee !== null && baseFee !== undefined
       ? Number(baseFee)
       : quote?.baseFee !== null && quote?.baseFee !== undefined
-      ? Number(quote.baseFee)
-      : null;
+        ? Number(quote.baseFee)
+        : null;
   const resolvedVat =
     vatAmount !== null && vatAmount !== undefined
       ? Number(vatAmount)
       : quote?.vatAmount !== null && quote?.vatAmount !== undefined
-      ? Number(quote.vatAmount)
-      : null;
+        ? Number(quote.vatAmount)
+        : null;
   const resolvedDiscount = Number(discount || 0);
   const feeStr = `£${resolvedTotal.toFixed(2)}`;
   const vatLabel = company.vatStatus === 'REGISTERED' ? 'inc. 20% UK VAT' : 'VAT not applicable';
-  const safeAddress = String(propertyAddress || 'Subject Property').trim();
+  const rawAddr = String(propertyAddress || '').trim();
+  const isPlaceholderAddr = /^(uk property|uk property enquiry|subject property|n\/a)$/i.test(rawAddr);
+  const rawPostcode = String(postcode || '').trim();
+  const validPostcode = rawPostcode && rawPostcode.toUpperCase() !== 'N/A' ? rawPostcode : '';
+  const safeAddress = !isPlaceholderAddr && rawAddr
+    ? (validPostcode && !rawAddr.toUpperCase().includes(validPostcode.toUpperCase()) ? `${rawAddr}, ${validPostcode}` : rawAddr)
+    : validPostcode || 'your property enquiry';
   const safeService = String(serviceType || 'RICS Home Survey')
     .replace(/\s*\(Matrimonial\/Tax\/Probate\)/gi, '')
+    .replace(/\s*\((with\s+(?:RICS\s+)?Valuation)\)/gi, ' $1')
     .trim();
   const safeName = String(clientName || 'Client').trim();
   const safeLink = quoteLink || `${getFrontendBaseUrl()}/customer/my-quotations`;
@@ -1045,7 +1083,7 @@ export async function renderStage2QuoteEmail({
   const vars = {
     customerName: safeName,
     propertyAddress: safeAddress,
-    service: safeService,
+    service: safeService.toUpperCase(),
     fee: feeStr,
     link: safeLink,
   };
@@ -1081,14 +1119,13 @@ export async function renderStage2QuoteEmail({
 
   const bodyHtml = `
     <div style="background:#0B1F4D;color:#ffffff;border-radius:14px;padding:22px 20px;text-align:center;margin-bottom:20px;">
-      <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);font-size:10px;font-weight:800;letter-spacing:0.08em;color:#fde68a;text-transform:uppercase;">
-        RICS REGULATED CHARTERED SURVEYORS
+      <div style="margin:0 0 8px;font-size:20px;line-height:1.35;font-weight:800;color:#ffffff;">
+        <div style="margin:0;">Here is your official</div>
+        <div style="margin:2px 0;">${escapeHtml(String(safeService || 'Home Survey').replace(/\b\w/g, (c) => c.toUpperCase()))}</div>
+        <div style="margin:0;">Quotation</div>
       </div>
-      <h2 style="margin:12px 0 8px;font-size:20px;line-height:1.3;font-weight:800;color:#ffffff;">
-        Here is your official ${escapeHtml(String(safeService || 'Home Survey').replace(/\b\w/g, (c) => c.toUpperCase()))} Quotation
-      </h2>
       <div style="font-size:12px;color:#e2e8f0;">
-        <strong>Excellent</strong> <span style="color:#10b981;font-size:14px;">★★★★★</span> 4.9 / 5.0 based on verified client reviews
+        Rated <strong>EXCELLENT</strong> on Trustpilot ⭐️⭐️⭐️⭐️⭐️
       </div>
     </div>
 
@@ -1232,6 +1269,7 @@ export async function sendStage2QuoteIssuedEmail({
   to,
   clientName,
   propertyAddress,
+  postcode = '',
   serviceType,
   quoteLink,
   discount = 0,
@@ -1241,11 +1279,15 @@ export async function sendStage2QuoteIssuedEmail({
 }) {
   if (!to || !quote) return { skipped: true, reason: 'Missing quote or recipient' };
   if (quote.isHistorical && !isExplicitResend) return { skipped: true, reason: 'Historical import suppressed' };
+  if (!isExplicitResend && (await isUserInactiveByEmail(to))) {
+    return { skipped: true, reason: 'User is inactive/archived' };
+  }
 
   const rendered = await renderStage2QuoteEmail({
     quote,
     clientName: clientName || 'Client',
-    propertyAddress: propertyAddress || 'Subject Property',
+    propertyAddress: propertyAddress || '',
+    postcode,
     serviceType: serviceType || 'RICS Home Survey',
     quoteLink,
     discount,

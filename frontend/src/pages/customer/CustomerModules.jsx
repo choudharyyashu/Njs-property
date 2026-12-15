@@ -74,6 +74,7 @@ import {
   customerDetailsApi,
   customerPreviousSurveysApi,
 } from '../../api/customerApi';
+import { getServiceTermsParagraphs } from '../../data/serviceTermsClauses';
 import { siteConfig } from '../../config/siteConfig';
 import { getApiBaseUrl, api, getAuthToken } from '../../api/apiClient';
 import { dispatchQuoteAcceptance } from '../../services/autoQuoteService';
@@ -407,6 +408,12 @@ export const CustomerTermsPage = () => {
   const [signatureType, setSignatureType] = useState('typed'); // 'typed' | 'drawn'
   const [typedName, setTypedName] = useState(currentUser?.name || currentJob?.customer || '');
   const [customerPhoneInput, setCustomerPhoneInput] = useState(currentUser?.phone || '');
+  const [secondClientNameInput, setSecondClientNameInput] = useState('');
+  const [correspondenceAddressInput, setCorrespondenceAddressInput] = useState('');
+  const [clientConcernsInput, setClientConcernsInput] = useState('');
+  const [purchasePriceInput, setPurchasePriceInput] = useState('');
+  const [propertyLinkInput, setPropertyLinkInput] = useState('');
+  const [vendorAgentInput, setVendorAgentInput] = useState('');
 
   const [savedSignatureDataUrl, setSavedSignatureDataUrl] = useState(() => currentAgreement?.signatureValue || '');
   const [savedSignatureType, setSavedSignatureType] = useState(() => currentAgreement?.signatureType || 'typed');
@@ -650,11 +657,26 @@ export const CustomerTermsPage = () => {
           signatureData: capturedSignature,
           clientName: currentUser?.name || typedName,
           customerPhone: customerPhoneInput || undefined,
+          secondCustomerName: secondClientNameInput.trim() || undefined,
+          correspondenceAddress: correspondenceAddressInput.trim() || undefined,
+          clientConcerns: clientConcernsInput.trim() || undefined,
+          purchasePrice: purchasePriceInput.trim() || undefined,
+          propertyLink: propertyLinkInput.trim() || undefined,
+          vendorAgentDetails: vendorAgentInput.trim() || undefined,
           property: propertyAddress,
           surveyType: surveyType,
           agreedToTerms: true,
           confirmations: confirmedTexts,
           earlyStartRequested,
+          customerOrderFields: {
+            ...(customerPhoneInput ? { customerPhone: customerPhoneInput.trim() } : {}),
+            ...(secondClientNameInput.trim() ? { secondCustomerName: secondClientNameInput.trim() } : {}),
+            ...(correspondenceAddressInput.trim() ? { correspondenceAddress: correspondenceAddressInput.trim() } : {}),
+            ...(clientConcernsInput.trim() ? { clientConcerns: clientConcernsInput.trim() } : {}),
+            ...(purchasePriceInput.trim() ? { purchasePrice: purchasePriceInput.trim() } : {}),
+            ...(propertyLinkInput.trim() ? { propertyLink: propertyLinkInput.trim() } : {}),
+            ...(vendorAgentInput.trim() ? { vendorAgentDetails: vendorAgentInput.trim() } : {}),
+          },
         }),
       }).catch((e) => console.warn('Backend terms sign notification error:', e));
     } catch (err) { console.warn('Customer local state note:', err); } finally { setIsSubmittingSign(false); }
@@ -1231,7 +1253,7 @@ export const CustomerTermsPage = () => {
               </div>
               <div className="p-3 bg-slate-50 rounded-xl">
                 <span className="text-slate-500 block text-[10px]">Turnaround Time</span>
-                <strong className="text-slate-900 font-extrabold">48 Hours post-visit</strong>
+                <strong className="text-slate-900 font-extrabold">4-5 working days</strong>
               </div>
             </div>
           </div>
@@ -1249,53 +1271,61 @@ export const CustomerTermsPage = () => {
             </div>
 
             <div className="h-96 max-h-[420px] overflow-y-auto p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-600 space-y-3 leading-relaxed font-sans">
-              <p className="font-bold text-slate-900">
-                1. Scope of the {surveyType}
-              </p>
-              <p>
-                NJS Property Group agrees to carry out a physical visual inspection of {propertyAddress} in accordance with {activeTemplate.governingBody || 'RICS Home Survey Standard (6th Edition)'}. The surveyor is a qualified Chartered Surveyor (MRICS) registered with the Royal Institution of Chartered Surveyors.
-              </p>
-              {(activeTemplate.clauses || activeTemplate.keyClauses || []).length > 0 ? (
-                (activeTemplate.clauses || activeTemplate.keyClauses || []).map((c, i) => (
-                  <div key={i} className="space-y-1">
-                    <p className="font-bold text-slate-900">
-                      Clause {c.num}: {c.title}
+              {apiTerm?.content ? (
+                String(apiTerm.content)
+                  .split(/\r?\n/)
+                  .map((line) => line.trim())
+                  .filter(Boolean)
+                  .map((para, idx) => (
+                    <p
+                      key={idx}
+                      className={
+                        /^\d+\.|^[A-Z][A-Za-z0-9\s&,/():-]{2,80}$/.test(para) || /^={3,}/.test(para)
+                          ? 'font-bold text-slate-900 pt-1'
+                          : ''
+                      }
+                    >
+                      {para}
                     </p>
-                    <p>{c.text}</p>
-                  </div>
-                ))
+                  ))
               ) : (
                 <>
-                  <div className="space-y-1">
-                    <p className="font-bold text-slate-900">2. Access &amp; Client Obligations</p>
-                    <p>You agree to ensure safe, clear, and unobstructed access to all parts of the property (including roof spaces, cellars, and outbuildings where applicable) on the agreed inspection date. We do not move heavy furniture, lift fitted carpets, or carry out invasive/destructive testing.</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-bold text-slate-900">3. Limitations &amp; Exclusions</p>
-                    <p>The inspection is a non-invasive visual assessment of readily accessible areas. Concealed defects, underground drainage, specialist M&amp;E systems (gas, electrical, heating), and asbestos testing are excluded unless expressly agreed in writing.</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-bold text-slate-900">4. Reliance &amp; Confidentiality</p>
-                    <p>The report is prepared solely for the named instructing client(s) for the stated purpose and may not be relied upon by any third party without our prior written consent.</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-bold text-slate-900">5. Complaints Handling Procedure</p>
-                    <p>NJS Property Group operates a formal RICS-regulated Complaints Handling Procedure. Details are available upon request and include referral to an independent redress scheme if any matter cannot be resolved internally.</p>
-                  </div>
+                  <p className="font-bold text-slate-900">
+                    1. Scope of the {surveyType}
+                  </p>
+                  <p>
+                    NJS Property Group agrees to carry out a physical visual inspection of {propertyAddress} in accordance with {activeTemplate.governingBody || 'RICS Home Survey Standard (6th Edition)'}. The surveyor is a qualified Chartered Surveyor (MRICS) registered with the Royal Institution of Chartered Surveyors.
+                  </p>
+                  {(activeTemplate.clauses || activeTemplate.keyClauses || []).length > 0 ? (
+                    (activeTemplate.clauses || activeTemplate.keyClauses || []).map((c, i) => (
+                      <div key={i} className="space-y-1">
+                        <p className="font-bold text-slate-900">
+                          Clause {c.num}: {c.title}
+                        </p>
+                        <p>{c.text}</p>
+                      </div>
+                    ))
+                  ) : (
+                    getServiceTermsParagraphs(surveyType).map((para, idx) => (
+                      <p key={idx} className={/^\d+\.|^[A-Z][A-Za-z\s&,/()-]{2,60}$/.test(para) ? 'font-bold text-slate-900 pt-1' : ''}>
+                        {para}
+                      </p>
+                    ))
+                  )}
+                  <p className="font-bold text-slate-900">
+                    Fees, Cancellation &amp; Refunds
+                  </p>
+                  <p>
+                    The total fixed fee of £{grossTotal.toFixed(2)} (inclusive of 20% VAT) is payable upon execution of these terms. Under the Consumer Contracts Regulations 2013, you hold a 14-day statutory right of cancellation.
+                  </p>
+                  <p className="font-bold text-slate-900">
+                    Professional Indemnity Cover
+                  </p>
+                  <p>
+                    NJS Property Group maintains comprehensive Professional Indemnity Insurance backed by RSA with indemnity cover up to {activeTemplate.piiCap || '£2,000,000'}.
+                  </p>
                 </>
               )}
-              <p className="font-bold text-slate-900">
-                Fees, Cancellation &amp; Refunds
-              </p>
-              <p>
-                The total fixed fee of £{grossTotal.toFixed(2)} (inclusive of 20% VAT) is payable upon execution of these terms. Under the Consumer Contracts Regulations 2013, you hold a 14-day statutory right of cancellation.
-              </p>
-              <p className="font-bold text-slate-900">
-                Professional Indemnity Cover
-              </p>
-              <p>
-                NJS Property Group maintains comprehensive Professional Indemnity Insurance backed by RSA with indemnity cover up to {activeTemplate.piiCap || '£2,000,000'}.
-              </p>
             </div>
 
             {/* Single Required Agreement Checkbox */}
@@ -1347,6 +1377,94 @@ export const CustomerTermsPage = () => {
                   <strong>Optional Early-Start Request:</strong> I request that NJS Property Group begin the survey service within the 14-day statutory cancellation period (acknowledging that reasonable costs may apply if I later cancel after work has started).
                 </span>
               </label>
+            </div>
+          </div>
+
+          {/* Client Details & Specific Concerns (shared with Admin & Surveyor) */}
+          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-4">
+            <div>
+              <h4 className="text-sm font-bold text-[#0B1F4D]">
+                Client Details &amp; Specific Concerns (Optional)
+              </h4>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Add any specific concerns about the property or update your contact details before signing. Your concerns are shared directly with NJS Admin and your Assigned Surveyor.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                Specific Property Concerns / Notes for the Surveyor
+              </label>
+              <textarea
+                rows={3}
+                value={clientConcernsInput}
+                onChange={(e) => setClientConcernsInput(e.target.value)}
+                placeholder="e.g. Damp patches in rear bedroom, roof tiles, cracking near extension, or areas you want checked closely..."
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Second Client Name (if joint instruction)
+                </label>
+                <input
+                  type="text"
+                  value={secondClientNameInput}
+                  onChange={(e) => setSecondClientNameInput(e.target.value)}
+                  placeholder="Optional second client full name"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Correspondence Address (if different)
+                </label>
+                <input
+                  type="text"
+                  value={correspondenceAddressInput}
+                  onChange={(e) => setCorrespondenceAddressInput(e.target.value)}
+                  placeholder="Optional correspondence address"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Purchase Price (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={purchasePriceInput}
+                  onChange={(e) => setPurchasePriceInput(e.target.value)}
+                  placeholder="e.g. £450,000"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Rightmove / Zoopla / Property Link (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={propertyLinkInput}
+                  onChange={(e) => setPropertyLinkInput(e.target.value)}
+                  placeholder="Paste listing URL if available"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-600">
+                  Vendor / Estate Agent Details (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={vendorAgentInput}
+                  onChange={(e) => setVendorAgentInput(e.target.value)}
+                  placeholder="Estate agency name, contact person, phone or email"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
+                />
+              </div>
             </div>
           </div>
 
@@ -1523,11 +1641,15 @@ export const CustomerTermsPage = () => {
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Sort Code</span>
-                    <strong className="text-slate-900 font-mono text-base font-black">{currentAgreement?.bankDetails?.sortCode || 'See Invoice / Settings'}</strong>
+                    <strong className="text-slate-900 font-mono text-base font-black">{currentAgreement?.bankDetails?.sortCode || '23-05-80'}</strong>
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Account Number</span>
-                    <strong className="text-slate-900 font-mono text-base font-black">{currentAgreement?.bankDetails?.accountNumber || 'See Invoice / Settings'}</strong>
+                    <strong className="text-slate-900 font-mono text-base font-black">{currentAgreement?.bankDetails?.accountNumber || '46452283'}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Bank</span>
+                    <strong className="text-slate-900 text-sm font-black">{currentAgreement?.bankDetails?.bankName || 'Metro'}</strong>
                   </div>
                 </div>
 
@@ -1706,8 +1828,7 @@ export const CustomerTermsPage = () => {
 export const CustomerBookingsPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { jobs, updateJob } = useJobs();
-  const { addToast } = useToast();
+  const { jobs } = useJobs();
   const userEmail = (user?.email || '').toLowerCase().trim();
   const [apiBookings, setApiBookings] = useState([]);
   const [bookingsError, setBookingsError] = useState(null);
@@ -1759,71 +1880,6 @@ export const CustomerBookingsPage = () => {
     const apiMatch = apiBookings.find((ab) => ab.id === lb.id || ab.jobNo === lb.jobNo);
     return apiMatch ? { ...lb, dbId: apiMatch.dbId, ...apiMatch, date: lb.date && !String(lb.date).includes('TBD') ? lb.date : apiMatch.date, timeSlot: lb.timeSlot && !String(lb.timeSlot).includes('TBD') ? lb.timeSlot : apiMatch.timeSlot } : lb;
   }) : apiBookings;
-
-  const [bookingModalJob, setBookingModalJob] = useState(null);
-  const [selectedDate, setSelectedDate] = useState('');
-  const [selectedSlot, setSelectedSlot] = useState('10:00 - 13:00 (Morning Inspection)');
-  const [agentNotes, setAgentNotes] = useState('');
-
-  const handleConfirmSlot = async (e) => {
-    e.preventDefault();
-    if (!bookingModalJob || !selectedDate) {
-      addToast({
-        type: 'error',
-        title: 'Date Required',
-        message: 'Please choose your preferred inspection date.',
-      });
-      return;
-    }
-
-    const formattedDate = selectedDate.includes('-')
-      ? selectedDate.split('-').reverse().join('/')
-      : selectedDate;
-
-    const payload = {
-      date: formattedDate,
-      timeSlot: selectedSlot,
-      status: bookingModalJob.status === 'Completed' ? bookingModalJob.status : 'Booked',
-      stage: 'BOOKED',
-      timelineStep: Math.max(bookingModalJob.timelineStep || 0, 6),
-      agentDetails: agentNotes || bookingModalJob.agentDetails || '',
-      _skipBackendSync: true,
-      activityLog: [
-        {
-          id: Date.now(),
-          time: `${new Date().toLocaleDateString('en-GB')}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
-          text: `Customer ${user?.name || 'Client'} scheduled survey appointment for ${formattedDate} (${selectedSlot}).`,
-        },
-        ...(bookingModalJob.activityLog || []),
-      ],
-    };
-
-    if (updateJob) {
-      updateJob(bookingModalJob.id, payload);
-    }
-
-    // Persist appointment booking in Backend DB (advances stage to BOOKED / Step 6)
-    try {
-      const targetRef = bookingModalJob.dbId || bookingModalJob.jobNo || bookingModalJob.id;
-      if (targetRef) {
-        await api.patch(`/survey-jobs/${encodeURIComponent(String(targetRef))}/reschedule`, {
-          inspectionDate: selectedDate,
-          inspectionTime: selectedSlot,
-          keyCollectionDetails: agentNotes || bookingModalJob.agentDetails || '',
-          reason: `Client requested inspection slot ${formattedDate} (${selectedSlot})`,
-        }).catch((err) => { console.warn('Customer action sync note:', err); });
-      }
-    } catch (err) { console.warn('Customer local state note:', err); }
-
-    window.dispatchEvent(new Event('propertygroup_jobs_updated'));
-
-    addToast({
-      type: 'success',
-      title: 'Appointment Confirmed',
-      message: `Your inspection slot for ${bookingModalJob.property} is scheduled for ${formattedDate} (${selectedSlot}). Access will be coordinated directly with the estate agent.`,
-    });
-    setBookingModalJob(null);
-  };
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
@@ -1882,17 +1938,6 @@ export const CustomerBookingsPage = () => {
 
               <div className="flex items-center gap-2 flex-wrap">
                 <button
-                  onClick={() => {
-                    setBookingModalJob(b);
-                    setSelectedDate(b.date && !b.date.toLowerCase().includes('tbd') ? b.date : '');
-                    setSelectedSlot(b.timeSlot && !b.timeSlot.toLowerCase().includes('tbd') ? b.timeSlot : '10:00 - 13:00 (Morning Inspection)');
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
-                >
-                  <CalendarCheck className="w-3.5 h-3.5" />
-                  <span>{b.date && !b.date.toLowerCase().includes('tbd') ? 'Change Slot' : 'Select Slot'}</span>
-                </button>
-                <button
                   onClick={() => navigate('/customer/track-my-survey')}
                   className="px-3.5 py-2 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
                 >
@@ -1915,73 +1960,6 @@ export const CustomerBookingsPage = () => {
           </div>
         )}
       </div>
-
-      {/* Slot Selection Modal */}
-      {bookingModalJob && (
-        <Modal
-          isOpen={true}
-          onClose={() => setBookingModalJob(null)}
-          title="Select Inspection Date & Time Slot"
-          subtitle={`Schedule certified surveyor on-site inspection for ${bookingModalJob.property}.`}
-          maxWidth="max-w-md"
-          footer={
-            <>
-              <button
-                type="button"
-                onClick={() => setBookingModalJob(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                form="customer-slot-form"
-                className="px-5 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#162E6E] shadow-sm flex items-center gap-1.5 cursor-pointer"
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>Confirm Inspection Slot</span>
-              </button>
-            </>
-          }
-        >
-          <form id="customer-slot-form" onSubmit={handleConfirmSlot} className="space-y-4 text-xs">
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Preferred Inspection Date *</label>
-              <input
-                type="date"
-                required
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 focus:bg-white"
-              />
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Preferred Arrival Window *</label>
-              <select
-                value={selectedSlot}
-                onChange={(e) => setSelectedSlot(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 focus:bg-white"
-              >
-                <option value="10:00 - 13:00 (Morning Inspection)">Morning: 10:00 – 13:00</option>
-                <option value="13:00 - 16:00 (Afternoon Inspection)">Afternoon: 13:00 – 16:00</option>
-                <option value="Full Day Flexible Access">Full Day Flexible Access</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Estate Agent / Keyholder Access Notes</label>
-              <textarea
-                rows={2}
-                placeholder="e.g. Keys held with local estate agency; vendor notified for access"
-                value={agentNotes}
-                onChange={(e) => setAgentNotes(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 focus:bg-white"
-              />
-            </div>
-          </form>
-        </Modal>
-      )}
     </div>
   );
 };
@@ -3379,11 +3357,15 @@ export const CustomerInvoicesPage = () => {
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Sort Code</span>
-                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{settlingInvoice?.bankDetails?.sortCode || 'See Invoice / Settings'}</strong>
+                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{settlingInvoice?.bankDetails?.sortCode || '23-05-80'}</strong>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Account Number</span>
-                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{settlingInvoice?.bankDetails?.accountNumber || 'See Invoice / Settings'}</strong>
+                  <strong className="text-slate-900 font-mono text-sm sm:text-base font-black">{settlingInvoice?.bankDetails?.accountNumber || '46452283'}</strong>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Bank</span>
+                  <strong className="text-slate-900 text-sm font-black">{settlingInvoice?.bankDetails?.bankName || 'Metro'}</strong>
                 </div>
               </div>
 
@@ -4453,7 +4435,7 @@ export const CustomerAppointmentDetailsPage = () => {
                 <span>{currentJob.timeSlot || '10:00 AM – 13:00 PM'}</span>
               </div>
               <p className="text-[11px] text-slate-500 pt-1">
-                The surveyor conducts a meticulous 2 to 3 hour inspection including loft voids, subfloors, and grounds.
+                The surveyor conducts a meticulous 2 to 3 hour inspection including loft voids, walls, and grounds.
               </p>
             </div>
 
@@ -4485,7 +4467,7 @@ export const CustomerAppointmentDetailsPage = () => {
                 <span className="font-bold text-emerald-950">Arranged Directly with Selling Agent</span>
               </div>
               <p className="text-[11.5px] text-slate-600 leading-relaxed pt-1">
-                Our chartered surveyor coordinates access logistics directly with the estate agency and keyholder prior to arrival.
+                Our admin team coordinates access logistics directly with the estate agency and keyholder prior to arrival.
               </p>
             </div>
 
@@ -4845,19 +4827,15 @@ export const CustomerMessagesPage = () => {
 
           if (Array.isArray(mergedBatch) && mergedBatch.length > 0) {
             setPeople(mergedBatch);
-            if (isCustomer || isSurveyor) {
-              setActiveChannelId(mergedBatch[0].id || myConvId);
+            if (urlConvId && mergedBatch.some((c) => c.id === urlConvId)) {
+              setActiveChannelId(urlConvId);
             } else {
-              if (urlConvId && mergedBatch.some((c) => c.id === urlConvId)) {
-                setActiveChannelId(urlConvId);
-              } else {
-                setActiveChannelId((currentActive) => {
-                  if (currentActive && mergedBatch.some((c) => c.id === currentActive)) {
-                    return currentActive; // Keep the admin's currently selected contact thread!
-                  }
-                  return mergedBatch[0].id;
-                });
-              }
+              setActiveChannelId((currentActive) => {
+                if (currentActive && mergedBatch.some((c) => c.id === currentActive)) {
+                  return currentActive;
+                }
+                return mergedBatch[0].id || (isCustomer || isSurveyor ? myConvId : null);
+              });
             }
           } else {
             if (isCustomer) {
@@ -4913,7 +4891,7 @@ export const CustomerMessagesPage = () => {
 
   // Fetch remote messages for active channel from Database with strict isolation & event-driven updates
   useEffect(() => {
-    const targetChannel = isCustomer || isSurveyor ? (people[0]?.id || myConvId) : activeChannelId;
+    const targetChannel = activeChannelId || (isCustomer || isSurveyor ? (people[0]?.id || myConvId) : null);
     if (!targetChannel) return;
     let isMounted = true;
     const fetchMsgs = () => {
@@ -4973,13 +4951,14 @@ export const CustomerMessagesPage = () => {
 
   // Find active contact or default to first contact
   const activeContact =
-    isCustomer
+    people.find((c) => c.id === activeChannelId) ||
+    (isCustomer
       ? (people[0] || customerAdminContact)
       : isSurveyor
       ? (people[0] || surveyorAdminContact)
-      : (people.find((c) => c.id === activeChannelId) || people[0] || null);
+      : (people[0] || null));
 
-  const activeId = isCustomer || isSurveyor ? (people[0]?.id || myConvId) : activeChannelId;
+  const activeId = activeChannelId || (isCustomer || isSurveyor ? (people[0]?.id || myConvId) : null);
   const currentMessages = (activeId && threadsMap[activeId]) || [];
 
   const displayMessages =
@@ -4991,7 +4970,9 @@ export const CustomerMessagesPage = () => {
             id: 'default-intro',
             sender: activeContact?.name || 'Contact',
             role: 'incoming',
-            text: isCustomer
+            text: String(activeContact?.id || '').startsWith('conv-sc-')
+              ? `Direct messaging channel with ${activeContact?.name || 'Contact'}. Messages here are private between you and your assigned ${isCustomer ? 'surveyor' : 'client'} (monitored by Admin).`
+              : isCustomer
               ? `Hello ${user?.name || 'Customer'}, welcome to your dedicated NJS Property Group communications channel. How can our surveying team assist you today?`
               : isSurveyor
               ? `Hello ${user?.name || 'Surveyor'}, this is your direct channel with NJS Operations & Dispatch. Send updates or queries regarding your assigned survey jobs here.`
@@ -5025,7 +5006,7 @@ export const CustomerMessagesPage = () => {
     });
     const nowIso = new Date().toISOString();
 
-    const targetId = isCustomer || isSurveyor ? (people[0]?.id || myConvId) : activeChannelId;
+    const targetId = activeChannelId || (isCustomer || isSurveyor ? (people[0]?.id || myConvId) : null);
     const senderRole = isCustomer ? 'customer' : isSurveyor ? 'surveyor' : 'admin';
 
     const newMsg = {
@@ -5235,26 +5216,24 @@ export const CustomerMessagesPage = () => {
                 </div>
               )}
               {filteredPeople.map((person) => {
-                const isSelected = isCustomer || isSurveyor ? true : activeChannelId === person.id;
+                const isSelected = activeChannelId === person.id;
                 const hasUnread = person.unreadCount > 0 || person.unread;
                 return (
                   <button
                     key={person.id}
                     type="button"
                     onClick={() => {
-                      if (!isCustomer && !isSurveyor) {
-                        setActiveChannelId(person.id);
-                        if (hasUnread) {
-                          // Optimistically clear unread badge for snappy UI
-                          setPeople((prev) =>
-                            prev.map((p) =>
-                              p.id === person.id ? { ...p, unread: false, unreadCount: 0 } : p
-                            )
-                          );
-                          setTotalNeedsReplyContacts((c) =>
-                            typeof c === 'number' && c > 0 ? c - 1 : c
-                          );
-                        }
+                      setActiveChannelId(person.id);
+                      if (hasUnread) {
+                        // Optimistically clear unread badge for snappy UI
+                        setPeople((prev) =>
+                          prev.map((p) =>
+                            p.id === person.id ? { ...p, unread: false, unreadCount: 0 } : p
+                          )
+                        );
+                        setTotalNeedsReplyContacts((c) =>
+                          typeof c === 'number' && c > 0 ? c - 1 : c
+                        );
                       }
                       setMobileView('chat');
                     }}
@@ -5469,8 +5448,15 @@ export const CustomerMessagesPage = () => {
               }
 
               // Incoming Message (Contact - Left aligned, soft neutral grey bubble)
+              const showMonitoringSender = isAdmin && String(activeId || '').startsWith('conv-sc-');
+              const isSurveyorMsg = msgRole === 'surveyor';
               return (
                 <div key={m.id} className="flex flex-col items-start max-w-[85%] sm:max-w-md">
+                  {showMonitoringSender && (
+                    <span className={`text-[10px] font-bold mb-1 ml-4 px-2 py-0.5 rounded-full ${isSurveyorMsg ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`}>
+                      {m.sender || (isSurveyorMsg ? 'Surveyor' : 'Client')} • {isSurveyorMsg ? 'Surveyor' : 'Client'}
+                    </span>
+                  )}
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-slate-300 shrink-0" />
                     <div className="bg-slate-100/90 text-slate-800 rounded-3xl rounded-tl-xs px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-[13px] font-medium leading-relaxed shadow-2xs">

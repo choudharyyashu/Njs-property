@@ -6,6 +6,8 @@ import { dispatchAutomatedEventEmail } from '../services/emailAutomationService.
 import { logActivity } from '../services/activityService.js';
 import { clearHistoryCache } from '../services/dashboardHistoryService.js';
 import { runBookingReminderScan } from '../services/bookingReminderJob.js';
+import { runReportDueReminderScan } from '../services/reportDueReminderJob.js';
+import { londonLocalToUtc, formatLondonDate } from '../utils/londonTime.js';
 import { getEligibleSurveyors } from '../services/availabilityService.js';
 import { generateJobReference } from '../utils/references.js';
 import { toCustomerJobDTO, toSurveyorJobDTO } from '../utils/dto.js';
@@ -21,8 +23,6 @@ import {
 import { checkCoolingOffWarning } from '../services/termsContractPackService.js';
 
 const REAL_JOB_STAGES = [
-  'QUOTE_ACCEPTED',
-  'TERMS_SIGNED',
   'PAID',
   'BOOKED',
   'INSPECTED',
@@ -101,7 +101,8 @@ export const getSurveyJobs = async (req, res, next) => {
         include: {
           surveyor: { select: { id: true, name: true, email: true, phone: true, surveyorProfile: { select: { accreditation: true } } } },
           company: { select: { id: true, name: true, branchName: true, keyCollectionProtocol: true } },
-          quotes: true,
+          quotes: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' } },
+          jobNotes: { orderBy: { createdAt: 'desc' }, take: 20, include: { author: { select: { name: true } } } },
           terms: true,
           invoices: true,
         },
@@ -122,7 +123,8 @@ export const getSurveyJobs = async (req, res, next) => {
         include: {
           surveyor: { select: { id: true, name: true, email: true, phone: true, surveyorProfile: { select: { accreditation: true } } } },
           company: { select: { id: true, name: true, branchName: true, keyCollectionProtocol: true } },
-          quotes: true,
+          quotes: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' } },
+          jobNotes: { orderBy: { createdAt: 'desc' }, take: 20, include: { author: { select: { name: true } } } },
           terms: true,
           invoices: true,
         },
@@ -891,20 +893,42 @@ export const rescheduleSurveyJob = async (req, res, next) => {
     let rescheduleEmailError = null;
     try {
       if (updated.clientEmail && updated.clientEmail.includes('@') && updated.inspectionDate) {
-        const emailRes = await sendInspectionBookedEmail({
-          to: updated.clientEmail,
-          clientName: updated.clientName || 'Valued Client',
-          jobRef: updated.reference,
-          jobId: updated.id,
-          propertyAddress: updated.propertyAddress || 'Subject Property',
-          surveyType: updated.serviceType || 'RICS Level 2 Home Survey',
-          inspectionDate: updated.inspectionDate,
-          inspectionTime: updated.inspectionTime,
-          surveyorName: updated.surveyor?.name || 'RICS Chartered Surveyor',
-          surveyorPhone: updated.surveyor?.phone,
-        });
-        rescheduleEmailSent = Boolean(emailRes?.success);
-        rescheduleEmailError = emailRes?.error || null;
+        const dateKey = formatLondonDate(updated.inspectionDate);
+        const slotKey = String(updated.inspectionTime || 'default').replace(/\s+/g, '_').slice(0, 40);
+        const dedupeKey = `APPT_RESCHEDULE_${updated.id}_${dateKey}_${slotKey}`;
+        const alreadySent = prisma.emailLog?.findUnique
+          ? await prisma.emailLog.findUnique({ where: { dedupeKey } }).catch(() => null)
+          : null;
+        if (!alreadySent) {
+          const emailRes = await sendInspectionBookedEmail({
+            to: updated.clientEmail,
+            clientName: updated.clientName || 'Valued Client',
+            jobRef: updated.reference,
+            jobId: updated.id,
+            propertyAddress: updated.propertyAddress || 'Subject Property',
+            surveyType: updated.serviceType || 'RICS Level 2 Home Survey',
+            inspectionDate: updated.inspectionDate,
+            inspectionTime: updated.inspectionTime,
+            surveyorName: updated.surveyor?.name || 'RICS Chartered Surveyor',
+            surveyorPhone: updated.surveyor?.phone,
+          });
+          rescheduleEmailSent = Boolean(emailRes?.success);
+          rescheduleEmailError = emailRes?.error || null;
+
+          if (prisma.emailLog?.create) {
+            await prisma.emailLog.create({
+              data: {
+                jobId: updated.id,
+                recipientEmail: updated.clientEmail.toLowerCase().trim(),
+                recipientRole: 'CUSTOMER',
+                templateKey: 'APPOINTMENT_CONFIRMATION',
+                dedupeKey,
+                status: emailRes?.success ? 'SENT' : 'FAILED',
+                errorMessage: emailRes?.error || null,
+              },
+            }).catch(() => {});
+          }
+        }
 
         const formattedDate = new Date(updated.inspectionDate).toLocaleDateString('en-GB', {
           weekday: 'short',
@@ -1089,6 +1113,11 @@ export const confirmInspectionWentAhead = async (req, res, next) => {
     });
     if (!job) throw ApiError.notFound('Survey job not found');
 
+    const blockedPreQuoteStages = ['ENQUIRY', 'QUOTE_ISSUED', 'CANCELLED', 'ARCHIVED'];
+    if (blockedPreQuoteStages.includes(job.stage)) {
+      throw ApiError.badRequest('Cannot confirm inspection went ahead before the client has accepted the quote.');
+    }
+
     const preInspectionStages = ['QUOTE_ACCEPTED', 'TERMS_SIGNED', 'PAID', 'BOOKED'];
     let updatedJob = job;
     if (preInspectionStages.includes(job.stage)) {
@@ -1116,7 +1145,7 @@ export const confirmInspectionWentAhead = async (req, res, next) => {
         jobRef: job.reference,
         propertyAddress: job.propertyAddress || 'Subject Property',
         surveyType: job.serviceType || 'RICS Property Survey',
-        surveyorName: job.surveyor?.name || req.user?.name || 'Assigned Chartered Surveyor',
+        surveyorName: job.surveyor?.name || 'Assigned Chartered Surveyor',
         jobId: job.id,
       }).catch((e) => ({ success: false, error: e.message }));
       emailSent = Boolean(emailRes?.success);
@@ -1170,6 +1199,74 @@ export const confirmInspectionWentAhead = async (req, res, next) => {
       emailSent
         ? 'Inspection confirmed and client notified via email & portal notification.'
         : 'Inspection confirmed and client notification logged.'
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * PATCH /api/v1/survey-jobs/:id/report-due-date
+ * Admin-only: set or clear the Surveyor's reportDueDate (stored at 12:00 Europe/London to prevent off-by-one shifts).
+ */
+export const updateReportDueDate = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const rawDate = req.body?.reportDueDate;
+    const numericId = Number(id);
+
+    const job = await prisma.job.findFirst({
+      where: Number.isInteger(numericId) && numericId > 0 ? { id: numericId } : { reference: String(id) },
+      include: {
+        surveyor: { select: { id: true, name: true, email: true } },
+      },
+    });
+    if (!job) throw ApiError.notFound('Survey job not found');
+
+    let nextDueDate = null;
+    let nextDueYmd = null;
+    if (rawDate !== null && rawDate !== undefined && String(rawDate).trim() !== '') {
+      const dateStr = String(rawDate).trim().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        throw ApiError.badRequest('Invalid reportDueDate format. Expected YYYY-MM-DD.');
+      }
+      nextDueDate = londonLocalToUtc(dateStr, '12:00');
+      if (Number.isNaN(nextDueDate.getTime())) {
+        throw ApiError.badRequest('Invalid reportDueDate calendar date.');
+      }
+      nextDueYmd = formatLondonDate(nextDueDate);
+    }
+
+    const updatedJob = await prisma.job.update({
+      where: { id: job.id },
+      data: { reportDueDate: nextDueDate },
+      include: {
+        surveyor: { select: { id: true, name: true, email: true } },
+      },
+    });
+    clearHistoryCache();
+
+    await logActivity({
+      jobId: job.id,
+      actorType: 'ADMIN',
+      actorId: req.user?.id || null,
+      type: 'REPORT_DUE_DATE_SET',
+      title: nextDueYmd ? 'Report Due Date Set' : 'Report Due Date Cleared',
+      summary: nextDueYmd
+        ? `Report due date set to ${nextDueYmd} (UK) for ${job.surveyor?.name || 'Surveyor'} by ${req.user?.name || 'Admin'}.`
+        : `Report due date cleared by ${req.user?.name || 'Admin'}.`,
+      metadata: { reportDueDateYmd: nextDueYmd },
+    }).catch(() => {});
+
+    // If set to today's UK date, trigger due-day reminders immediately without waiting for the hourly scan
+    if (nextDueYmd && nextDueYmd === formatLondonDate(new Date())) {
+      runReportDueReminderScan().catch(() => {});
+    }
+
+    return ApiResponse.success(
+      res,
+      { job: { ...updatedJob, reportDueDateYmd: nextDueYmd }, reportDueDateYmd: nextDueYmd },
+      nextDueYmd ? `Report due date set to ${nextDueYmd}.` : 'Report due date cleared.'
     );
   } catch (error) {
     next(error);

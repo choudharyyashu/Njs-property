@@ -32,6 +32,28 @@ import {
   History,
   Handshake,
 } from 'lucide-react';
+
+const ADMIN_ROUTE_PRELOADERS = {
+  '/admin/dashboard': () => import('../pages/admin/AdminDashboardPage'),
+  '/admin/contacts': () => import('../pages/admin/AdminCrmEntitiesPage'),
+  '/admin/quotes': () => import('../pages/admin/AdminQuotesPage'),
+  '/admin/jobs': () => import('../pages/admin/AdminJobsPage'),
+  '/admin/reports-and-analytics': () => import('../pages/admin/AdminReportsPage'),
+  '/admin/messages': () => import('../pages/admin/AdminMessagesPage'),
+  '/admin/settings': () => import('../pages/admin/AdminSettingsPage'),
+  '/admin/users-and-roles': () => import('../pages/admin/AdminUsersPage'),
+  '/admin/leads': () => import('../pages/admin/AdminLeadsPage'),
+};
+
+const preloadedRoutes = new Set();
+const preloadAdminRoute = (path) => {
+  const loader = ADMIN_ROUTE_PRELOADERS[path];
+  if (!loader || preloadedRoutes.has(path)) return;
+  preloadedRoutes.add(path);
+  loader().catch(() => {
+    preloadedRoutes.delete(path);
+  });
+};
 import { useAuth } from '../auth/AuthContext';
 import { ROLE_NAVIGATION } from '../data/navigation';
 import { useRolePermissions } from '../data/permissions';
@@ -69,7 +91,7 @@ const ICON_MAP = {
   Handshake,
 };
 
-export const Sidebar = ({ isOpen, onClose }) => {
+export const Sidebar = ({ isOpen, onClose, isHidden = false, onToggleHide }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -79,6 +101,9 @@ export const Sidebar = ({ isOpen, onClose }) => {
   const [isHovered, setIsHovered] = useState(false);
   // Instant optimistic active path while React Router transitions/loads lazy chunks
   const [pendingNav, setPendingNav] = useState(null);
+  useEffect(() => {
+    setPendingNav(null);
+  }, [location.pathname]);
   const effectivePath =
     pendingNav && pendingNav.from === location.pathname
       ? pendingNav.to
@@ -208,6 +233,14 @@ export const Sidebar = ({ isOpen, onClose }) => {
     }
   }, [location.pathname]);
 
+  // Quietly preload main admin route chunks in background so sidebar menu clicks switch instantly
+  useEffect(() => {
+    if (activeRole !== 'super_admin' && activeRole !== 'admin') return;
+    const paths = Object.keys(ADMIN_ROUTE_PRELOADERS);
+    const timers = paths.map((p, idx) => setTimeout(() => preloadAdminRoute(p), 300 + idx * 150));
+    return () => timers.forEach(clearTimeout);
+  }, [activeRole]);
+
   // Close on Escape key & trap focus
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -257,7 +290,9 @@ export const Sidebar = ({ isOpen, onClose }) => {
         className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col bg-white text-slate-700 shadow-xl border-r border-slate-300/80 transition-all duration-300 ease-in-out
           ${isOpen
             ? 'translate-x-0 w-[270px] sm:w-[280px] lg:w-[260px]'
-            : '-translate-x-full lg:translate-x-0 lg:w-[260px]'
+            : isHidden
+              ? '-translate-x-full lg:-translate-x-full lg:w-[260px]'
+              : '-translate-x-full lg:translate-x-0 lg:w-[260px]'
           }
         `}
       >
@@ -272,6 +307,19 @@ export const Sidebar = ({ isOpen, onClose }) => {
               style={{ maxHeight: isHovered ? '56px' : undefined }}
             />
           </div>
+
+          {/* Hide button for desktop */}
+          {onToggleHide && (
+            <button
+              type="button"
+              onClick={onToggleHide}
+              title="Hide navigation menu"
+              className="hidden lg:flex p-1.5 text-slate-400 hover:text-[#0B1F4D] hover:bg-slate-100 rounded-lg transition-colors items-center justify-center cursor-pointer"
+              aria-label="Hide navigation menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
 
           {/* Close button for mobile drawer */}
           <button
@@ -305,6 +353,8 @@ export const Sidebar = ({ isOpen, onClose }) => {
                 key={item.id}
                 to={item.path}
                 title={item.name}
+                onMouseEnter={() => preloadAdminRoute(item.path)}
+                onFocus={() => preloadAdminRoute(item.path)}
                 onClick={(e) => {
                   if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                     setPendingNav(item.path === location.pathname ? null : { from: location.pathname, to: item.path });

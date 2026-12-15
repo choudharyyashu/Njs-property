@@ -8,6 +8,7 @@ import {
   FileSignature,
   Mail,
   MoreVertical,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
@@ -19,7 +20,7 @@ import { api, downloadProtectedFile } from '../../api/apiClient';
 import { useToast } from '../ToastContext';
 import { QUOTE_STATUS_OPTIONS, QUOTE_STATUS_BY_KEY } from '../../utils/quoteStatus';
 
-export const ServerQuotesTable = ({ onAddQuote, onSoftDeleteQuote, reloadTick = 0 }) => {
+export const ServerQuotesTable = ({ onAddQuote, onSoftDeleteQuote, onEditAndResendQuote, reloadTick = 0 }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { addToast } = useToast();
@@ -561,6 +562,18 @@ export const ServerQuotesTable = ({ onAddQuote, onSoftDeleteQuote, reloadTick = 
                                 <ExternalLink className="w-3.5 h-3.5" /> Open Job File
                               </button>
                             </>
+                          )}
+                          {onEditAndResendQuote && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                onEditAndResendQuote(q);
+                              }}
+                              className="w-full px-3 py-2 text-xs font-semibold text-[#0B1F4D] hover:bg-blue-50 flex items-center gap-2 cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" /> Edit &amp; Resend Quote
+                            </button>
                           )}
                           {onSoftDeleteQuote && (
                             <button

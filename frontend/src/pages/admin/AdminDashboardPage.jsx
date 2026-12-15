@@ -14,7 +14,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import { adminDashboardApi } from '../../api/adminApi';
+import { adminDashboardApi, adminReportsAndAnalyticsApi } from '../../api/adminApi';
 import { useToast } from '../../components/ToastContext';
 import { PageHeader } from '../../components/PageHeader';
 import { StatCard } from '../../components/common/StatCard';
@@ -54,15 +54,23 @@ export const AdminDashboardPage = () => {
   const { addToast } = useToast();
 
   const [summary, setSummary] = useState(null);
+  const [reportsDueTodayCount, setReportsDueTodayCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadSummary = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const res = await adminDashboardApi.getSummary(isManual ? { refresh: true } : undefined);
+      const [res, dueRes] = await Promise.all([
+        adminDashboardApi.getSummary(isManual ? { refresh: true } : undefined),
+        adminReportsAndAnalyticsApi.getDueReports('today').catch(() => null),
+      ]);
       const data = res?.data || res;
       setSummary(data);
+      const dueData = dueRes?.data?.data || dueRes?.data || dueRes;
+      if (dueData?.counts?.dueToday !== undefined) {
+        setReportsDueTodayCount(dueData.counts.dueToday);
+      }
       if (isManual) addToast({ type: 'success', title: 'Refreshed', message: 'Dashboard stats refreshed' });
     } catch (err) {
       addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to load dashboard summary' });
@@ -102,6 +110,14 @@ export const AdminDashboardPage = () => {
         showDate={false}
         actions={
           <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/admin/reports?tab=due-reports&filter=today')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 hover:bg-amber-100 shadow-2xs cursor-pointer"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5 text-amber-600" />
+              <span>Reports Due Today ({reportsDueTodayCount})</span>
+            </button>
             <LiveFreshnessBadge updatedLabel={updatedLabel} isRefreshing={isRefreshing} onRefresh={refreshNow} />
             <button
               type="button"

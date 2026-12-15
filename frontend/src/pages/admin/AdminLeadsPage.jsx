@@ -32,6 +32,7 @@ import {
   X,
   ExternalLink,
   RefreshCw,
+  Archive,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { StatCard } from '../../components/common/StatCard';
@@ -63,6 +64,7 @@ const LeadRowActions = ({
   onConvert,
   onClientProfile,
   onStatusChange,
+  onArchive,
   onDelete,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -337,6 +339,20 @@ const LeadRowActions = ({
 
             <div className="h-px bg-slate-100 my-1" />
 
+            {/* Archive Lead */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsOpen(false);
+                onArchive?.(lead);
+              }}
+              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer text-left"
+            >
+              <Archive className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>Archive Lead</span>
+            </button>
+
             {/* Delete Lead */}
             <button
               type="button"
@@ -374,6 +390,7 @@ const LeadTableRow = React.memo(({
   handleAutoQuote,
   handleConvertDeal,
   handleStatusChange,
+  handleArchiveLead,
   handleDeleteLead,
 }) => {
   const sLower = (row.status || '').toLowerCase();
@@ -389,7 +406,9 @@ const LeadTableRow = React.memo(({
       ? `£${lsdEstNum.toFixed(2)}`
       : null;
   const hasValidValue = row.estimatedValue && row.estimatedValue !== 'Pending Quote';
-  const displayFee = hasValidValue ? row.estimatedValue : lsdEstFormatted || 'Pending Quote';
+  const displayFee = (!isQuoted && !isConverted && isLsd && lsdEstFormatted)
+    ? lsdEstFormatted
+    : (hasValidValue ? row.estimatedValue : lsdEstFormatted || 'Pending Quote');
   const isPending = displayFee === 'Pending Quote';
   const showLsdEstimateLabel = isLsd && !isPending && !isQuoted && !isConverted;
 
@@ -418,23 +437,7 @@ const LeadTableRow = React.memo(({
         )}
       </td>
 
-      {/* 2. Lead / Date */}
-      <td className="py-2 px-1.5 whitespace-nowrap">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setViewingLead(row);
-          }}
-          className="text-[#2563EB] hover:text-[#0B1F4D] font-mono font-bold hover:underline cursor-pointer block text-xs"
-          title="Click to view full lead details"
-        >
-          {row.id}
-        </button>
-        <div className="text-[10px] text-slate-400 font-mono mt-0.5">{row.created}</div>
-      </td>
-
-      {/* 3. Customer Name */}
+      {/* 2. Customer Name */}
       <td className="py-2 px-1.5 max-w-[115px]">
         <button
           type="button"
@@ -449,7 +452,7 @@ const LeadTableRow = React.memo(({
             if (row.customerEmail) params.set('email', row.customerEmail);
             if (row.dbId) params.set('leadId', String(row.dbId));
             params.set('tab', 'overview');
-            navigate(`/admin/client-file?${params.toString()}`);
+            navigate(`/admin/client-file?${params.toString()}`, { state: { prefillLead: row } });
           }}
           title="Open full-screen client / job file"
           className="font-bold text-[#0B1F4D] hover:text-[#2563EB] hover:underline text-xs block text-left cursor-pointer truncate max-w-[110px]"
@@ -475,6 +478,22 @@ const LeadTableRow = React.memo(({
             )}
           </div>
         )}
+      </td>
+
+      {/* 3. Lead / Date */}
+      <td className="py-2 px-1.5 whitespace-nowrap">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setViewingLead(row);
+          }}
+          className="text-[#2563EB] hover:text-[#0B1F4D] font-mono font-bold hover:underline cursor-pointer block text-xs"
+          title="Click to view full lead details"
+        >
+          {row.id}
+        </button>
+        <div className="text-[10px] text-slate-400 font-mono mt-0.5">{row.created}</div>
       </td>
 
       {/* 4. Phone */}
@@ -561,9 +580,10 @@ const LeadTableRow = React.memo(({
             if (email) params.set('email', email);
             if (row.dbId) params.set('leadId', String(row.dbId));
             params.set('tab', tab || 'overview');
-            navigate(`/admin/client-file?${params.toString()}`);
+            navigate(`/admin/client-file?${params.toString()}`, { state: { prefillLead: row } });
           }}
           onStatusChange={handleStatusChange}
+          onArchive={handleArchiveLead}
           onDelete={handleDeleteLead}
         />
       </td>
@@ -571,10 +591,17 @@ const LeadTableRow = React.memo(({
       {/* 10. Source (Moved to last column) */}
       <td className="py-2 px-1.5 whitespace-nowrap">
         {row.source === 'Local Surveyors Direct' ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-950 border border-amber-300 shadow-2xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-            LSD
-          </span>
+          <div className="inline-flex flex-col items-start">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-950 border border-amber-300 shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+              LSD
+            </span>
+            {row.lsdFee != null && !Number.isNaN(Number(row.lsdFee)) && (
+              <span className="text-[9px] font-bold text-amber-800 mt-0.5">
+                Lead Cost: £{Number(row.lsdFee).toFixed(2)}
+              </span>
+            )}
+          </div>
         ) : row.source === 'Email Inquiry' ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-900 border border-sky-300">
             <Mail className="w-2.5 h-2.5 text-sky-600" />
@@ -658,118 +685,236 @@ export const AdminLeadsPage = () => {
     navigate('/admin/leads', { replace: true });
   }, [navigate]);
 
-  // Fetch CRM leads from MySQL backend API (server-side paginated) and sync with UI
-  const refreshLeadsFromBackend = useCallback(async () => {
-    if (activeTab === 'SentEmails') return;
-    try {
-      setIsLoadingLeads(true);
+  const pageCacheRef = useRef({});
+  const inFlightPrefetchRef = useRef(new Set());
+  const activeQueryKeyRef = useRef('');
+
+  const buildLeadsCacheKey = useCallback(
+    (tabVal, srcVal, searchVal, dashVal, pageNum) =>
+      `${tabVal || 'All'}::${srcVal || 'All'}::${searchVal || ''}::${dashVal || ''}::${pageNum}`,
+    []
+  );
+
+  const mapLeadsPayload = useCallback((res) => {
+    const payload = res?.data || res;
+    const rawLeads = payload?.leads || res?.leads || (Array.isArray(res) ? res : []);
+    const meta =
+      payload?.totalPages !== undefined
+        ? {
+            total: payload.total ?? rawLeads.length,
+            totalPages: payload.totalPages ?? 1,
+            counts: payload.counts || null,
+            totalQuotedValue: payload.totalQuotedValue ?? 0,
+          }
+        : null;
+
+    if (!Array.isArray(rawLeads)) {
+      return { leads: [], meta };
+    }
+
+    const statusMap = {
+      NEW: 'New',
+      CONTACTED: 'Contacted',
+      QUALIFIED: 'Qualified',
+      QUOTE_SENT: 'Quoted',
+      CONVERTED: 'Converted',
+      LOST: 'Lost',
+    };
+    const sourceMap = {
+      WEBSITE: 'Website',
+      LSD: 'Local Surveyors Direct',
+      REFERRAL: 'Referral',
+      PHONE: 'Email Inquiry',
+      PARTNER_AGENCY: 'Partner',
+      EXPERT_WITNESS: 'Expert Witness form',
+    };
+
+    const mapped = rawLeads.map((l) => {
+      const dateObj = l.createdAt ? new Date(l.createdAt) : new Date();
+      return {
+        id: formatLeadReference(l.reference || l.id, l.source),
+        dbId: l.id,
+        reference: l.reference || l.id,
+        created: dateObj.toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }),
+        date: l.createdAt,
+        customerName: l.clientName || l.customerName || l.customer || 'Private Client',
+        customerEmail: l.clientEmail || l.customerEmail || '',
+        customerPhone: l.clientPhone || l.customerPhone || '—',
+        enquiry: l.serviceType || l.surveyType || l.enquiry || 'Homebuyer Survey — Level 2',
+        property: l.propertyAddress || 'UK Property',
+        location: l.postcode || '',
+        source: sourceMap[l.source?.toUpperCase()] || l.source || 'Website',
+        status: statusMap[l.status?.toUpperCase()] || l.status || 'New',
+        estimatedValue: (() => {
+          const rawVal = l.estimatedValue || l.quotes?.[0]?.totalAmount || null;
+          if (!rawVal) return 'Pending Quote';
+          const num = parseFloat(String(rawVal).replace(/[^0-9.]/g, ''));
+          return !isNaN(num) && num > 0 ? `£${num.toFixed(2)}` : 'Pending Quote';
+        })(),
+        owner: 'Unassigned',
+        company: l.company?.name || null,
+        jobId: l.jobs?.[0]?.id || null,
+        callLogs: l.callLogs || [],
+        complaints: l.complaints || [],
+        notes: l.notes || l.propertyType || '',
+        needsReview: Boolean(l.needsReview),
+        needsPropertyDetails: Boolean(l.needsPropertyDetails),
+        isTestLead: Boolean(l.isTestLead),
+        lsdDuplicate: Boolean(l.lsdDuplicate),
+        lsdDuff: Boolean(l.lsdDuff),
+        possibleDuplicateLeadId: l.possibleDuplicateLeadId || null,
+        lsdFee: l.lsdFee ?? l.sourceData?.lsdFee ?? null,
+        sourceData: l.sourceData || null,
+      };
+    });
+
+    return { leads: mapped, meta };
+  }, []);
+
+  const requestLeadsPage = useCallback(
+    async (tabVal, srcVal, searchVal, dashVal, pageNum) => {
       const queryParams = {
-        page: currentPage,
+        page: pageNum,
         limit: pageSize,
-        ...(activeTab && activeTab !== 'All' ? { tab: activeTab } : {}),
-        ...(sourceFilter && sourceFilter !== 'All' ? { source: sourceFilter } : {}),
-        ...(debouncedSearch ? { search: debouncedSearch } : {}),
-        ...(dashboardFilter ? { dashboardFilter } : {}),
+        ...(tabVal && tabVal !== 'All' ? { tab: tabVal } : {}),
+        ...(srcVal && srcVal !== 'All' ? { source: srcVal } : {}),
+        ...(searchVal ? { search: searchVal } : {}),
+        ...(dashVal ? { dashboardFilter: dashVal } : {}),
       };
       const res = await adminCrmAndLeadsApi.getLeads(queryParams);
-      const payload = res?.data || res;
-      const rawLeads = payload?.leads || res?.leads || (Array.isArray(res) ? res : []);
-      if (payload?.totalPages !== undefined) {
-        setServerMeta({
-          total: payload.total ?? rawLeads.length,
-          totalPages: payload.totalPages ?? 1,
-          counts: payload.counts || null,
-          totalQuotedValue: payload.totalQuotedValue ?? 0,
-        });
+      return mapLeadsPayload(res);
+    },
+    [pageSize, mapLeadsPayload]
+  );
+
+  const prefetchLeadsPage = useCallback(
+    async (tabVal, srcVal, searchVal, dashVal, pageNum) => {
+      const key = buildLeadsCacheKey(tabVal, srcVal, searchVal, dashVal, pageNum);
+      if (pageCacheRef.current[key] || inFlightPrefetchRef.current.has(key)) return;
+      inFlightPrefetchRef.current.add(key);
+      try {
+        const result = await requestLeadsPage(tabVal, srcVal, searchVal, dashVal, pageNum);
+        pageCacheRef.current[key] = result;
+      } catch {
+        // Silent background prefetch failure
+      } finally {
+        inFlightPrefetchRef.current.delete(key);
       }
-      if (Array.isArray(rawLeads)) {
-        const deletedSet = new Set();
+    },
+    [buildLeadsCacheKey, requestLeadsPage]
+  );
 
-        const statusMap = {
-          NEW: 'New',
-          CONTACTED: 'Contacted',
-          QUALIFIED: 'Qualified',
-          QUOTE_SENT: 'Quoted',
-          CONVERTED: 'Converted',
-          LOST: 'Lost',
-        };
-        const sourceMap = {
-          WEBSITE: 'Website',
-          LSD: 'Local Surveyors Direct',
-          REFERRAL: 'Referral',
-          PHONE: 'Email Inquiry',
-          PARTNER_AGENCY: 'Partner',
-          EXPERT_WITNESS: 'Expert Witness form',
-        };
+  const scheduleLeadsPrefetch = useCallback(
+    async (tabVal, srcVal, searchVal, dashVal, pageNum, knownTotalPages) => {
+      const originKey = buildLeadsCacheKey(tabVal, srcVal, searchVal, dashVal, pageNum);
+      const tasks = [];
 
-        const mapped = rawLeads
-          .filter((l) => {
-            const rawId = String(l.id || '').trim();
-            const ref = String(l.reference || '').trim();
-            const formattedRef = formatLeadReference(l.reference || l.id, l.source);
-            return (
-              !deletedSet.has(rawId) &&
-              !deletedSet.has(ref) &&
-              !deletedSet.has(formattedRef)
-            );
-          })
-          .map((l) => {
-            const dateObj = l.createdAt ? new Date(l.createdAt) : new Date();
-            return {
-              id: formatLeadReference(l.reference || l.id, l.source),
-              dbId: l.id,
-              reference: l.reference || l.id,
-              created: dateObj.toLocaleDateString('en-GB', {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric',
-              }),
-              date: l.createdAt,
-              customerName: l.clientName || l.customerName || l.customer || 'Private Client',
-              customerEmail: l.clientEmail || l.customerEmail || '',
-              customerPhone: l.clientPhone || l.customerPhone || '—',
-              enquiry: l.serviceType || l.surveyType || l.enquiry || 'Homebuyer Survey — Level 2',
-              property: l.propertyAddress || 'UK Property',
-              location: l.postcode || '',
-              source: sourceMap[l.source?.toUpperCase()] || l.source || 'Website',
-              status: statusMap[l.status?.toUpperCase()] || l.status || 'New',
-              estimatedValue: (() => {
-                const s = String(statusMap[l.status?.toUpperCase()] || l.status || '').toLowerCase();
-                const rawVal = l.estimatedValue || l.quotes?.[0]?.totalAmount || null;
-                if (!rawVal) return 'Pending Quote';
-                const num = parseFloat(String(rawVal).replace(/[^0-9.]/g, ''));
-                return !isNaN(num) && num > 0 ? `£${num.toFixed(2)}` : 'Pending Quote';
-              })(),
-              owner: 'Unassigned',
-              company: l.company?.name || null,
-              jobId: l.jobs?.[0]?.id || null,
-              callLogs: l.callLogs || [],
-              complaints: l.complaints || [],
-              notes: l.notes || l.propertyType || '',
-              needsReview: Boolean(l.needsReview),
-              needsPropertyDetails: Boolean(l.needsPropertyDetails),
-              isTestLead: Boolean(l.isTestLead),
-              lsdDuplicate: Boolean(l.lsdDuplicate),
-              lsdDuff: Boolean(l.lsdDuff),
-              possibleDuplicateLeadId: l.possibleDuplicateLeadId || null,
-              lsdFee: l.lsdFee ?? l.sourceData?.lsdFee ?? null,
-              sourceData: l.sourceData || null,
-            };
-          });
+      const neighborPages = [pageNum + 1, pageNum - 1].filter(
+        (p) => p >= 1 && p <= (knownTotalPages || 1)
+      );
+      neighborPages.forEach((p) => tasks.push([tabVal, srcVal, searchVal, dashVal, p]));
 
-        if (setLeads) {
-          setLeads(mapped);
+      if (!searchVal && !dashVal && (!srcVal || srcVal === 'All')) {
+        ['All', 'New', 'Quoted', 'Converted', 'Lost', 'LsdNeedsDetails']
+          .filter((t) => t !== tabVal)
+          .forEach((t) => tasks.push([t, 'All', '', null, 1]));
+      }
+
+      for (const [t, s, q, df, p] of tasks) {
+        if (activeQueryKeyRef.current !== originKey) break;
+        await prefetchLeadsPage(t, s, q, df, p);
+      }
+    },
+    [buildLeadsCacheKey, prefetchLeadsPage]
+  );
+
+  // Fetch CRM leads from MySQL backend API (server-side paginated + cached + prefetched)
+  const refreshLeadsFromBackend = useCallback(
+    async ({ force = false } = {}) => {
+      if (activeTab === 'SentEmails') return;
+      const key = buildLeadsCacheKey(activeTab, sourceFilter, debouncedSearch, dashboardFilter, currentPage);
+      activeQueryKeyRef.current = key;
+
+      if (force) {
+        pageCacheRef.current = {};
+      }
+
+      const cached = !force ? pageCacheRef.current[key] : null;
+      if (cached) {
+        if (cached.meta) setServerMeta(cached.meta);
+        if (setLeads) setLeads(cached.leads);
+        setIsLoadingLeads(false);
+        scheduleLeadsPrefetch(
+          activeTab,
+          sourceFilter,
+          debouncedSearch,
+          dashboardFilter,
+          currentPage,
+          cached.meta?.totalPages || 1
+        );
+        return;
+      }
+
+      try {
+        setIsLoadingLeads(true);
+        const result = await requestLeadsPage(
+          activeTab,
+          sourceFilter,
+          debouncedSearch,
+          dashboardFilter,
+          currentPage
+        );
+        pageCacheRef.current[key] = result;
+
+        if (activeQueryKeyRef.current === key) {
+          if (result.meta) setServerMeta(result.meta);
+          if (setLeads) setLeads(result.leads);
+        }
+
+        scheduleLeadsPrefetch(
+          activeTab,
+          sourceFilter,
+          debouncedSearch,
+          dashboardFilter,
+          currentPage,
+          result.meta?.totalPages || 1
+        );
+      } catch (err) {
+        console.warn('Backend CRM leads fetch skipped or unavailable:', err);
+      } finally {
+        if (activeQueryKeyRef.current === key) {
+          setIsLoadingLeads(false);
         }
       }
-    } catch (err) {
-      console.warn('Backend CRM leads fetch skipped or unavailable:', err);
-    } finally {
-      setIsLoadingLeads(false);
-    }
-  }, [setLeads, currentPage, pageSize, activeTab, sourceFilter, debouncedSearch, dashboardFilter]);
+    },
+    [
+      activeTab,
+      buildLeadsCacheKey,
+      sourceFilter,
+      debouncedSearch,
+      dashboardFilter,
+      currentPage,
+      setLeads,
+      requestLeadsPage,
+      scheduleLeadsPrefetch,
+    ]
+  );
 
   useEffect(() => {
     refreshLeadsFromBackend();
+  }, [refreshLeadsFromBackend]);
+
+  useEffect(() => {
+    const onMutated = () => refreshLeadsFromBackend({ force: true });
+    window.addEventListener('njs_data_mutated', onMutated);
+    return () => {
+      window.removeEventListener('njs_data_mutated', onMutated);
+      activeQueryKeyRef.current = '__unmounted__';
+    };
   }, [refreshLeadsFromBackend]);
 
   useEffect(() => {
@@ -1094,6 +1239,42 @@ export const AdminLeadsPage = () => {
     }
   };
 
+  // Archive lead (soft-archive via client-file/archive without permanent deletion)
+  const handleArchiveLead = async (lead) => {
+    const leadId = lead?.dbId || lead?.id;
+    const label = lead?.name || lead?.id || leadId;
+    if (!window.confirm(`Archive lead ${label}? It will be moved out of active leads without permanently deleting any records.`)) {
+      return;
+    }
+    try {
+      await adminCrmAndLeadsApi.archiveClientFile({
+        ...(lead?.dbId ? { leadId: lead.dbId } : typeof leadId === 'number' ? { leadId } : {}),
+        ...(lead?.customerEmail ? { email: lead.customerEmail } : {}),
+      });
+      if (lead?.id) {
+        updateLeadStatus(lead.id, 'Lost');
+      }
+      adminDashboardApi.invalidateCache();
+      try {
+        await adminCrmAndLeadsApi.getMetrics();
+      } catch (mErr) {
+        console.warn('Metrics refresh notice:', mErr?.message);
+      }
+      addToast({
+        type: 'success',
+        title: 'Lead Archived',
+        message: `${label} has been archived safely.`,
+      });
+    } catch (err) {
+      console.error('Failed to archive lead:', err);
+      addToast({
+        type: 'error',
+        title: 'Archive Failed',
+        message: err?.message || 'Could not archive lead. Please try again.',
+      });
+    }
+  };
+
   // Delete lead permanently from state and backend database
   const handleDeleteLead = async (leadId) => {
     if (window.confirm(`Are you sure you want to permanently delete lead ${leadId}?`)) {
@@ -1242,7 +1423,14 @@ export const AdminLeadsPage = () => {
       </div>
 
       {/* Tabs */}
-      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
+      <Tabs
+        tabs={tabs}
+        activeTab={activeTab}
+        onChange={(nextTab) => {
+          setActiveTab(nextTab);
+          setCurrentPage(1);
+        }}
+      />
 
       {/* Active Dashboard Filter Chip */}
       {dashboardFilter && (
@@ -1686,12 +1874,12 @@ export const AdminLeadsPage = () => {
                       </div>
                     </th>
                     <th
-                      onClick={() => handleSort('id')}
+                      onClick={() => handleSort('customerName')}
                       className="py-2.5 px-1.5 whitespace-nowrap cursor-pointer hover:bg-slate-100/60 transition-colors select-none"
                     >
                       <div className="flex items-center gap-1">
-                        <span>Lead / Date</span>
-                        {sortKey === 'id' ? (
+                        <span>Customer</span>
+                        {sortKey === 'customerName' ? (
                           sortDir === 'asc' ? <ChevronUp className="w-3.5 h-3.5 text-[#2563EB]" /> : <ChevronDown className="w-3.5 h-3.5 text-[#2563EB]" />
                         ) : (
                           <ChevronsUpDown className="w-3 h-3 opacity-40" />
@@ -1699,12 +1887,12 @@ export const AdminLeadsPage = () => {
                       </div>
                     </th>
                     <th
-                      onClick={() => handleSort('customerName')}
+                      onClick={() => handleSort('id')}
                       className="py-2.5 px-1.5 whitespace-nowrap cursor-pointer hover:bg-slate-100/60 transition-colors select-none"
                     >
                       <div className="flex items-center gap-1">
-                        <span>Customer</span>
-                        {sortKey === 'customerName' ? (
+                        <span>Lead / Date</span>
+                        {sortKey === 'id' ? (
                           sortDir === 'asc' ? <ChevronUp className="w-3.5 h-3.5 text-[#2563EB]" /> : <ChevronDown className="w-3.5 h-3.5 text-[#2563EB]" />
                         ) : (
                           <ChevronsUpDown className="w-3 h-3 opacity-40" />
@@ -1814,6 +2002,7 @@ export const AdminLeadsPage = () => {
                         handleAutoQuote={handleAutoQuote}
                         handleConvertDeal={handleConvertDeal}
                         handleStatusChange={handleStatusChange}
+                        handleArchiveLead={handleArchiveLead}
                         handleDeleteLead={handleDeleteLead}
                       />
                     )))}
@@ -1988,7 +2177,7 @@ export const AdminLeadsPage = () => {
                   const payload = res?.data || res;
                   setLsdImportResult(payload);
                   if (payload?.created?.length > 0) {
-                    await refreshLeadsFromBackend();
+                    await refreshLeadsFromBackend({ force: true });
                   }
                   addToast({
                     type: payload?.duplicates?.length > 0 && !payload?.created?.length ? 'warning' : 'success',
@@ -2146,7 +2335,7 @@ export const AdminLeadsPage = () => {
                           await adminCrmAndLeadsApi.reprocessLsdWebhookLog(log.id);
                           const refreshed = await adminCrmAndLeadsApi.getLsdWebhookLogs({ limit: 50 });
                           setWebhookLogs(refreshed?.data?.logs || []);
-                          refreshLeadsFromBackend();
+                          refreshLeadsFromBackend({ force: true });
                           toast?.success({ title: 'Reprocessed', message: `Webhook log #${log.id} reprocessed.` });
                         } catch (err) {
                           toast?.error({ title: 'Reprocess Failed', message: err?.message || 'Could not reprocess log.' });

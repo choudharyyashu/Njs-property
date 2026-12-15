@@ -249,6 +249,12 @@ export const adminSurveyJobsApi = {
     statsCache.invalidate();
     return api.post(`/survey-jobs/${encodeURIComponent(String(id))}/confirm-inspection-went-ahead`, {});
   },
+  updateReportDueDate: (id, reportDueDate) => {
+    jobsCache.invalidate();
+    bucketsCache.invalidate();
+    statsCache.invalidate();
+    return api.patch(`/survey-jobs/${encodeURIComponent(String(id))}/report-due-date`, { reportDueDate });
+  },
   deleteJob: (id) => {
     jobsCache.invalidate();
     bucketsCache.invalidate();
@@ -281,6 +287,7 @@ export const adminQuotationsAndPaymentsApi = {
   createQuote: (quoteData) => api.post('/quotations-and-payments/quotes', quoteData),
   updateQuote: (id, quoteData) => api.put(`/quotations-and-payments/quotes/${id}`, quoteData),
   updateQuoteStatus: (id, status) => api.patch(`/quotations-and-payments/quotes/${id}/status`, { status }),
+  resendQuote: (id) => api.post(`/quotations-and-payments/quotes/${id}/resend`, {}),
   deleteQuote: (id) => api.delete(`/quotations-and-payments/quotes/${id}`),
   restoreQuote: (id) => api.post(`/quotations-and-payments/quotes/${id}/restore`, {}),
   settleBacs: (id, bacsData) => api.post(`/quotations-and-payments/invoices/${id}/settle-bacs`, bacsData),
@@ -302,6 +309,7 @@ export const adminTermsAndDocumentsApi = {
 export const adminReportsAndAnalyticsApi = {
   getReports: (params = '') => api.get(`/reports-and-analytics${params ? `?${params}` : ''}`),
   getMetrics: () => api.get('/reports-and-analytics/metrics'),
+  getDueReports: (filter = 'all') => api.get('/reports-and-analytics/due', { params: { filter } }),
   approveQa: (id, versionId = null) => api.patch(`/reports-and-analytics/${id}/qa-approve`, versionId ? { versionId } : {}),
   releaseReport: (id, versionId = null) => api.post(`/reports-and-analytics/${id}/release`, versionId ? { versionId } : {}),
   rejectQa: (id, notes, versionId = null) => api.patch(`/reports-and-analytics/${id}/qa-reject`, { notes, ...(versionId ? { versionId } : {}) }),

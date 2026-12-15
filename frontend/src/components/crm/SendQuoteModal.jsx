@@ -103,6 +103,8 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
 
   const [surveyType, setSurveyType] = useState(() => resolveInitialSurveyType(lead?.enquiry || lead?.serviceType));
   const [baseFee, setBaseFee] = useState(() => String(resolveInitialBaseFee(lead)));
+  const [feeInputMode, setFeeInputMode] = useState('ex');
+  const [incVatInput, setIncVatInput] = useState('');
   const [discount, setDiscount] = useState('0');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = React.useRef(false);
@@ -122,6 +124,8 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
       const initialFee = resolveInitialBaseFee(lead);
       setSurveyType(initialType);
       setBaseFee(String(initialFee));
+      setFeeInputMode('ex');
+      setIncVatInput('');
       setDiscount('0');
       setModalMode('form');
       setIsEditingClient(false);
@@ -181,6 +185,8 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
     setSurveyType(newType);
     if (STANDARD_FEES[newType]) {
       setBaseFee(String(STANDARD_FEES[newType]));
+      setFeeInputMode('ex');
+      setIncVatInput('');
     }
   };
 
@@ -519,7 +525,7 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                   Step 3 &bull; Fee &amp; Discount (Net figures ex. VAT)
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                     <label htmlFor="base-fee-input" className="block font-bold text-slate-800 mb-1">
                       Base Survey Fee (£ ex. VAT) *
@@ -529,17 +535,50 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
                       <input
                         id="base-fee-input"
                         type="number"
-                        step="5"
+                        step="0.01"
                         min="50"
                         value={baseFee}
                         onFocus={(e) => e.target.select()}
-                        onChange={(e) => setBaseFee(e.target.value.replace(/^0+(?=\d)/, ''))}
+                        onChange={(e) => {
+                          setFeeInputMode('ex');
+                          setBaseFee(e.target.value.replace(/^0+(?=\d)/, ''));
+                        }}
                         className="w-full pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 text-xs focus:ring-2 focus:ring-[#0B1F4D]/20 focus:outline-none"
                         required
                       />
                     </div>
                     <span className="text-[10px] text-slate-500 mt-1 block">
                       Core professional inspection &amp; report fee
+                    </span>
+                  </div>
+
+                  <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-200">
+                    <label htmlFor="inc-vat-fee-input" className="block font-bold text-emerald-950 mb-1">
+                      Total Fee (£ inc. VAT)
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-emerald-700">£</span>
+                      <input
+                        id="inc-vat-fee-input"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={feeInputMode === 'inc' ? incVatInput : totalAmount.toFixed(2)}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/^0+(?=\d)/, '');
+                          setFeeInputMode('inc');
+                          setIncVatInput(raw);
+                          const parsedInc = Math.max(0, parseFloat(raw) || 0);
+                          const netSub = vatRate > 0 ? parsedInc / (1 + vatRate) : parsedInc;
+                          const computedBase = Math.max(0, +(netSub + discountAmount).toFixed(2));
+                          setBaseFee(String(computedBase));
+                        }}
+                        className="w-full pl-7 pr-3 py-2 bg-white border border-emerald-300 rounded-lg font-bold text-emerald-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                      />
+                    </div>
+                    <span className="text-[10px] text-emerald-800 mt-1 block">
+                      Enter total inc. VAT to auto-calculate base &amp; VAT
                     </span>
                   </div>
 
@@ -552,7 +591,7 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
                       <input
                         id="discount-input"
                         type="number"
-                        step="5"
+                        step="0.01"
                         min="0"
                         value={discount}
                         onFocus={(e) => e.target.select()}

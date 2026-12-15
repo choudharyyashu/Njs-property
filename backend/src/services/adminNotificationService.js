@@ -224,12 +224,18 @@ export const notifyAdmins = async (event, payload = {}, options = {}) => {
     .filter(Boolean)
     .join('');
 
+  const isLsdSource =
+    String(payload.source || '').toLowerCase().includes('local surveyors direct') ||
+    String(payload.source || '').toUpperCase().includes('LSD');
+
   const bannerTitle =
     event === 'QUOTE_REQUEST'
-      ? 'NJS PROPERTY GROUP — NEW WEBSITE ENQUIRY'
+      ? isLsdSource
+        ? 'NJS PROPERTY GROUP — NEW LSD ENQUIRY'
+        : 'NJS PROPERTY GROUP — NEW WEBSITE ENQUIRY'
       : event === 'QUOTE_ACCEPTED'
-      ? 'NJS OPERATIONS — QUOTE ACCEPTED'
-      : `NJS OPERATIONS — ${title.toUpperCase()}`;
+      ? 'NJS PROPERTY GROUP — QUOTE ACCEPTED'
+      : `NJS PROPERTY GROUP — ${title.toUpperCase()}`;
 
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; color: #1e293b;">
