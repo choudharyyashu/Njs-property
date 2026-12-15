@@ -32,6 +32,7 @@ import {
   X,
   ExternalLink,
   RefreshCw,
+  Archive,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { StatCard } from '../../components/common/StatCard';
@@ -63,6 +64,7 @@ const LeadRowActions = ({
   onConvert,
   onClientProfile,
   onStatusChange,
+  onArchive,
   onDelete,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -337,6 +339,20 @@ const LeadRowActions = ({
 
             <div className="h-px bg-slate-100 my-1" />
 
+            {/* Archive Lead */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsOpen(false);
+                onArchive?.(lead);
+              }}
+              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer text-left"
+            >
+              <Archive className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>Archive Lead</span>
+            </button>
+
             {/* Delete Lead */}
             <button
               type="button"
@@ -374,6 +390,7 @@ const LeadTableRow = React.memo(({
   handleAutoQuote,
   handleConvertDeal,
   handleStatusChange,
+  handleArchiveLead,
   handleDeleteLead,
 }) => {
   const sLower = (row.status || '').toLowerCase();
@@ -566,6 +583,7 @@ const LeadTableRow = React.memo(({
             navigate(`/admin/client-file?${params.toString()}`, { state: { prefillLead: row } });
           }}
           onStatusChange={handleStatusChange}
+          onArchive={handleArchiveLead}
           onDelete={handleDeleteLead}
         />
       </td>
@@ -1218,6 +1236,42 @@ export const AdminLeadsPage = () => {
         estimatedValue: quotedAmount,
         quoteRef: quoteRef,
       }));
+    }
+  };
+
+  // Archive lead (soft-archive via client-file/archive without permanent deletion)
+  const handleArchiveLead = async (lead) => {
+    const leadId = lead?.dbId || lead?.id;
+    const label = lead?.name || lead?.id || leadId;
+    if (!window.confirm(`Archive lead ${label}? It will be moved out of active leads without permanently deleting any records.`)) {
+      return;
+    }
+    try {
+      await adminCrmAndLeadsApi.archiveClientFile({
+        ...(lead?.dbId ? { leadId: lead.dbId } : typeof leadId === 'number' ? { leadId } : {}),
+        ...(lead?.customerEmail ? { email: lead.customerEmail } : {}),
+      });
+      if (lead?.id) {
+        updateLeadStatus(lead.id, 'Lost');
+      }
+      adminDashboardApi.invalidateCache();
+      try {
+        await adminCrmAndLeadsApi.getMetrics();
+      } catch (mErr) {
+        console.warn('Metrics refresh notice:', mErr?.message);
+      }
+      addToast({
+        type: 'success',
+        title: 'Lead Archived',
+        message: `${label} has been archived safely.`,
+      });
+    } catch (err) {
+      console.error('Failed to archive lead:', err);
+      addToast({
+        type: 'error',
+        title: 'Archive Failed',
+        message: err?.message || 'Could not archive lead. Please try again.',
+      });
     }
   };
 
@@ -1948,6 +2002,7 @@ export const AdminLeadsPage = () => {
                         handleAutoQuote={handleAutoQuote}
                         handleConvertDeal={handleConvertDeal}
                         handleStatusChange={handleStatusChange}
+                        handleArchiveLead={handleArchiveLead}
                         handleDeleteLead={handleDeleteLead}
                       />
                     )))}

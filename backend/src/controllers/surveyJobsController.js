@@ -23,8 +23,6 @@ import {
 import { checkCoolingOffWarning } from '../services/termsContractPackService.js';
 
 const REAL_JOB_STAGES = [
-  'QUOTE_ACCEPTED',
-  'TERMS_SIGNED',
   'PAID',
   'BOOKED',
   'INSPECTED',

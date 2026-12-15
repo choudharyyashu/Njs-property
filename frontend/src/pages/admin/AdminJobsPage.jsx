@@ -459,7 +459,7 @@ export const AdminJobsPage = () => {
     navigate('/admin/jobs', { replace: true });
   }, [navigate]);
 
-  const ALL_JOB_TABS = ['All', 'Action Required', 'Scheduled', 'In Progress', 'Completed'];
+  const ALL_JOB_TABS = ['All', 'Scheduled', 'In Progress', 'Completed'];
 
   const buildJobsCacheKey = useCallback(
     (tabVal, searchVal, dashFilterVal, pageNum) =>
@@ -678,7 +678,6 @@ export const AdminJobsPage = () => {
     if (serverMeta?.counts) {
       return [
         { id: 'All', label: 'All Survey Jobs', count: serverMeta.counts.all },
-        { id: 'Action Required', label: 'Terms & Payment Pending', count: serverMeta.counts.actionRequired },
         { id: 'Scheduled', label: 'Appointments / Booked', count: serverMeta.counts.scheduled },
         { id: 'In Progress', label: 'Preparing Report', count: serverMeta.counts.inProgress },
         { id: 'Completed', label: 'Completed Reports', count: serverMeta.counts.completed },
@@ -703,7 +702,6 @@ export const AdminJobsPage = () => {
 
     return [
       { id: 'All', label: 'All Survey Jobs', count: safeJobs.length },
-      { id: 'Action Required', label: 'Terms & Payment Pending', count: actionRequiredCount },
       { id: 'Scheduled', label: 'Appointments / Booked', count: bookedCount },
       { id: 'In Progress', label: 'Preparing Report', count: inProgressCount },
       { id: 'Completed', label: 'Completed Reports', count: completedCount },
