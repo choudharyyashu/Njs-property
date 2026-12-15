@@ -140,4 +140,18 @@ This file tracks manual testing steps for recent fixes and features.
 2. **Test on Job File (`Jobs` -> open any job):**
    - Go to **`Contacts` tab -> `Estate Agent / Agency`**: click **Agent Company Name** and verify it is now a **manually editable text field** (with optional suggestions from existing companies, not a locked dropdown). Type a new company name and save, then edit **Agent Name**, **Agent Phone**, and **Agent Email**.
    - Go to **`Appointment & Access` tab -> `Agency & Parking`**: click **Agent Company Name** and verify it is also a manually editable text field.
-   - Refresh the page and verify all saved Agent Company Name and contact details remain 
+   - Refresh the page and verify all saved Agent Company Name and contact details remain persisted.
+
+
+---
+
+## 10. Client Concerns & Editable Details on Terms & Conditions
+
+1. **Log in as Customer** and open **Terms to Sign** (`/customer/terms-to-sign`).
+2. Scroll below the Terms of Engagement box and verify the new **Client Details & Specific Concerns (Optional)** section:
+   - Enter text in **Specific Property Concerns / Notes for the Surveyor** (e.g., `"Damp patches in rear bedroom, check loft insulation"`).
+   - Optionally enter **Second Client Name** and **Correspondence Address** (and **Contact Telephone** in the signature card).
+   - Tick the required checkboxes, enter/draw your signature, and click **Sign & Proceed to Payment**.
+3. **Verify Admin & Surveyor visibility:**
+   - **Admin Job File (`Jobs` -> open job):** Verify `specialInstructions` shows `Client Concerns: ...` and the signed Terms record includes the customer-supplied details & concerns.
+   - **Surveyor Portal (`Surveyor Dashboard` / `My Jobs` -> open job):** Verify **Specific Inspection Notes / Special Instructions** displays the client's concerns immediately.
