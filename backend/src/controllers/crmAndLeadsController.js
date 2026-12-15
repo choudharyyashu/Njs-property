@@ -11,6 +11,7 @@ import { logActivity } from '../services/activityService.js';
 import { normalizeLeadStatus } from '../utils/jobStages.js';
 import { DASHBOARD_COUNTER_WHERE } from '../utils/dashboardDefinitions.js';
 import { formatClientPartyLabel, sanitizeAdditionalClients } from '../utils/clientParty.js';
+import { resolveOrCreateAgencyCompany } from '../utils/companyHelper.js';
 import { generateLeadReference, generateInvoiceNumber, generateTermReference } from '../utils/references.js';
 import {
   parseLsdEmailText,
@@ -908,6 +909,7 @@ export const getClientFile = async (req, res, next) => {
     const hasContactId = Boolean(parsedContactId && !Number.isNaN(parsedContactId));
 
     const leadInclude = {
+      company: { select: { id: true, name: true, branchName: true } },
       quotes: {
         where: { deletedAt: null },
         orderBy: { createdAt: 'desc' },
@@ -917,6 +919,8 @@ export const getClientFile = async (req, res, next) => {
     const jobInclude = {
       surveyor: { select: { id: true, name: true } },
       contact: { select: { id: true, name: true, email: true, phone: true } },
+      company: { select: { id: true, name: true, branchName: true } },
+      agentCompany: { select: { id: true, name: true, branchName: true } },
       quotes: {
         where: { deletedAt: null },
         orderBy: { createdAt: 'desc' },
@@ -1182,6 +1186,14 @@ export const getClientFile = async (req, res, next) => {
         clientCompanyName: primaryJob?.clientCompanyName || primaryLead?.clientCompanyName || '',
         clientCompanyNumber: primaryJob?.clientCompanyNumber || primaryLead?.clientCompanyNumber || '',
         clientCompanyAddress: primaryJob?.clientCompanyAddress || primaryLead?.clientCompanyAddress || '',
+        agentCompanyName:
+          primaryJob?.agentCompany?.name ||
+          primaryJob?.company?.name ||
+          primaryLead?.company?.name ||
+          '',
+        estateAgentName: primaryJob?.estateAgentName || '',
+        estateAgentPhone: primaryJob?.estateAgentPhone || '',
+        estateAgentEmail: primaryJob?.estateAgentEmail || '',
         additionalClients: sanitizeAdditionalClients(primaryJob?.additionalClients || primaryLead?.additionalClients || []),
         source: primaryLead?.source || leads[0]?.source || null,
         lsdFee: primaryLead?.lsdFee != null
@@ -1423,6 +1435,10 @@ export const updateClientDetails = async (req, res, next) => {
       clientCompanyName,
       clientCompanyNumber,
       clientCompanyAddress,
+      agentCompanyName,
+      estateAgentName,
+      estateAgentPhone,
+      estateAgentEmail,
       additionalClients,
       leadId,
       jobId,
@@ -1471,6 +1487,9 @@ export const updateClientDetails = async (req, res, next) => {
     if (clientCompanyName !== undefined) jobUpdate.clientCompanyName = String(clientCompanyName).trim() || null;
     if (clientCompanyNumber !== undefined) jobUpdate.clientCompanyNumber = String(clientCompanyNumber).trim() || null;
     if (clientCompanyAddress !== undefined) jobUpdate.clientCompanyAddress = String(clientCompanyAddress).trim() || null;
+    if (estateAgentName !== undefined) jobUpdate.estateAgentName = String(estateAgentName).trim() || null;
+    if (estateAgentPhone !== undefined) jobUpdate.estateAgentPhone = String(estateAgentPhone).trim() || null;
+    if (estateAgentEmail !== undefined) jobUpdate.estateAgentEmail = String(estateAgentEmail).trim() || null;
     if (additionalClients !== undefined) jobUpdate.additionalClients = sanitizeAdditionalClients(additionalClients);
 
     const contactUpdate = {};
@@ -1486,6 +1505,17 @@ export const updateClientDetails = async (req, res, next) => {
     }
 
     await prisma.$transaction(async (tx) => {
+      if (agentCompanyName !== undefined) {
+        const resolvedCompanyId = await resolveOrCreateAgencyCompany(tx, agentCompanyName, {
+          name: estateAgentName,
+          phone: estateAgentPhone,
+          email: estateAgentEmail,
+        });
+        leadUpdate.companyId = resolvedCompanyId;
+        jobUpdate.agentCompanyId = resolvedCompanyId;
+        jobUpdate.companyId = resolvedCompanyId;
+      }
+
       if (leadIds.length && Object.keys(leadUpdate).length > 0) {
         await tx.lead.updateMany({ where: { id: { in: leadIds } }, data: leadUpdate });
       }

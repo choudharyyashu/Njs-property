@@ -79,6 +79,7 @@ function InlineEditField({
   field,
   type = 'text',
   options = null,
+  listId = undefined,
   placeholder = 'Click to edit...',
   onSave,
   onDraftChange = null,
@@ -174,6 +175,7 @@ function InlineEditField({
           <input
             autoFocus
             type={type}
+            list={listId}
             step={type === 'number' ? 'any' : undefined}
             value={draft}
             onFocus={(e) => {
@@ -1135,16 +1137,11 @@ export const JobFilePage = () => {
                     <Building2 className="w-3.5 h-3.5" /> Agency & Parking
                   </h4>
                   <InlineEditField
-                    label="Link Agency (Add Agency)"
-                    field="companyId"
-                    value={job.companyId ?? ''}
-                    options={[
-                      { value: '', label: 'No linked agency' },
-                      ...companies.map((c) => ({
-                        value: c.id,
-                        label: c.branchName ? `${c.name} (${c.branchName})` : c.name,
-                      })),
-                    ]}
+                    label="Agent Company Name"
+                    field="companyName"
+                    value={job.company?.branchName ? `${job.company.name} (${job.company.branchName})` : (job.company?.name || '')}
+                    listId="job-agency-company-suggestions"
+                    placeholder="Enter agent company name..."
                     onSave={handleInlineSave}
                   />
                   <InlineEditField
@@ -1196,21 +1193,25 @@ export const JobFilePage = () => {
               <div className="p-4 rounded-xl border border-slate-200 space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Estate Agent / Agency</h4>
                 <InlineEditField
-                  label="Linked Agency (Company)"
-                  field="agentCompanyId"
-                  value={job.agentCompanyId ?? job.companyId ?? ''}
-                  options={[
-                    { value: '', label: 'Select Agency / Company...' },
-                    ...companies.map((c) => ({
-                      value: c.id,
-                      label: c.branchName ? `${c.name} (${c.branchName})` : c.name,
-                    })),
-                  ]}
+                  label="Agent Company Name"
+                  field="agentCompanyName"
+                  value={
+                    job.agentCompany
+                      ? (job.agentCompany.branchName ? `${job.agentCompany.name} (${job.agentCompany.branchName})` : job.agentCompany.name)
+                      : (job.company ? (job.company.branchName ? `${job.company.name} (${job.company.branchName})` : job.company.name) : '')
+                  }
+                  listId="job-agency-company-suggestions"
+                  placeholder="Enter agent company name..."
                   onSave={handleInlineSave}
                 />
                 <InlineEditField label="Agent Name" field="estateAgentName" value={job.estateAgentName} onSave={handleInlineSave} />
                 <InlineEditField label="Agent Phone" field="estateAgentPhone" value={job.estateAgentPhone} onSave={handleInlineSave} />
                 <InlineEditField label="Agent Email" field="estateAgentEmail" value={job.estateAgentEmail} onSave={handleInlineSave} />
+                <datalist id="job-agency-company-suggestions">
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.branchName ? `${c.name} (${c.branchName})` : c.name} />
+                  ))}
+                </datalist>
               </div>
 
               <div className="p-4 rounded-xl border border-slate-200 space-y-3">

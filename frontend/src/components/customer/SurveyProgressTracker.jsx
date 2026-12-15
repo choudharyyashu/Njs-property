@@ -141,7 +141,7 @@ export const getSurveyStages = (job, apiTracking = null) => {
       shortName: 'Inspected',
       date: stepTime(7, 'Pending'),
       icon: Eye,
-      desc: `Physical on-site inspection concluded by ${surveyor}.`,
+      desc: `Inspection of Property / Desktop Completed by ${surveyor}.`,
     },
     {
       step: 8,

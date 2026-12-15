@@ -109,3 +109,35 @@ This file tracks manual testing steps for recent fixes and features.
 1. Log in as a **Customer** and open **Appointment Details** (`/customer/appointment-details`).
 2. Under **Confirmed Time Slot**, confirm the text reads:
    `The surveyor conducts a meticulous 2 to 3 hour inspection including loft voids, walls, and grounds.`
+
+---
+
+## 8. Customer Portal — Track My Survey Step 7 Wording
+
+### What Changed
+- Updated `frontend/src/components/customer/SurveyProgressTracker.jsx` Step 7 `desc` from `` `Physical on-site inspection concluded by ${surveyor}.` `` to `` `Inspection of Property / Desktop Completed by ${surveyor}.` ``.
+
+### Manual Test Steps
+1. Log in as a **Customer** and open **Track My Survey** (`/customer/track-my-survey`).
+2. Under **Step 7 (`Inspection Completed`)**, confirm the description reads:
+   `Inspection of Property / Desktop Completed by <Surveyor Name>.`
+
+
+---
+
+## 9. Manual Editable Estate Agent / Agency Details (Client Profile & Job File)
+
+1. **Test on Client Profile (`Contacts` -> click any client -> `Overview` tab):**
+   - Scroll below **Primary Inspected Property Address** to see the **Estate Agent / Agency Details** card.
+   - Click **Add Agent** (or **Edit Agent**) -> opens the **Edit Details** modal.
+   - Under **Estate Agent / Agency Details**, manually type:
+     - **Agent Company Name** (e.g., `Foxtons Guildford`)
+     - **Agent Name**
+     - **Agent Phone**
+     - **Agent Email**
+   - Click **Save** -> verify the **Estate Agent / Agency Details** card on Client Profile shows the updated values immediately and persists on page refresh.
+
+2. **Test on Job File (`Jobs` -> open any job):**
+   - Go to **`Contacts` tab -> `Estate Agent / Agency`**: click **Agent Company Name** and verify it is now a **manually editable text field** (with optional suggestions from existing companies, not a locked dropdown). Type a new company name and save, then edit **Agent Name**, **Agent Phone**, and **Agent Email**.
+   - Go to **`Appointment & Access` tab -> `Agency & Parking`**: click **Agent Company Name** and verify it is also a manually editable text field.
+   - Refresh the page and verify all saved Agent Company Name and contact details remain persisted.

@@ -256,6 +256,14 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       (lead?.property ? `${lead.property}${lead.location ? ', ' + lead.location : ''}` : lead?.address || ''),
     clientType: existingProfile?.clientType || 'Residential Survey Client',
     status: existingProfile?.status || 'Active Client',
+    agentCompanyName:
+      apiClient?.agentCompanyName ||
+      primaryJob?.agentCompany?.name ||
+      primaryJob?.company?.name ||
+      '',
+    estateAgentName: apiClient?.estateAgentName || primaryJob?.estateAgentName || '',
+    estateAgentPhone: apiClient?.estateAgentPhone || primaryJob?.estateAgentPhone || '',
+    estateAgentEmail: apiClient?.estateAgentEmail || primaryJob?.estateAgentEmail || '',
     totalSpent:
       totalSettledAmount !== null
         ? formatQuoteMoney(totalSettledAmount)
@@ -593,6 +601,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         clientCompanyName: client.clientCompanyName || '',
                         clientCompanyNumber: client.clientCompanyNumber || '',
                         clientCompanyAddress: client.clientCompanyAddress || '',
+                        agentCompanyName: client.agentCompanyName || '',
+                        estateAgentName: client.estateAgentName || '',
+                        estateAgentPhone: client.estateAgentPhone || '',
+                        estateAgentEmail: client.estateAgentEmail || '',
                         additionalClients: Array.isArray(client.additionalClients) ? client.additionalClients : [],
                       });
                       setEditDetailsOpen(true);
@@ -1482,6 +1494,59 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 </p>
               </div>
 
+              {/* Estate Agent / Agency Details Card */}
+              <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                    Estate Agent / Agency Details
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditForm({
+                        name: client.name || '',
+                        phone: client.phone || '',
+                        email: client.email || '',
+                        propertyAddress: client.address || '',
+                        postcode: client.postcode || '',
+                        clientType: apiClient?.clientType || 'INDIVIDUAL',
+                        clientCompanyName: apiClient?.clientCompanyName || '',
+                        clientCompanyNumber: apiClient?.clientCompanyNumber || '',
+                        clientCompanyAddress: apiClient?.clientCompanyAddress || '',
+                        agentCompanyName: client.agentCompanyName || '',
+                        estateAgentName: client.estateAgentName || '',
+                        estateAgentPhone: client.estateAgentPhone || '',
+                        estateAgentEmail: client.estateAgentEmail || '',
+                        additionalClients: Array.isArray(apiClient?.additionalClients) ? apiClient.additionalClients : [],
+                      });
+                      setEditDetailsOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-[11px] font-bold border border-slate-200 cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>{client.agentCompanyName || client.estateAgentName ? 'Edit Agent' : 'Add Agent'}</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70">
+                    <div className="text-[11px] text-slate-500">Agent Company Name</div>
+                    <div className="font-bold text-slate-900 mt-0.5">{client.agentCompanyName || '—'}</div>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70">
+                    <div className="text-[11px] text-slate-500">Agent Contact Name</div>
+                    <div className="font-bold text-slate-900 mt-0.5">{client.estateAgentName || '—'}</div>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70">
+                    <div className="text-[11px] text-slate-500">Agent Phone</div>
+                    <div className="font-bold text-slate-900 mt-0.5">{client.estateAgentPhone || '—'}</div>
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70">
+                    <div className="text-[11px] text-slate-500">Agent Email</div>
+                    <div className="font-bold text-slate-900 mt-0.5">{client.estateAgentEmail || '—'}</div>
+                  </div>
+                </div>
+              </div>
+
               {/* Client Summary Information */}
               <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
                 <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
@@ -2201,6 +2266,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     clientCompanyName: editForm.clientCompanyName || '',
                     clientCompanyNumber: editForm.clientCompanyNumber || '',
                     clientCompanyAddress: editForm.clientCompanyAddress || '',
+                    agentCompanyName: editForm.agentCompanyName || '',
+                    estateAgentName: editForm.estateAgentName || '',
+                    estateAgentPhone: editForm.estateAgentPhone || '',
+                    estateAgentEmail: editForm.estateAgentEmail || '',
                     additionalClients: (editForm.additionalClients || []).filter((a) => a?.name?.trim()),
                     leadId: lead?.dbId || lead?.id || undefined,
                     jobId: jobId || undefined,
@@ -2333,6 +2402,53 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     onChange={(e) => setEditForm((p) => ({ ...p, postcode: e.target.value }))}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
+                </div>
+              </div>
+
+              {/* Estate Agent / Agency Details */}
+              <div className="pt-2 border-t border-slate-200 space-y-2">
+                <span className="block font-bold text-slate-800">Estate Agent / Agency Details</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Agent Company Name</label>
+                    <input
+                      type="text"
+                      value={editForm.agentCompanyName || ''}
+                      onChange={(e) => setEditForm((p) => ({ ...p, agentCompanyName: e.target.value }))}
+                      placeholder="Enter agent company name..."
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Agent Name</label>
+                    <input
+                      type="text"
+                      value={editForm.estateAgentName || ''}
+                      onChange={(e) => setEditForm((p) => ({ ...p, estateAgentName: e.target.value }))}
+                      placeholder="Contact person name"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Agent Phone</label>
+                    <input
+                      type="text"
+                      value={editForm.estateAgentPhone || ''}
+                      onChange={(e) => setEditForm((p) => ({ ...p, estateAgentPhone: e.target.value }))}
+                      placeholder="Agent telephone"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Agent Email</label>
+                    <input
+                      type="email"
+                      value={editForm.estateAgentEmail || ''}
+                      onChange={(e) => setEditForm((p) => ({ ...p, estateAgentEmail: e.target.value }))}
+                      placeholder="agent@agency.co.uk"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
                 </div>
               </div>
 
