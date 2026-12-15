@@ -206,3 +206,12 @@ This file tracks manual testing steps for recent fixes and features.
 2. **Additional Editable Terms Fields:**
    - Log in as a **Customer** and open **Terms to Sign**.
    - Under **Client Details & Specific Concerns (Optional)**, verify you can also enter **Purchase Price**, **Rightmove / Zoopla / Property Link**, and **Vendor / Estate Agent Details**, and that they save into the signed Terms record upon signing.
+
+
+---
+
+## 16. Resend Quote as Full HTML Email
+
+1. Go to **Admin → Quotes**, find any issued quote, and click **Resend Proposal** (or open **Job File → Emails → Resend** on a `STAGE_2_QUOTE_ISSUED` row).
+2. Check the recipient inbox (including Hotmail/Outlook/Apple Mail):
+   - Verify the email is delivered with the full HTML layout (navy header, styled quote summary box, CTA button, and PDF attachment) and not as plain text.

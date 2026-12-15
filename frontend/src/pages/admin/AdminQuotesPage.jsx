@@ -961,9 +961,9 @@ export const AdminQuotesPage = () => {
     const lookupId = targetQuote?.dbId || targetQuote?.refNo || id;
     if (lookupId) {
       try {
-        await adminQuotationsAndPaymentsApi.updateQuoteStatus(lookupId, 'SENT');
+        await adminQuotationsAndPaymentsApi.resendQuote(lookupId);
       } catch (err) {
-        console.warn('Backend quote send synced locally:', err?.message || err);
+        console.warn('Backend quote resend error:', err?.message || err);
       }
     }
     addToast({
