@@ -1637,8 +1637,7 @@ export const sendInspectionWentAheadEmail = async ({
         <p>Dear ${escapeHtml(formattedClientName)},</p>
         <p><strong>The inspection went ahead and the report will be with you within 4-5 working days.</strong></p>
         <p>Property: <strong>${escapeHtml(propertyAddress || 'your property')}</strong> (${escapeHtml(jobRef || '')})<br/>
-        Survey Type: ${escapeHtml(surveyType || 'RICS Property Survey')}<br/>
-        Surveyor: ${escapeHtml(surveyorName || 'Assigned Chartered Surveyor')}</p>
+        Survey Type: ${escapeHtml(surveyType || 'RICS Property Survey')}</p>
         <div style="text-align: center; margin: 24px 0;">
           <a href="${trackUrl}" style="background: #0B1F4D; color: #ffffff; padding: 12px 26px; border-radius: 10px; font-weight: 700; text-decoration: none; display: inline-block; font-size: 13.5px;">Track Live Survey Progress &rarr;</a>
         </div>
