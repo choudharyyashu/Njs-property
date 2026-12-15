@@ -1138,8 +1138,11 @@ export const JobFilePage = () => {
                   </h4>
                   <InlineEditField
                     label="Agent Company Name"
-                    field="companyName"
-                    value={job.company?.branchName ? `${job.company.name} (${job.company.branchName})` : (job.company?.name || '')}
+                    field="estateAgentCompanyName"
+                    value={
+                      job.estateAgentCompanyName ||
+                      (job.company?.branchName ? `${job.company.name} (${job.company.branchName})` : (job.company?.name || ''))
+                    }
                     listId="job-agency-company-suggestions"
                     placeholder="Enter agent company name..."
                     onSave={handleInlineSave}
@@ -1194,11 +1197,12 @@ export const JobFilePage = () => {
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Estate Agent / Agency</h4>
                 <InlineEditField
                   label="Agent Company Name"
-                  field="agentCompanyName"
+                  field="estateAgentCompanyName"
                   value={
-                    job.agentCompany
+                    job.estateAgentCompanyName ||
+                    (job.agentCompany
                       ? (job.agentCompany.branchName ? `${job.agentCompany.name} (${job.agentCompany.branchName})` : job.agentCompany.name)
-                      : (job.company ? (job.company.branchName ? `${job.company.name} (${job.company.branchName})` : job.company.name) : '')
+                      : (job.company ? (job.company.branchName ? `${job.company.name} (${job.company.branchName})` : job.company.name) : ''))
                   }
                   listId="job-agency-company-suggestions"
                   placeholder="Enter agent company name..."

@@ -11,7 +11,6 @@ import { logActivity } from '../services/activityService.js';
 import { normalizeLeadStatus } from '../utils/jobStages.js';
 import { DASHBOARD_COUNTER_WHERE } from '../utils/dashboardDefinitions.js';
 import { formatClientPartyLabel, sanitizeAdditionalClients } from '../utils/clientParty.js';
-import { resolveOrCreateAgencyCompany } from '../utils/companyHelper.js';
 import { generateLeadReference, generateInvoiceNumber, generateTermReference } from '../utils/references.js';
 import {
   parseLsdEmailText,
@@ -1186,14 +1185,16 @@ export const getClientFile = async (req, res, next) => {
         clientCompanyName: primaryJob?.clientCompanyName || primaryLead?.clientCompanyName || '',
         clientCompanyNumber: primaryJob?.clientCompanyNumber || primaryLead?.clientCompanyNumber || '',
         clientCompanyAddress: primaryJob?.clientCompanyAddress || primaryLead?.clientCompanyAddress || '',
-        agentCompanyName:
+        estateAgentCompanyName:
+          primaryJob?.estateAgentCompanyName ||
           primaryJob?.agentCompany?.name ||
           primaryJob?.company?.name ||
+          primaryLead?.estateAgentCompanyName ||
           primaryLead?.company?.name ||
           '',
-        estateAgentName: primaryJob?.estateAgentName || '',
-        estateAgentPhone: primaryJob?.estateAgentPhone || '',
-        estateAgentEmail: primaryJob?.estateAgentEmail || '',
+        estateAgentName: primaryJob?.estateAgentName || primaryLead?.estateAgentName || '',
+        estateAgentPhone: primaryJob?.estateAgentPhone || primaryLead?.estateAgentPhone || '',
+        estateAgentEmail: primaryJob?.estateAgentEmail || primaryLead?.estateAgentEmail || '',
         additionalClients: sanitizeAdditionalClients(primaryJob?.additionalClients || primaryLead?.additionalClients || []),
         source: primaryLead?.source || leads[0]?.source || null,
         lsdFee: primaryLead?.lsdFee != null
@@ -1435,6 +1436,7 @@ export const updateClientDetails = async (req, res, next) => {
       clientCompanyName,
       clientCompanyNumber,
       clientCompanyAddress,
+      estateAgentCompanyName,
       agentCompanyName,
       estateAgentName,
       estateAgentPhone,
@@ -1474,7 +1476,12 @@ export const updateClientDetails = async (req, res, next) => {
     if (clientType !== undefined) leadUpdate.clientType = String(clientType).toUpperCase() === 'COMPANY' ? 'COMPANY' : 'INDIVIDUAL';
     if (clientCompanyName !== undefined) leadUpdate.clientCompanyName = String(clientCompanyName).trim() || null;
     if (clientCompanyNumber !== undefined) leadUpdate.clientCompanyNumber = String(clientCompanyNumber).trim() || null;
+    const resolvedAgentCompanyName = estateAgentCompanyName !== undefined ? estateAgentCompanyName : agentCompanyName;
     if (clientCompanyAddress !== undefined) leadUpdate.clientCompanyAddress = String(clientCompanyAddress).trim() || null;
+    if (resolvedAgentCompanyName !== undefined) leadUpdate.estateAgentCompanyName = String(resolvedAgentCompanyName).trim() || null;
+    if (estateAgentName !== undefined) leadUpdate.estateAgentName = String(estateAgentName).trim() || null;
+    if (estateAgentPhone !== undefined) leadUpdate.estateAgentPhone = String(estateAgentPhone).trim() || null;
+    if (estateAgentEmail !== undefined) leadUpdate.estateAgentEmail = String(estateAgentEmail).trim() || null;
     if (additionalClients !== undefined) leadUpdate.additionalClients = sanitizeAdditionalClients(additionalClients);
 
     const jobUpdate = {};
@@ -1487,6 +1494,7 @@ export const updateClientDetails = async (req, res, next) => {
     if (clientCompanyName !== undefined) jobUpdate.clientCompanyName = String(clientCompanyName).trim() || null;
     if (clientCompanyNumber !== undefined) jobUpdate.clientCompanyNumber = String(clientCompanyNumber).trim() || null;
     if (clientCompanyAddress !== undefined) jobUpdate.clientCompanyAddress = String(clientCompanyAddress).trim() || null;
+    if (resolvedAgentCompanyName !== undefined) jobUpdate.estateAgentCompanyName = String(resolvedAgentCompanyName).trim() || null;
     if (estateAgentName !== undefined) jobUpdate.estateAgentName = String(estateAgentName).trim() || null;
     if (estateAgentPhone !== undefined) jobUpdate.estateAgentPhone = String(estateAgentPhone).trim() || null;
     if (estateAgentEmail !== undefined) jobUpdate.estateAgentEmail = String(estateAgentEmail).trim() || null;
@@ -1505,17 +1513,6 @@ export const updateClientDetails = async (req, res, next) => {
     }
 
     await prisma.$transaction(async (tx) => {
-      if (agentCompanyName !== undefined) {
-        const resolvedCompanyId = await resolveOrCreateAgencyCompany(tx, agentCompanyName, {
-          name: estateAgentName,
-          phone: estateAgentPhone,
-          email: estateAgentEmail,
-        });
-        leadUpdate.companyId = resolvedCompanyId;
-        jobUpdate.agentCompanyId = resolvedCompanyId;
-        jobUpdate.companyId = resolvedCompanyId;
-      }
-
       if (leadIds.length && Object.keys(leadUpdate).length > 0) {
         await tx.lead.updateMany({ where: { id: { in: leadIds } }, data: leadUpdate });
       }

@@ -257,13 +257,16 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     clientType: existingProfile?.clientType || 'Residential Survey Client',
     status: existingProfile?.status || 'Active Client',
     agentCompanyName:
+      apiClient?.estateAgentCompanyName ||
       apiClient?.agentCompanyName ||
+      primaryJob?.estateAgentCompanyName ||
       primaryJob?.agentCompany?.name ||
       primaryJob?.company?.name ||
+      lead?.estateAgentCompanyName ||
       '',
-    estateAgentName: apiClient?.estateAgentName || primaryJob?.estateAgentName || '',
-    estateAgentPhone: apiClient?.estateAgentPhone || primaryJob?.estateAgentPhone || '',
-    estateAgentEmail: apiClient?.estateAgentEmail || primaryJob?.estateAgentEmail || '',
+    estateAgentName: apiClient?.estateAgentName || primaryJob?.estateAgentName || lead?.estateAgentName || '',
+    estateAgentPhone: apiClient?.estateAgentPhone || primaryJob?.estateAgentPhone || lead?.estateAgentPhone || '',
+    estateAgentEmail: apiClient?.estateAgentEmail || primaryJob?.estateAgentEmail || lead?.estateAgentEmail || '',
     totalSpent:
       totalSettledAmount !== null
         ? formatQuoteMoney(totalSettledAmount)
@@ -2266,7 +2269,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     clientCompanyName: editForm.clientCompanyName || '',
                     clientCompanyNumber: editForm.clientCompanyNumber || '',
                     clientCompanyAddress: editForm.clientCompanyAddress || '',
-                    agentCompanyName: editForm.agentCompanyName || '',
+                    estateAgentCompanyName: editForm.agentCompanyName || '',
                     estateAgentName: editForm.estateAgentName || '',
                     estateAgentPhone: editForm.estateAgentPhone || '',
                     estateAgentEmail: editForm.estateAgentEmail || '',

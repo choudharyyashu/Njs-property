@@ -9,7 +9,6 @@ import {
 } from '../services/emailService.js';
 import { getActiveEmailProvider, sendViaProvider } from '../services/emailProvider.js';
 import { logActivity, getTimelineForJob } from '../services/activityService.js';
-import { resolveOrCreateAgencyCompany } from '../utils/companyHelper.js';
 
 const inlinePatchSchema = z
   .object({
@@ -29,9 +28,8 @@ const inlinePatchSchema = z
     propertyId: z.union([z.number().int().positive(), z.null()]).optional(),
     contactId: z.union([z.number().int().positive(), z.null()]).optional(),
     agentCompanyId: z.union([z.number().int().positive(), z.null()]).optional(),
-    agentCompanyName: z.string().trim().max(191).nullable().optional(),
-    companyName: z.string().trim().max(191).nullable().optional(),
     agentContactId: z.union([z.number().int().positive(), z.null()]).optional(),
+    estateAgentCompanyName: z.string().trim().max(191).nullable().optional(),
     estateAgentName: z.string().trim().max(191).nullable().optional(),
     estateAgentPhone: z.string().trim().max(64).nullable().optional(),
     estateAgentEmail: z.string().trim().max(191).nullable().optional(),
@@ -266,6 +264,7 @@ export const inlineUpdateJobFile = async (req, res, next) => {
       'contactId',
       'agentCompanyId',
       'agentContactId',
+      'estateAgentCompanyName',
       'estateAgentName',
       'estateAgentPhone',
       'estateAgentEmail',
@@ -336,36 +335,6 @@ export const inlineUpdateJobFile = async (req, res, next) => {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      const contactInfo = {
-        name: payload.estateAgentName ?? existing.estateAgentName,
-        phone: payload.estateAgentPhone ?? existing.estateAgentPhone,
-        email: payload.estateAgentEmail ?? existing.estateAgentEmail,
-      };
-
-      if (payload.agentCompanyName !== undefined) {
-        const resolvedId = await resolveOrCreateAgencyCompany(tx, payload.agentCompanyName, contactInfo);
-        if (String(existing.agentCompanyId ?? '') !== String(resolvedId ?? '')) {
-          jobUpdateData.agentCompanyId = resolvedId;
-          changeDiffs.push(`agentCompanyId: '${existing.agentCompanyId ?? ''}' -> '${resolvedId ?? ''}'`);
-        }
-        if (existing.companyId == null && payload.companyId === undefined && payload.companyName === undefined && resolvedId !== null) {
-          jobUpdateData.companyId = resolvedId;
-          changeDiffs.push(`companyId: '' -> '${resolvedId}'`);
-        }
-      }
-
-      if (payload.companyName !== undefined) {
-        const resolvedId = await resolveOrCreateAgencyCompany(tx, payload.companyName, contactInfo);
-        if (String(existing.companyId ?? '') !== String(resolvedId ?? '')) {
-          jobUpdateData.companyId = resolvedId;
-          changeDiffs.push(`companyId: '${existing.companyId ?? ''}' -> '${resolvedId ?? ''}'`);
-        }
-        if (existing.agentCompanyId == null && payload.agentCompanyId === undefined && payload.agentCompanyName === undefined && resolvedId !== null) {
-          jobUpdateData.agentCompanyId = resolvedId;
-          changeDiffs.push(`agentCompanyId: '' -> '${resolvedId}'`);
-        }
-      }
-
       let jobRow = existing;
       if (Object.keys(jobUpdateData).length > 0) {
         jobRow = await tx.job.update({
