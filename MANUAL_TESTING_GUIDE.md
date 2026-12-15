@@ -140,4 +140,4 @@ This file tracks manual testing steps for recent fixes and features.
 2. **Test on Job File (`Jobs` -> open any job):**
    - Go to **`Contacts` tab -> `Estate Agent / Agency`**: click **Agent Company Name** and verify it is now a **manually editable text field** (with optional suggestions from existing companies, not a locked dropdown). Type a new company name and save, then edit **Agent Name**, **Agent Phone**, and **Agent Email**.
    - Go to **`Appointment & Access` tab -> `Agency & Parking`**: click **Agent Company Name** and verify it is also a manually editable text field.
-   - Refresh the page and verify all saved Agent Company Name and contact details remain persisted.
+   - Refresh the page and verify all saved Agent Company Name and contact details remain 
