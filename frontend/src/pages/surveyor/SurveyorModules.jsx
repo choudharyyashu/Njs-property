@@ -1461,7 +1461,32 @@ export const SurveyorUploadReportsPage = () => {
     const activeJobObj = jobs.find((j) => (j.jobNo || j.id) === selectedJob || String(j.id) === String(selectedJob)) || currentJobObj;
     const targetBackendId = activeJobObj?.dbId || activeJobObj?.id || selectedJob;
 
+    const MAX_REPORT_BYTES = 50 * 1024 * 1024;
+    const ALLOWED_EXT_RE = /\.(pdf|docx|zip)$/i;
+    const ALLOWED_MIMES = new Set([
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/zip',
+      'application/x-zip-compressed',
+    ]);
+
     for (const f of Array.from(files)) {
+      if (f.size > MAX_REPORT_BYTES) {
+        addToast({
+          type: 'error',
+          title: 'Upload Failed',
+          message: `${f.name} is too large (${(f.size / (1024 * 1024)).toFixed(1)} MB). Maximum allowed size is 50 MB.`,
+        });
+        continue;
+      }
+      if (!ALLOWED_EXT_RE.test(f.name || '') || (f.type && !ALLOWED_MIMES.has(f.type))) {
+        addToast({
+          type: 'error',
+          title: 'Upload Failed',
+          message: `Invalid report format (${f.type || f.name}). Only PDF, DOCX, or ZIP is allowed.`,
+        });
+        continue;
+      }
       const formData = new FormData();
       if (targetBackendId) {
         formData.append('jobId', String(targetBackendId));
@@ -1570,6 +1595,20 @@ export const SurveyorUploadReportsPage = () => {
 
   const handleSubmitAllQA = async () => {
     const activeJobObj = jobs.find((j) => (j.jobNo || j.id) === selectedJob || String(j.id) === String(selectedJob)) || currentJobObj;
+    const hasUploadedDoc =
+      uploadedFiles.some(
+        (f) => f.jobId === selectedJob || f.jobId === activeJobObj?.jobNo || f.jobId === activeJobObj?.id
+      ) || Boolean(activeJobObj?.reportPdfUrl);
+
+    if (!hasUploadedDoc) {
+      addToast({
+        type: 'error',
+        title: 'Report File Required',
+        message: 'Please upload a report file (PDF, DOCX, or ZIP) before submitting to QA.',
+      });
+      return;
+    }
+
     const rawEmail = activeJobObj?.customerEmail || activeJobObj?.clientEmail || activeJobObj?.email || activeJobObj?.client?.email || '';
     const targetEmail = rawEmail.toLowerCase().trim();
     const customerName = activeJobObj?.customer || activeJobObj?.client || 'Valued Client';

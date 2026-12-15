@@ -72,6 +72,7 @@ export const SurveyorDashboardPage = () => {
           slaDeadline: j.slaDeadline || null,
           reportDueDate: j.reportDueDate || null,
           reportDueDateYmd: j.reportDueDateYmd || (j.reportDueDate ? new Date(j.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) : null),
+          reportPdfUrl: j.reportPdfUrl || null,
           siteEvidence: Array.isArray(j.siteEvidence) ? j.siteEvidence : [],
           countdown: '48h SLA Target',
           propertyDetails: {
@@ -316,6 +317,14 @@ export const SurveyorDashboardPage = () => {
 
   const handleSubmitQA = () => {
     if (!primaryJob) return;
+    if (!primaryJob.reportPdfUrl) {
+      addToast({
+        type: 'error',
+        title: 'Report File Required',
+        message: 'Please upload a report file (PDF, DOCX, or ZIP) in Upload Reports before submitting for QA review.',
+      });
+      return;
+    }
     const timeStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     const surveyorName = user?.name || primaryJob?.surveyor || 'Chartered Surveyor';
     const jobRef = primaryJob?.jobNo || primaryJob?.id || 'JOB';
