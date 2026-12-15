@@ -4326,7 +4326,7 @@ export const CustomerAppointmentDetailsPage = () => {
                 <span>{currentJob.timeSlot || '10:00 AM – 13:00 PM'}</span>
               </div>
               <p className="text-[11px] text-slate-500 pt-1">
-                The surveyor conducts a meticulous 2 to 3 hour inspection including loft voids, subfloors, and grounds.
+                The surveyor conducts a meticulous 2 to 3 hour inspection including loft voids, walls, and grounds.
               </p>
             </div>
 

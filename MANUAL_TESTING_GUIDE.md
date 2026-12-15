@@ -78,3 +78,34 @@ This file tracks manual testing steps for recent fixes and features.
 3. **Test Valid Upload & QA Submission:**
    - Upload a valid `.pdf`, `.docx`, or `.zip` (`<= 50 MB`).
    - Confirm it appears under `PENDING QA DOCUMENTS (1)`, then click **Submit to QA (Stage 9)** — now it submits cleanly.
+
+---
+
+## 6. Surveyor Portal — Assigned Name, Notes for Surveyor & Fee Quoted
+
+### What Changed
+- **Assigned Surveyor Name (`dto.js`, `surveyorJobsController.js`):** Included `surveyor: { id, name }` in Surveyor job responses so assigned jobs show the surveyor's real name instead of `Pending Allocation`.
+- **Notes for Surveyor (`dto.js`, `surveyorJobsController.js`, `surveyJobsController.js`, `SurveyorModules.jsx`, `SurveyorDashboardPage.jsx`):** Returned `jobNotes`, `specialInstructions`, and `clientAccessNote` to the Surveyor Portal and displayed them in **Field Dashboard** and **My Jobs → View Job & Site Access** (removing the hardcoded demo text).
+- **Fee Quoted (`dto.js`, `surveyorJobsController.js`, `SurveyorModules.jsx`, `SurveyorDashboardPage.jsx`):** Returned `quotedFee` (latest quote total) and displayed **`Fee Quoted: £X.XX`** on Surveyor job cards, `View Job` modal, and `Field Dashboard`.
+
+### Manual Test Steps
+1. **Assigned Surveyor Name:**
+   - Log in as **Surveyor** → **My Jobs** → click **View Job & Site Access**.
+   - Confirm **Assigned Lead Surveyor** shows the surveyor's real name (e.g. `Aashi`), **not** `Pending Allocation`.
+2. **Notes for Surveyor:**
+   - As **Admin**, open a job (`/admin/jobs/:id`) → **Notes** tab → add a note (e.g. `"Please check loft insulation"`).
+   - As **Surveyor**, open **Field Dashboard** and **My Jobs → View Job & Site Access** → confirm **Notes for Surveyor** displays that note.
+3. **Fee Quoted:**
+   - Confirm **`Fee Quoted: £X.XX`** displays on the Surveyor's **My Jobs** card, **View Job & Site Access** modal, and **Field Dashboard**.
+
+---
+
+## 7. Customer Portal — Appointment Details Wording (`subfloors` → `walls`)
+
+### What Changed
+- Updated `frontend/src/pages/customer/CustomerModules.jsx` (`CustomerAppointmentDetailsPage`) from `"including loft voids, subfloors, and grounds."` to `"including loft voids, walls, and grounds."`.
+
+### Manual Test Steps
+1. Log in as a **Customer** and open **Appointment Details** (`/customer/appointment-details`).
+2. Under **Confirmed Time Slot**, confirm the text reads:
+   `The surveyor conducts a meticulous 2 to 3 hour inspection including loft voids, walls, and grounds.`

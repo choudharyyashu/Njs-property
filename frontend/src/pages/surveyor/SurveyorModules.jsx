@@ -790,7 +790,7 @@ export const SurveyorJobsPage = () => {
             Surveyor Privacy Shield Active
           </span>
           <p className="text-slate-600">
-            Client billing, invoice payment settlements, quote fee totals, and signed terms timestamps are strictly restricted to central management.
+            Client billing, invoice payment settlements, and signed terms timestamps are strictly restricted to central management.
           </p>
         </div>
       </div>
@@ -864,6 +864,11 @@ export const SurveyorJobsPage = () => {
             <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-slate-500">Client: <strong>{j.customer || j.client}</strong></span>
+                {j.quotedFee != null && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-bold">
+                    Fee Quoted: £{Number(j.quotedFee).toFixed(2)}
+                  </span>
+                )}
                 {j.reportDueDateYmd && (
                   <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold">
                     Report Due:{' '}
@@ -925,7 +930,7 @@ export const SurveyorJobsPage = () => {
               <div>
                 <span className="font-bold block text-[#0B1F4D]">Surveyor Privacy Shield Enforced</span>
                 <p className="text-slate-600 mt-0.5">
-                  Client quotation pricing, card payments, BACS bank transfers, VAT invoices, and signed terms timestamps are strictly restricted to Central Administration.
+                  Card payments, BACS bank transfers, VAT invoices, and signed terms timestamps are strictly restricted to Central Administration.
                 </p>
               </div>
             </div>
@@ -940,7 +945,12 @@ export const SurveyorJobsPage = () => {
                   {viewingJob.surveyType || viewingJob.type || 'RICS Level 2 Home Survey'}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                {viewingJob.quotedFee != null && (
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-200">
+                    Fee Quoted: £{Number(viewingJob.quotedFee).toFixed(2)}
+                  </span>
+                )}
                 <span className={`px-3 py-1 rounded-full text-xs font-bold ${
                   viewingJob.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-[#0B1F4D]'
                 }`}>
@@ -1011,6 +1021,44 @@ export const SurveyorJobsPage = () => {
               <p className="text-xs font-medium text-slate-800 leading-relaxed bg-white/80 p-3 rounded-xl border border-amber-200/60">
                 {viewingJob.accessInstructions || viewingJob.keyCollectionDetails || viewingJob.accessNotes || viewingJob.propertyDetails?.accessDetails || 'No access details recorded'}
               </p>
+            </div>
+
+            {/* Notes for Surveyor */}
+            <div className="p-4 bg-blue-50/70 rounded-2xl border border-blue-200/90 space-y-2">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-blue-700" />
+                <span className="text-xs font-bold uppercase tracking-wider text-blue-950">
+                  Notes for Surveyor
+                </span>
+              </div>
+              {viewingJob.specialInstructions && (
+                <p className="text-xs text-slate-800 bg-white/90 p-3 rounded-xl border border-blue-100 leading-relaxed">
+                  <strong>Special Instructions:</strong> {viewingJob.specialInstructions}
+                </p>
+              )}
+              {viewingJob.clientAccessNote && (
+                <p className="text-xs text-slate-800 bg-white/90 p-3 rounded-xl border border-blue-100 leading-relaxed">
+                  <strong>Access Note:</strong> {viewingJob.clientAccessNote}
+                </p>
+              )}
+              {Array.isArray(viewingJob.jobNotes) && viewingJob.jobNotes.length > 0 ? (
+                <div className="space-y-1.5">
+                  {viewingJob.jobNotes.map((n) => (
+                    <div key={n.id} className="text-xs text-slate-800 bg-white/90 p-3 rounded-xl border border-blue-100">
+                      <p className="leading-relaxed">{n.content}</p>
+                      <span className="text-[10px] text-slate-400">
+                        {n.authorName || 'Admin'}{n.createdAt ? ` • ${new Date(n.createdAt).toLocaleDateString('en-GB')}` : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                !viewingJob.specialInstructions && !viewingJob.clientAccessNote && (
+                  <p className="text-xs text-slate-500 bg-white/80 p-3 rounded-xl border border-blue-100">
+                    No surveyor notes recorded for this job.
+                  </p>
+                )
+              )}
             </div>
 
             {/* Client / Vendor On-Site Debrief Contact */}

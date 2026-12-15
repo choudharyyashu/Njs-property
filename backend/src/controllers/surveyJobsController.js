@@ -101,7 +101,8 @@ export const getSurveyJobs = async (req, res, next) => {
         include: {
           surveyor: { select: { id: true, name: true, email: true, phone: true, surveyorProfile: { select: { accreditation: true } } } },
           company: { select: { id: true, name: true, branchName: true, keyCollectionProtocol: true } },
-          quotes: true,
+          quotes: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' } },
+          jobNotes: { orderBy: { createdAt: 'desc' }, take: 20, include: { author: { select: { name: true } } } },
           terms: true,
           invoices: true,
         },
@@ -122,7 +123,8 @@ export const getSurveyJobs = async (req, res, next) => {
         include: {
           surveyor: { select: { id: true, name: true, email: true, phone: true, surveyorProfile: { select: { accreditation: true } } } },
           company: { select: { id: true, name: true, branchName: true, keyCollectionProtocol: true } },
-          quotes: true,
+          quotes: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' } },
+          jobNotes: { orderBy: { createdAt: 'desc' }, take: 20, include: { author: { select: { name: true } } } },
           terms: true,
           invoices: true,
         },

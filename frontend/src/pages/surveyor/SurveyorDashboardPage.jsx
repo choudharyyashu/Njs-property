@@ -73,6 +73,11 @@ export const SurveyorDashboardPage = () => {
           reportDueDate: j.reportDueDate || null,
           reportDueDateYmd: j.reportDueDateYmd || (j.reportDueDate ? new Date(j.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) : null),
           reportPdfUrl: j.reportPdfUrl || null,
+          quotedFee: j.quotedFee ?? null,
+          jobNotes: Array.isArray(j.jobNotes) ? j.jobNotes : [],
+          specialInstructions: j.specialInstructions || null,
+          clientAccessNote: j.clientAccessNote || null,
+          surveyor: j.surveyor?.name || user?.name || null,
           siteEvidence: Array.isArray(j.siteEvidence) ? j.siteEvidence : [],
           countdown: '48h SLA Target',
           propertyDetails: {
@@ -643,6 +648,11 @@ export const SurveyorDashboardPage = () => {
               <Navigation className="w-4 h-4 text-[#2563EB]" />
               <span>Open Navigation</span>
             </a>
+            {primaryJob.quotedFee != null && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold">
+                <span>Fee Quoted: £{Number(primaryJob.quotedFee).toFixed(2)}</span>
+              </span>
+            )}
             {primaryJob.reportDueDateYmd && (
               <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">
                 <Clock className="w-3.5 h-3.5 text-amber-600" />
@@ -688,15 +698,35 @@ export const SurveyorDashboardPage = () => {
             </div>
           </div>
 
-          <div className="p-4 bg-blue-50/60 rounded-2xl border border-blue-200/70 space-y-1">
+          <div className="p-4 bg-blue-50/60 rounded-2xl border border-blue-200/70 space-y-1.5">
             <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider flex items-center gap-1">
               <AlertCircle className="w-3.5 h-3.5 text-blue-600" />
-              <span>Specific Inspection Notes</span>
+              <span>Notes for Surveyor</span>
             </span>
-            <div className="font-bold text-blue-950">Damp & Roof Void Focus</div>
-            <p className="text-blue-900 text-[11px] leading-relaxed">
-              Client specifically requested electronic moisture meter readings in rear dining room skirting board.
-            </p>
+            {primaryJob.specialInstructions && (
+              <p className="text-blue-950 text-[11px] leading-relaxed font-medium">
+                {primaryJob.specialInstructions}
+              </p>
+            )}
+            {primaryJob.clientAccessNote && (
+              <p className="text-blue-900 text-[11px] leading-relaxed">
+                {primaryJob.clientAccessNote}
+              </p>
+            )}
+            {Array.isArray(primaryJob.jobNotes) && primaryJob.jobNotes.length > 0 ? (
+              <div className="space-y-1 pt-1">
+                {primaryJob.jobNotes.slice(0, 3).map((n) => (
+                  <p key={n.id} className="text-blue-900 text-[11px] leading-snug bg-white/80 px-2.5 py-1.5 rounded-lg border border-blue-100">
+                    {n.content}
+                    {n.authorName ? <span className="text-slate-400"> — {n.authorName}</span> : null}
+                  </p>
+                ))}
+              </div>
+            ) : (
+              !primaryJob.specialInstructions && !primaryJob.clientAccessNote && (
+                <p className="text-slate-500 text-[11px]">No surveyor notes recorded for this job.</p>
+              )
+            )}
           </div>
         </div>
 
