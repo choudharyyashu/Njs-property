@@ -362,6 +362,7 @@ export const AdminUsersPage = () => {
         status: 'Active',
       };
 
+      pageCacheRef.current = {};
       setUsers((prev) => [newUser, ...prev]);
       fetchUsers({ force: true });
       setIsAddModalOpen(false);
@@ -391,7 +392,7 @@ export const AdminUsersPage = () => {
       addToast({
         type: 'error',
         title: 'Account Creation Failed',
-        message: err?.message || 'Could not save user to database.',
+        message: err?.response?.data?.message || err?.message || 'Could not save user to database.',
       });
     } finally {
       setIsSubmitting(false);
@@ -421,6 +422,7 @@ export const AdminUsersPage = () => {
   const [editingUser, setEditingUser] = useState(null);
   const [editFormData, setEditFormData] = useState({
     name: '',
+    email: '',
     phone: '',
     role: 'surveyor',
     org: '',
@@ -483,6 +485,7 @@ export const AdminUsersPage = () => {
 
     setEditFormData({
       name: user.name,
+      email: user.email || '',
       phone: cleanPhone,
       role: user.role,
       org: cleanOrg,
@@ -501,28 +504,12 @@ export const AdminUsersPage = () => {
       customer: 'Customer',
     };
 
-    const targetEmail = (editingUser.email || '').toLowerCase().trim();
+    const targetEmail = (editFormData.email || editingUser.email || '').toLowerCase().trim();
     const isBlocking = editFormData.status === 'Blocked' || editFormData.status === 'Inactive' || editFormData.status?.toUpperCase()?.includes('BLOCK');
     const cleanPhone = editFormData.phone?.trim() || '';
     const cleanOrg = editFormData.org?.trim() || '';
-
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === editingUser.id || (editingUser.dbId && u.dbId === editingUser.dbId) || (targetEmail && u.email?.toLowerCase() === targetEmail)
-          ? {
-            ...u,
-            name: editFormData.name.trim(),
-            phone: cleanPhone || u.phone || '—',
-            role: editFormData.role,
-            roleLabel: roleMap[editFormData.role] || u.roleLabel,
-            org: cleanOrg || u.org,
-            status: editFormData.status,
-          }
-          : u
-      )
-    );
-
     const targetId = editingUser.dbId || editingUser.id || targetEmail;
+
     try {
       const payload = {
         name: editFormData.name.trim(),
@@ -535,17 +522,37 @@ export const AdminUsersPage = () => {
         payload.password = editFormData.password.trim();
       }
       await adminUsersAndRolesApi.updateUser(targetId, payload);
-      fetchUsers({ force: true });
+      pageCacheRef.current = {};
+      setUsers((prev) =>
+        prev.map((u) =>
+          (editingUser.dbId && u.dbId === editingUser.dbId) || u.id === editingUser.id
+            ? {
+              ...u,
+              name: editFormData.name.trim(),
+              email: targetEmail || u.email,
+              phone: cleanPhone || u.phone || '—',
+              role: editFormData.role,
+              roleLabel: roleMap[editFormData.role] || u.roleLabel,
+              org: cleanOrg || u.org,
+              status: editFormData.status,
+            }
+            : u
+        )
+      );
+      await fetchUsers({ force: true });
+      setEditingUser(null);
+      addToast({
+        type: 'success',
+        title: 'User Profile Updated',
+        message: `${editFormData.name} has been updated (${editFormData.status}).${editFormData.password ? ' Password reset successfully.' : ''}`,
+      });
     } catch (err) {
-      console.warn('Backend update error:', err?.message || err);
+      addToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: err?.response?.data?.message || err?.message || 'Could not update user.',
+      });
     }
-
-    setEditingUser(null);
-    addToast({
-      type: 'success',
-      title: 'User Profile Updated',
-      message: `${editFormData.name} has been updated (${editFormData.status}).${editFormData.password ? ' Password reset successfully.' : ''}`,
-    });
   };
 
   const handleDeleteUser = async (userOrId, maybeName, maybeEmail) => {
@@ -577,34 +584,7 @@ export const AdminUsersPage = () => {
       return;
     }
 
-    // 1. Immediately remove from local state
-    setUsers((prev) =>
-      prev.filter(
-        (u) =>
-          u.id !== userId &&
-          (!targetUser?.dbId || u.dbId !== targetUser.dbId) &&
-          (!cleanEmail || (u.email || '').toLowerCase().trim() !== cleanEmail)
-      )
-    );
-
-    try {
-      // If active session is this user, clear active session
-      const curSession = JSON.parse(localStorage.getItem('property_group_user_session') || '{}');
-      if ((curSession.email || '').toLowerCase().trim() === cleanEmail) {
-        localStorage.removeItem('property_group_user_session');
-        clearAuthToken();
-      }
-
-      window.dispatchEvent(new Event('propertygroup_jobs_updated'));
-      window.dispatchEvent(new Event('propertygroup_leads_updated'));
-      window.dispatchEvent(new Event('propertygroup_agreements_updated'));
-      window.dispatchEvent(new Event('propertygroup_users_updated'));
-      window.dispatchEvent(new Event('storage'));
-    } catch (err) {
-      console.warn('Failed to purge local user cache:', err);
-    }
-
-    // 4. Call backend API to delete from database (User and Lead)
+    // 1. Call backend API to delete from database (User and Customer Lead/Jobs if Customer)
     try {
       const apiTarget = targetUser?.dbId || cleanEmail || userId;
       await adminUsersAndRolesApi.deleteUser(apiTarget);
@@ -618,18 +598,50 @@ export const AdminUsersPage = () => {
         addToast({
           type: 'error',
           title: 'Delete Failed',
-          message: err?.message || 'Could not delete user account from database.',
+          message: err?.response?.data?.message || err?.message || 'Could not delete user account from database.',
         });
         return;
       }
     }
-    try {
-      if (cleanEmail) {
+    if (targetUser?.role === 'customer' && cleanEmail) {
+      try {
         await adminCrmAndLeadsApi.deleteLead(cleanEmail);
+      } catch (err) {
+        console.warn('Backend lead delete error:', err?.message || err);
       }
-    } catch (err) {
-      console.warn('Backend lead delete error:', err?.message || err);
     }
+
+    // 2. Clear cache and update local state (match by id/dbId, not email, in case another role shares email)
+    pageCacheRef.current = {};
+    setUsers((prev) =>
+      prev.filter((u) => {
+        if (targetUser?.dbId && u.dbId) return u.dbId !== targetUser.dbId;
+        return u.id !== userId;
+      })
+    );
+
+    try {
+      const curSession = JSON.parse(localStorage.getItem('property_group_user_session') || '{}');
+      const isSameSessionUser =
+        targetUser?.dbId && curSession.id
+          ? Number(curSession.id) === Number(targetUser.dbId)
+          : ((curSession.email || '').toLowerCase().trim() === cleanEmail &&
+            String(curSession.role || '').toLowerCase() === String(targetUser?.role || '').toLowerCase());
+      if (isSameSessionUser) {
+        localStorage.removeItem('property_group_user_session');
+        clearAuthToken();
+      }
+
+      window.dispatchEvent(new Event('propertygroup_jobs_updated'));
+      window.dispatchEvent(new Event('propertygroup_leads_updated'));
+      window.dispatchEvent(new Event('propertygroup_agreements_updated'));
+      window.dispatchEvent(new Event('propertygroup_users_updated'));
+      window.dispatchEvent(new Event('storage'));
+    } catch (err) {
+      console.warn('Failed to purge local user cache:', err);
+    }
+
+    await fetchUsers({ force: true });
 
     addToast({
       type: 'info',
@@ -1547,21 +1559,37 @@ export const AdminUsersPage = () => {
         subtitle={`Update details for ${editingUser?.name || 'user'}`}
         maxWidth="max-w-md"
         footer={
-          <>
-            <button
-              onClick={() => setEditingUser(null)}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="edit-user-form"
-              className="px-5 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#162E6E] cursor-pointer"
-            >
-              Save Changes
-            </button>
-          </>
+          <div className="flex items-center justify-between gap-2 w-full">
+            {editingUser && editingUser.email !== 'njsadmin@gmail.com' && editingUser.role !== 'super_admin' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const target = editingUser;
+                  setEditingUser(null);
+                  handleDeleteUser(target);
+                }}
+                className="px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Account</span>
+              </button>
+            ) : <span />}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setEditingUser(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="edit-user-form"
+                className="px-5 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#162E6E] cursor-pointer"
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
         }
       >
         {editingUser && (
@@ -1578,14 +1606,14 @@ export const AdminUsersPage = () => {
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Email Address</label>
+              <label className="block font-semibold text-slate-700 mb-1">Email Address *</label>
               <input
                 type="email"
-                disabled
-                value={editingUser.email}
-                className="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-slate-500 cursor-not-allowed"
+                required
+                value={editFormData.email}
+                onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 focus:border-[#2563EB]"
               />
-              <span className="text-[10px] text-slate-400 mt-0.5 block">Email cannot be changed directly.</span>
             </div>
 
             <div>

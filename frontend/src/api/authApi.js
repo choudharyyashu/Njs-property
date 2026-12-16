@@ -21,8 +21,8 @@ export const authApi = {
     return api.post('/auth/activate', { token, password });
   },
 
-  forgotPassword: async (email) => {
-    return api.post('/auth/forgot-password', { email });
+  forgotPassword: async (email, portalRole = null) => {
+    return api.post('/auth/forgot-password', { email, portalRole });
   },
 
   resetPassword: async (token, password) => {

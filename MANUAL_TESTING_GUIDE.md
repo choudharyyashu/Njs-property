@@ -215,3 +215,81 @@ This file tracks manual testing steps for recent fixes and features.
 1. Go to **Admin → Quotes**, find any issued quote, and click **Resend Proposal** (or open **Job File → Emails → Resend** on a `STAGE_2_QUOTE_ISSUED` row).
 2. Check the recipient inbox (including Hotmail/Outlook/Apple Mail):
    - Verify the email is delivered with the full HTML layout (navy header, styled quote summary box, CTA button, and PDF attachment) and not as plain text.
+
+
+---
+
+## 17. Surveyor Diary Sync with Apple Calendar (HTTPS Subscription & Real Token/ID)
+
+### What Changed
+- **Removed insecure `webcal://` & hardcoded fallbacks (`frontend/src/utils/calendarSync.js`):**
+  - Replaced `webcal://` subscription rewriting (which caused Apple iOS Calendar to display *"Insecure Connection — The connection is not secure"*) with an `https://` subscription URL resolved via `getApiBaseUrl()`.
+  - Removed hardcoded `surveyorId = 22` and `http://localhost:5000/api/v1` fallbacks; `getCalendarSubscriptionUrls` now returns empty URLs until real `surveyorId` and `feedToken` are retrieved.
+- **Verified token/ID readiness & iPhone HTTPS flow (`frontend/src/components/surveyor/SurveyorCalendarSyncModal.jsx`):**
+  - Uses the authenticated `surveyorId` and `feedToken` returned by `GET /api/v1/surveyor/my-calendar/feed-token`, disables **Copy** / **Open .ICS Diary** / **Google** / **Outlook** actions while loading, and displays an inline error if fetching the token fails.
+  - Updated the **🍎 Apple (iPhone)** tab to use **Copy Secure HTTPS URL** (for iOS *Add Subscribed Calendar* over TLS) and **Open .ICS Diary** over `https://`.
+- **Real event data & configured URLs (`backend/src/controllers/surveyor/surveyorCalendarController.js`):**
+  - Replaced `'http://localhost:5173'` fallback with `getFrontendBaseUrl()`.
+  - Removed `new Date()` fallback in `buildJobVEvent` (unscheduled jobs are skipped instead of fabricated), guarded against appointments missing a linked `job`, used `job.accessInstructions || job.keyCollectionDetails`, and returned `401` if the surveyor record does not exist.
+
+### Manual Test Steps
+1. **Verify Live Feed URL & Token Generation (Surveyor Portal):**
+   - Log in as a **Surveyor** with at least one scheduled/booked job and open **My Diary / Calendar** (`/surveyor/my-calendar`) → click **Sync Mobile Diary**.
+   - Confirm the **Your Private Calendar Feed URL** box loads a real `https://.../api/v1/surveyor/my-calendar/feed.ics?surveyorId=<realId>&token=<token>` URL (no `webcal://`, no `surveyorId=22`, and no empty `token=`).
+2. **Verify Feed Endpoint Response:**
+   - Paste that copied `https://` feed URL into a browser (or test with `curl -i`).
+   - Confirm it returns **`200 OK`** with `Content-Type: text/calendar; charset=utf-8`, starts with `BEGIN:VCALENDAR`, and contains the surveyor's real assigned inspection(s) (real date/time, address, access details, and live portal URL — no `localhost`).
+   - Test removing or altering `token` in the URL and confirm it returns **`401 Unauthorized`**.
+3. **Verify Apple Calendar Subscription on iPhone (No "Insecure Connection" Error):**
+   - In the **🍎 Apple (iPhone)** tab, tap **Copy Secure HTTPS URL**.
+   - On iPhone, open **Settings → Apps → Calendar → Calendar Accounts → Add Account → Other → Add Subscribed Calendar**, paste the **`https://`** URL, and tap **Next → Save**.
+   - Confirm there is **no** `"Insecure Connection"` alert and all scheduled inspections appear in Apple Calendar.
+4. **Verify Direct `.ICS`, Google Calendar & Outlook Tabs Still Work:**
+   - On the **Apple** tab, tap **Open .ICS Diary** and confirm the `.ics` calendar file downloads/opens cleanly.
+   - Check the **Google** tab (`Add Live Diary to Google Calendar`) and **Outlook** tab (`Download Diary (.ICS File)`) to confirm both open/download without errors.
+
+---
+
+## 18. Delete Registered Client With Active Survey Job (Client Profile)
+
+### What Changed
+- **Fixed foreign-key blockers when deleting a registered client with surveys (`backend/src/controllers/crmAndLeadsController.js`):**
+  - Updated `resolveClientTargets` to resolve `cleanEmail` from linked jobs/leads when missing, discover registered `CUSTOMER` user IDs via both `email` and `job.clientId`, and expand `leadIds` / `jobIds` to include all jobs linked by `clientId` or `leadId`.
+  - Updated `deleteClientRecord` inside `prisma.$transaction` to clear `RESTRICT` foreign-key references (`AuditLog.userId`, `Message.senderId`, `Conversation.customerId`, and `Job.clientId`) before deleting the customer `User` account.
+- **Refreshed Client Profile after deleting a survey job (`frontend/src/components/crm/ClientProfileModal.jsx`):**
+  - Cleared `clientFileCache`, reloaded `fetchClientFile(true)` (or closed when opened only by that `jobId`), and surfaced the backend error message (`err?.response?.data?.message`) if `Delete Survey Job` fails.
+
+### Manual Test Steps
+1. **Verify Deleting a Registered Client Who Has a Survey Job:**
+   - Log in as **Owner Admin** (`adminLevel = OWNER`) and open the **Client Profile** of a test client who has both a registered customer portal account (`User` with `role = CUSTOMER`), a portal message or audit entry, and an active survey job (`Job`).
+   - Click **Delete** in the Client Profile header, type `DELETE`, and click **Permanently Delete**.
+   - Confirm there is no server/foreign-key error, the client record, survey job(s), lead(s), and customer portal account are removed, and the UI refreshes cleanly.
+2. **Verify `Delete Survey Job` Inside Client Profile Updates Immediately:**
+   - Open a test client's **Client Profile**, scroll to **Job Operations & Quick Actions**, and click **Delete Survey Job**.
+   - Confirm the toast shows **Job Deleted** and the cached Client Profile immediately updates without still showing the deleted job.
+
+---
+
+## 19. Users & Access Roles — Editable/Deletable Customer Accounts & Shared Email Across Roles
+
+### What Changed
+- **Schema ([backend/prisma/schema.prisma](backend/prisma/schema.prisma)):**
+  - Replaced single-column `@unique` on `User.email` with `@@unique([email, role])` and `@@index([email])` so a `CUSTOMER` account and a `SURVEYOR` or `ADMIN` account can share the same email address (applied manually via SQL on Railway MySQL).
+- **Role-scoped Auth & User Management (`backend/src/controllers/authController.js`, `usersAndRolesController.js`, `adminSecurityController.js`, `surveyorsController.js`, `customerUserService.js`, `crmAndLeadsController.js`, `emailAutomationService.js`, `frontend/src/pages/auth/LoginPage.jsx`, `ForgotPasswordPage.jsx`, `AuthContext.jsx`, `authApi.js`):**
+  - Updated user lookup, registration, login, password reset, customer creation, admin invite, and surveyor creation to scope email uniqueness by `(email, role)`.
+  - Updated `deleteUser` to delete customer jobs, leads, conversations, messages, and audit logs cleanly inside a transaction instead of silently renaming to `deleted_...`, and updated `updateUser` to support changing `email` and creating `surveyorProfile` when switching a user to `SURVEYOR`.
+- **Users & Access Roles UI (`frontend/src/pages/admin/AdminUsersPage.jsx`):**
+  - Enabled editing **Email Address** in the **Edit Platform User** modal and added a **Delete Account** button inside Edit (alongside the row Trash button).
+  - Cleared `pageCacheRef` on edits/deletions, scoped row removal and lead cleanup by account ID/role (so deleting one role does not remove another role sharing the email), and surfaced backend errors directly.
+
+### Manual Test Steps
+1. **Apply SQL Index Change on Railway MySQL Before Testing Live DB:**
+   - Run the manual SQL commands (`DROP INDEX users_email_key ON users`, `CREATE INDEX users_email_idx ON users(email)`, `CREATE UNIQUE INDEX users_email_role_key ON users(email, role)`) directly in Railway so `(email, role)` is enforced.
+2. **Edit & Delete a Customer Account (`Users & Access Roles`):**
+   - Go to **Admin → Users & Roles**, click the **Edit (pencil)** icon on a test `Customer` account, edit the **Email Address** / details, click **Save Changes**, and verify it updates and persists after refresh.
+   - Re-open **Edit** (or click the **Trash** icon on the Customer row), click **Delete Account**, confirm deletion, and verify the Customer account is permanently removed and no longer reappears on refresh.
+3. **Create a Surveyor or Admin Using an Existing Customer's Email:**
+   - Ensure a `Customer` account exists for `test-shared@example.com`.
+   - Click **Add New User**, choose **Surveyor** (or **Admin**), enter `test-shared@example.com`, fill required fields, and submit.
+   - Confirm creation succeeds (no `"email address already exists"` error) and both the `Customer` and `Surveyor`/`Admin` rows appear with `test-shared@example.com`.
+   - Verify signing in at `/login` logs into the Customer portal while `/surveyor/login` or `/admin/login` logs into the Surveyor/Admin portal for `test-shared@example.com`.

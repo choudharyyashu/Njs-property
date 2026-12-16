@@ -868,910 +868,910 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
         {/* ================= CONTENT BODY ================= */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 bg-slate-50/40">
 
-      {/* ================================================= */ }
-{/* TAB 1: CALL & COMMUNICATION NOTES                 */ }
-{/* ================================================= */ }
-{
-  activeTab === 'calls' && (
-    <div className="space-y-4">
-      {/* Action Toolbar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <PhoneCall className="w-4 h-4 text-[#2563EB]" />
-            Call &amp; Telephone Discussion Logs
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Chronological record of inbound client queries, outbound updates, and staff notes.
-          </p>
-        </div>
+          {/* ================================================= */}
+          {/* TAB 1: CALL & COMMUNICATION NOTES                 */}
+          {/* ================================================= */}
+          {
+            activeTab === 'calls' && (
+              <div className="space-y-4">
+                {/* Action Toolbar */}
+                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between flex-wrap gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      <PhoneCall className="w-4 h-4 text-[#2563EB]" />
+                      Call &amp; Telephone Discussion Logs
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Chronological record of inbound client queries, outbound updates, and staff notes.
+                    </p>
+                  </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => {
-              setIsAddingCall(false);
-              setIsAddingNote((prev) => !prev);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>{isAddingNote ? 'Close Note' : 'Add Note (Private)'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setIsAddingNote(false);
-              setIsAddingCall((prev) => !prev);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-          >
-            <PhoneCall className="w-3.5 h-3.5" />
-            <span>{isAddingCall ? 'Close Call Form' : 'Log Call'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Form to add a simple private internal note */}
-      {isAddingNote && (
-        <form
-          onSubmit={handleCreateNote}
-          className="p-5 bg-amber-50/60 rounded-2xl border-2 border-amber-200 shadow-sm space-y-3 animate-in fade-in slide-in-from-top-3 duration-200"
-        >
-          <div className="flex items-center justify-between pb-2 border-b border-amber-200/70">
-            <span className="text-xs font-bold text-amber-950 uppercase tracking-wider flex items-center gap-2">
-              <FileText className="w-4 h-4 text-amber-700" />
-              Add Internal Note (Private — Hidden From Customer)
-            </span>
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Note Title (optional)
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. Access update / Vendor key info / Internal reminder"
-              value={noteForm.title}
-              onChange={(e) => setNoteForm((p) => ({ ...p, title: e.target.value }))}
-              className="w-full px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Internal Note *
-            </label>
-            <textarea
-              rows="3"
-              required
-              placeholder="Write a private staff note (appears on Activity Timeline, never visible to customer)..."
-              value={noteForm.body}
-              onChange={(e) => setNoteForm((p) => ({ ...p, body: e.target.value }))}
-              className="w-full p-3 bg-white border border-amber-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setIsAddingNote(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSavingNote || !noteForm.body.trim()}
-              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer disabled:opacity-50"
-            >
-              {isSavingNote ? 'Saving...' : 'Save Private Note'}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Form to log new call note */}
-      {isAddingCall && (
-        <form
-          onSubmit={handleCreateCall}
-          className="p-5 bg-white rounded-2xl border-2 border-blue-200/90 shadow-sm space-y-4 animate-in fade-in slide-in-from-top-3 duration-200"
-        >
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <span className="text-xs font-bold text-[#0B1F4D] uppercase tracking-wider flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#2563EB]" />
-              Record New Call Entry (Auto Timestamped)
-            </span>
-            <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
-              {new Date().toLocaleDateString('en-GB')} at {new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Call Direction *
-              </label>
-              <select
-                value={callForm.direction}
-                onChange={(e) => setCallForm({ ...callForm, direction: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-              >
-                <option value="Inbound">Inbound (Client called us)</option>
-                <option value="Outbound">Outbound (We phoned client)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Logged By Staff Member *
-              </label>
-              <select
-                value={callForm.staff}
-                onChange={(e) => setCallForm({ ...callForm, staff: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-              >
-                {currentAdminName ? (
-                  <option value={currentAdminName}>{currentAdminName} (Admin)</option>
-                ) : (
-                  <option value="">Select staff member</option>
-                )}
-                <option value="NJS Operations Desk">NJS Operations Desk</option>
-                <option value="Assigned Surveyor">Assigned Surveyor</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Call Duration
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. 5 mins"
-                value={callForm.duration}
-                onChange={(e) => setCallForm({ ...callForm, duration: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Subject / Reason for Call
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. Client called asking about surveyor arrival window"
-              value={callForm.subject}
-              onChange={(e) => setCallForm({ ...callForm, subject: e.target.value })}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Call Discussion Notes &amp; Client Feedback *
-            </label>
-            <textarea
-              rows="3"
-              required
-              placeholder="Detailed record of what the client said, questions raised, instructions given, and follow-up agreed..."
-              value={callForm.notes}
-              onChange={(e) => setCallForm({ ...callForm, notes: e.target.value })}
-              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setIsAddingCall(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#162E6E] shadow-sm cursor-pointer"
-            >
-              Save Call Log
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Call history list */}
-      {calls.length === 0 ? (
-        <div className="p-10 text-center bg-white rounded-2xl border border-slate-200/90">
-          <PhoneCall className="w-10 h-10 text-slate-300 mx-auto mb-2.5" />
-          <p className="text-sm font-bold text-slate-800">No telephone call notes logged yet</p>
-          <p className="text-xs text-slate-500 mt-1">
-            Click &quot;Log Call Note&quot; above to record an inbound or outbound call with {client.name}.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {calls.map((call) => (
-            <div
-              key={call.id}
-              className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-slate-300 transition-all space-y-3"
-            >
-              {/* Top Header of Call Card */}
-              <div className="flex items-center justify-between flex-wrap gap-2.5">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${call.direction === 'Inbound'
-                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200/80'
-                      : 'bg-blue-50 text-blue-800 border border-blue-200/80'
-                      }`}
-                  >
-                    {call.direction === 'Inbound' ? (
-                      <PhoneIncoming className="w-3.5 h-3.5 text-emerald-600" />
-                    ) : (
-                      <PhoneOutgoing className="w-3.5 h-3.5 text-blue-600" />
-                    )}
-                    {call.direction} Call
-                  </span>
-
-                  <span className="text-sm font-bold text-slate-900">{call.subject}</span>
-                </div>
-
-                <div className="flex items-center gap-3 text-xs text-slate-500">
-                  <span className="flex items-center gap-1.5 font-medium text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60">
-                    <Clock className="w-3.5 h-3.5 text-slate-400" />
-                    {call.timestamp}
-                  </span>
-                  <span className="font-medium bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60">
-                    Duration: {call.duration}
-                  </span>
-                  {call.dbId && (
+                  <div className="flex items-center gap-2 flex-wrap">
                     <button
                       type="button"
                       onClick={() => {
-                        setEditingCallId(call.dbId);
-                        setEditingCallText(call.notes || '');
+                        setIsAddingCall(false);
+                        setIsAddingNote((prev) => !prev);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
                     >
-                      <Pencil className="w-3 h-3" /> Edit
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Content of Note */}
-              {editingCallId === call.dbId && call.dbId ? (
-                <div className="space-y-2">
-                  <textarea
-                    rows={3}
-                    value={editingCallText}
-                    onChange={(e) => setEditingCallText(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white text-slate-800"
-                  />
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={savingCallEdit}
-                      onClick={async () => {
-                        if (!editingCallText.trim()) {
-                          addToast({ type: 'error', title: 'Note Required', message: 'Note content cannot be empty.' });
-                          return;
-                        }
-                        setSavingCallEdit(true);
-                        try {
-                          await api.patch(`/crm-and-leads/call-logs/${call.dbId}`, { summary: editingCallText.trim() });
-                          setEditingCallId(null);
-                          setEditingCallText('');
-                          addToast({ type: 'success', title: 'Note Updated', message: 'Call note changes saved.' });
-                          await fetchClientFile();
-                        } catch (err) {
-                          addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to update note.' });
-                        } finally {
-                          setSavingCallEdit(false);
-                        }
-                      }}
-                      className="px-3 py-1 rounded-lg bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-                    >
-                      {savingCallEdit ? 'Saving...' : 'Save'}
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>{isAddingNote ? 'Close Note' : 'Add Note (Private)'}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => {
-                        setEditingCallId(null);
-                        setEditingCallText('');
+                        setIsAddingNote(false);
+                        setIsAddingCall((prev) => !prev);
                       }}
-                      className="px-3 py-1 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
                     >
-                      Cancel
+                      <PhoneCall className="w-3.5 h-3.5" />
+                      <span>{isAddingCall ? 'Close Call Form' : 'Log Call'}</span>
                     </button>
                   </div>
                 </div>
-              ) : (
-                <div className="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70 text-xs text-slate-700 leading-relaxed font-normal">
-                  {call.notes}
-                </div>
-              )}
 
-              {/* Footer of Call Card */}
-              <div className="flex items-center justify-between text-xs text-slate-500 pt-1 flex-wrap gap-2">
-                <div className="flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Logged by:</span>
-                  <strong className="text-slate-800 font-semibold">{call.staff}</strong>
-                </div>
-
-                {call.tags && call.tags.length > 0 && (
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {call.tags.map((tag, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium border border-slate-200/60"
-                      >
-                        <Tag className="w-2.5 h-2.5 text-slate-400" />
-                        {tag}
+                {/* Form to add a simple private internal note */}
+                {isAddingNote && (
+                  <form
+                    onSubmit={handleCreateNote}
+                    className="p-5 bg-amber-50/60 rounded-2xl border-2 border-amber-200 shadow-sm space-y-3 animate-in fade-in slide-in-from-top-3 duration-200"
+                  >
+                    <div className="flex items-center justify-between pb-2 border-b border-amber-200/70">
+                      <span className="text-xs font-bold text-amber-950 uppercase tracking-wider flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-amber-700" />
+                        Add Internal Note (Private — Hidden From Customer)
                       </span>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Note Title (optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Access update / Vendor key info / Internal reminder"
+                        value={noteForm.title}
+                        onChange={(e) => setNoteForm((p) => ({ ...p, title: e.target.value }))}
+                        className="w-full px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Internal Note *
+                      </label>
+                      <textarea
+                        rows="3"
+                        required
+                        placeholder="Write a private staff note (appears on Activity Timeline, never visible to customer)..."
+                        value={noteForm.body}
+                        onChange={(e) => setNoteForm((p) => ({ ...p, body: e.target.value }))}
+                        className="w-full p-3 bg-white border border-amber-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingNote(false)}
+                        className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSavingNote || !noteForm.body.trim()}
+                        className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                      >
+                        {isSavingNote ? 'Saving...' : 'Save Private Note'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {/* Form to log new call note */}
+                {isAddingCall && (
+                  <form
+                    onSubmit={handleCreateCall}
+                    className="p-5 bg-white rounded-2xl border-2 border-blue-200/90 shadow-sm space-y-4 animate-in fade-in slide-in-from-top-3 duration-200"
+                  >
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                      <span className="text-xs font-bold text-[#0B1F4D] uppercase tracking-wider flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-[#2563EB]" />
+                        Record New Call Entry (Auto Timestamped)
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+                        {new Date().toLocaleDateString('en-GB')} at {new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Call Direction *
+                        </label>
+                        <select
+                          value={callForm.direction}
+                          onChange={(e) => setCallForm({ ...callForm, direction: e.target.value })}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                        >
+                          <option value="Inbound">Inbound (Client called us)</option>
+                          <option value="Outbound">Outbound (We phoned client)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Logged By Staff Member *
+                        </label>
+                        <select
+                          value={callForm.staff}
+                          onChange={(e) => setCallForm({ ...callForm, staff: e.target.value })}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                        >
+                          {currentAdminName ? (
+                            <option value={currentAdminName}>{currentAdminName} (Admin)</option>
+                          ) : (
+                            <option value="">Select staff member</option>
+                          )}
+                          <option value="NJS Operations Desk">NJS Operations Desk</option>
+                          <option value="Assigned Surveyor">Assigned Surveyor</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Call Duration
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 5 mins"
+                          value={callForm.duration}
+                          onChange={(e) => setCallForm({ ...callForm, duration: e.target.value })}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Subject / Reason for Call
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Client called asking about surveyor arrival window"
+                        value={callForm.subject}
+                        onChange={(e) => setCallForm({ ...callForm, subject: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Call Discussion Notes &amp; Client Feedback *
+                      </label>
+                      <textarea
+                        rows="3"
+                        required
+                        placeholder="Detailed record of what the client said, questions raised, instructions given, and follow-up agreed..."
+                        value={callForm.notes}
+                        onChange={(e) => setCallForm({ ...callForm, notes: e.target.value })}
+                        className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                      />
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingCall(false)}
+                        className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-5 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#162E6E] shadow-sm cursor-pointer"
+                      >
+                        Save Call Log
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {/* Call history list */}
+                {calls.length === 0 ? (
+                  <div className="p-10 text-center bg-white rounded-2xl border border-slate-200/90">
+                    <PhoneCall className="w-10 h-10 text-slate-300 mx-auto mb-2.5" />
+                    <p className="text-sm font-bold text-slate-800">No telephone call notes logged yet</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Click &quot;Log Call Note&quot; above to record an inbound or outbound call with {client.name}.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {calls.map((call) => (
+                      <div
+                        key={call.id}
+                        className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:border-slate-300 transition-all space-y-3"
+                      >
+                        {/* Top Header of Call Card */}
+                        <div className="flex items-center justify-between flex-wrap gap-2.5">
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${call.direction === 'Inbound'
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200/80'
+                                : 'bg-blue-50 text-blue-800 border border-blue-200/80'
+                                }`}
+                            >
+                              {call.direction === 'Inbound' ? (
+                                <PhoneIncoming className="w-3.5 h-3.5 text-emerald-600" />
+                              ) : (
+                                <PhoneOutgoing className="w-3.5 h-3.5 text-blue-600" />
+                              )}
+                              {call.direction} Call
+                            </span>
+
+                            <span className="text-sm font-bold text-slate-900">{call.subject}</span>
+                          </div>
+
+                          <div className="flex items-center gap-3 text-xs text-slate-500">
+                            <span className="flex items-center gap-1.5 font-medium text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60">
+                              <Clock className="w-3.5 h-3.5 text-slate-400" />
+                              {call.timestamp}
+                            </span>
+                            <span className="font-medium bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60">
+                              Duration: {call.duration}
+                            </span>
+                            {call.dbId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCallId(call.dbId);
+                                  setEditingCallText(call.notes || '');
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" /> Edit
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Content of Note */}
+                        {editingCallId === call.dbId && call.dbId ? (
+                          <div className="space-y-2">
+                            <textarea
+                              rows={3}
+                              value={editingCallText}
+                              onChange={(e) => setEditingCallText(e.target.value)}
+                              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white text-slate-800"
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={savingCallEdit}
+                                onClick={async () => {
+                                  if (!editingCallText.trim()) {
+                                    addToast({ type: 'error', title: 'Note Required', message: 'Note content cannot be empty.' });
+                                    return;
+                                  }
+                                  setSavingCallEdit(true);
+                                  try {
+                                    await api.patch(`/crm-and-leads/call-logs/${call.dbId}`, { summary: editingCallText.trim() });
+                                    setEditingCallId(null);
+                                    setEditingCallText('');
+                                    addToast({ type: 'success', title: 'Note Updated', message: 'Call note changes saved.' });
+                                    await fetchClientFile();
+                                  } catch (err) {
+                                    addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to update note.' });
+                                  } finally {
+                                    setSavingCallEdit(false);
+                                  }
+                                }}
+                                className="px-3 py-1 rounded-lg bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                              >
+                                {savingCallEdit ? 'Saving...' : 'Save'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCallId(null);
+                                  setEditingCallText('');
+                                }}
+                                className="px-3 py-1 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70 text-xs text-slate-700 leading-relaxed font-normal">
+                            {call.notes}
+                          </div>
+                        )}
+
+                        {/* Footer of Call Card */}
+                        <div className="flex items-center justify-between text-xs text-slate-500 pt-1 flex-wrap gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <User className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Logged by:</span>
+                            <strong className="text-slate-800 font-semibold">{call.staff}</strong>
+                          </div>
+
+                          {call.tags && call.tags.length > 0 && (
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {call.tags.map((tag, idx) => (
+                                <span
+                                  key={idx}
+                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium border border-slate-200/60"
+                                >
+                                  <Tag className="w-2.5 h-2.5 text-slate-400" />
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     ))}
                   </div>
                 )}
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
+            )
+          }
 
-{/* ================================================= */ }
-{/* TAB 2: DEDICATED COMPLAINTS REGISTER              */ }
-{/* ================================================= */ }
-{
-  activeTab === 'complaints' && (
-    <div className="space-y-4">
-      {/* Action Toolbar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-rose-600" />
-            Dedicated Client Complaints &amp; Escalations Log
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Formal record of client grievances, delay disputes, surveyor conduct, and resolution outcomes.
-          </p>
-        </div>
-
-        <button
-          onClick={() => setIsAddingComplaint(!isAddingComplaint)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>{isAddingComplaint ? 'Close Form' : 'Log New Complaint'}</span>
-        </button>
-      </div>
-
-      {/* Form to log complaint */}
-      {isAddingComplaint && (
-        <form
-          onSubmit={handleCreateComplaint}
-          className="p-5 bg-white rounded-2xl border-2 border-rose-200 shadow-sm space-y-4 animate-in fade-in slide-in-from-top-3 duration-200"
-        >
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <span className="text-xs font-bold text-rose-900 uppercase tracking-wider flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-rose-600" />
-              Register Formal Customer Complaint
-            </span>
-            <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
-              {new Date().toLocaleDateString('en-GB')} at {new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Complaint Category *
-              </label>
-              <select
-                value={complaintForm.category}
-                onChange={(e) => setComplaintForm({ ...complaintForm, category: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
-              >
-                <option value="Report Delivery Delay">Report Delivery Delay</option>
-                <option value="Valuation Discrepancy">Valuation Discrepancy</option>
-                <option value="Surveyor Punctuality / Conduct">Surveyor Punctuality / Conduct</option>
-                <option value="Booking Reschedule">Booking Reschedule</option>
-                <option value="Quote Pricing Query">Quote Pricing Query</option>
-                <option value="Access & Key Problem">Access &amp; Key Problem</option>
-                <option value="General Dissatisfaction">General Dissatisfaction</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Severity Level *
-              </label>
-              <select
-                value={complaintForm.severity}
-                onChange={(e) => setComplaintForm({ ...complaintForm, severity: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
-              >
-                <option value="Low">Low (Informational query)</option>
-                <option value="Medium">Medium (Discontent / Delay)</option>
-                <option value="High">High (Threatening cancellation / legal)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Assigned Handler *
-              </label>
-              <select
-                value={complaintForm.assignedTo}
-                onChange={(e) => setComplaintForm({ ...complaintForm, assignedTo: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
-              >
-                {currentAdminName ? (
-                  <option value={currentAdminName}>{currentAdminName} (Admin Lead)</option>
-                ) : (
-                  <option value="">Select handler</option>
-                )}
-                <option value="NJS Operations Desk">NJS Operations Desk</option>
-                <option value="Assigned Surveyor">Assigned Surveyor</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Complaint Headline / Summary
-            </label>
-            <input
-              type="text"
-              placeholder="Brief headline e.g. Inspection slot moved without 24hr prior notice"
-              value={complaintForm.subject}
-              onChange={(e) => setComplaintForm({ ...complaintForm, subject: e.target.value })}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Full Complaint Details (What the client said) *
-            </label>
-            <textarea
-              rows="3"
-              required
-              placeholder="State exact grievances raised by the customer, time issues, or report accuracy disputes..."
-              value={complaintForm.description}
-              onChange={(e) => setComplaintForm({ ...complaintForm, description: e.target.value })}
-              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setIsAddingComplaint(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 shadow-sm cursor-pointer"
-            >
-              Register Complaint
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Complaints List */}
-      {complaints.length === 0 ? (
-        <div className="p-10 text-center bg-white rounded-2xl border border-slate-200/90">
-          <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2.5" />
-          <p className="text-sm font-bold text-slate-800">Clean Service Record</p>
-          <p className="text-xs text-slate-500 mt-1">
-            No customer complaints or service disputes have been registered for {client.name}.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3.5">
-          {complaints.map((c) => (
-            <div
-              key={c.id}
-              className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3 hover:border-slate-300 transition-all"
-            >
-              {/* Top Bar of Complaint Card */}
-              <div className="flex items-center justify-between flex-wrap gap-2.5">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <span className="font-mono font-bold text-xs text-[#0B1F4D] bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/70">
-                    {c.id}
-                  </span>
-
-                  <span className="text-sm font-bold text-slate-900">{c.category}</span>
-
-                  {/* Severity badge */}
-                  <span
-                    className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${c.severity === 'High'
-                      ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                      : c.severity === 'Medium'
-                        ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                        : 'bg-blue-100 text-blue-800 border border-blue-200'
-                      }`}
-                  >
-                    {c.severity} Severity
-                  </span>
-                </div>
-
-                {/* Status badge */}
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${c.status === 'Resolved'
-                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                      : c.status === 'Under Investigation'
-                        ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                        : 'bg-rose-50 text-rose-800 border border-rose-200'
-                      }`}
-                  >
-                    {c.status === 'Resolved' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
-                    {c.status}
-                  </span>
-                </div>
-              </div>
-
-              {/* Complaint narrative */}
-              <div className="bg-rose-50/40 p-3.5 rounded-xl border border-rose-100/80 text-xs text-slate-800 leading-relaxed">
-                <div className="text-xs font-bold text-rose-950 mb-1">{c.subject}</div>
-                <p className="text-slate-700">{c.description}</p>
-              </div>
-
-              {/* Resolution details if resolved */}
-              {c.status === 'Resolved' && c.resolutionNotes && (
-                <div className="bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-200/70 text-xs space-y-1.5">
-                  <div className="flex items-center justify-between font-bold text-emerald-950 text-xs">
-                    <span className="flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                      Official Resolution Outcome:
-                    </span>
-                    <span className="font-mono text-slate-500 font-normal text-[11px]">{c.resolvedAt}</span>
+          {/* ================================================= */}
+          {/* TAB 2: DEDICATED COMPLAINTS REGISTER              */}
+          {/* ================================================= */}
+          {
+            activeTab === 'complaints' && (
+              <div className="space-y-4">
+                {/* Action Toolbar */}
+                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between flex-wrap gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      <ShieldAlert className="w-4 h-4 text-rose-600" />
+                      Dedicated Client Complaints &amp; Escalations Log
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Formal record of client grievances, delay disputes, surveyor conduct, and resolution outcomes.
+                    </p>
                   </div>
-                  <p className="text-slate-700 leading-relaxed">{c.resolutionNotes}</p>
-                </div>
-              )}
 
-              {/* Action to resolve if open */}
-              {c.status !== 'Resolved' && (
-                <div className="pt-1">
-                  {resolvingComplaintId === c.id ? (
-                    <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
-                      <label className="block text-xs font-bold text-slate-800">
-                        Enter Resolution Summary &amp; Corrective Action Taken *
+                  <button
+                    onClick={() => setIsAddingComplaint(!isAddingComplaint)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isAddingComplaint ? 'Close Form' : 'Log New Complaint'}</span>
+                  </button>
+                </div>
+
+                {/* Form to log complaint */}
+                {isAddingComplaint && (
+                  <form
+                    onSubmit={handleCreateComplaint}
+                    className="p-5 bg-white rounded-2xl border-2 border-rose-200 shadow-sm space-y-4 animate-in fade-in slide-in-from-top-3 duration-200"
+                  >
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                      <span className="text-xs font-bold text-rose-900 uppercase tracking-wider flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 text-rose-600" />
+                        Register Formal Customer Complaint
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+                        {new Date().toLocaleDateString('en-GB')} at {new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Complaint Category *
+                        </label>
+                        <select
+                          value={complaintForm.category}
+                          onChange={(e) => setComplaintForm({ ...complaintForm, category: e.target.value })}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                        >
+                          <option value="Report Delivery Delay">Report Delivery Delay</option>
+                          <option value="Valuation Discrepancy">Valuation Discrepancy</option>
+                          <option value="Surveyor Punctuality / Conduct">Surveyor Punctuality / Conduct</option>
+                          <option value="Booking Reschedule">Booking Reschedule</option>
+                          <option value="Quote Pricing Query">Quote Pricing Query</option>
+                          <option value="Access & Key Problem">Access &amp; Key Problem</option>
+                          <option value="General Dissatisfaction">General Dissatisfaction</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Severity Level *
+                        </label>
+                        <select
+                          value={complaintForm.severity}
+                          onChange={(e) => setComplaintForm({ ...complaintForm, severity: e.target.value })}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                        >
+                          <option value="Low">Low (Informational query)</option>
+                          <option value="Medium">Medium (Discontent / Delay)</option>
+                          <option value="High">High (Threatening cancellation / legal)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Assigned Handler *
+                        </label>
+                        <select
+                          value={complaintForm.assignedTo}
+                          onChange={(e) => setComplaintForm({ ...complaintForm, assignedTo: e.target.value })}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                        >
+                          {currentAdminName ? (
+                            <option value={currentAdminName}>{currentAdminName} (Admin Lead)</option>
+                          ) : (
+                            <option value="">Select handler</option>
+                          )}
+                          <option value="NJS Operations Desk">NJS Operations Desk</option>
+                          <option value="Assigned Surveyor">Assigned Surveyor</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Complaint Headline / Summary
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Brief headline e.g. Inspection slot moved without 24hr prior notice"
+                        value={complaintForm.subject}
+                        onChange={(e) => setComplaintForm({ ...complaintForm, subject: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Full Complaint Details (What the client said) *
                       </label>
                       <textarea
-                        rows="2"
-                        placeholder="Explain how the grievance was resolved with the client (e.g. issued revised report, discount extended, apology call made)..."
-                        value={resolutionText}
-                        onChange={(e) => setResolutionText(e.target.value)}
-                        className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                        rows="3"
+                        required
+                        placeholder="State exact grievances raised by the customer, time issues, or report accuracy disputes..."
+                        value={complaintForm.description}
+                        onChange={(e) => setComplaintForm({ ...complaintForm, description: e.target.value })}
+                        className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/30"
                       />
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setResolvingComplaintId(null)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleResolveComplaint(c.id)}
-                          className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer shadow-xs"
-                        >
-                          Confirm Resolution
-                        </button>
-                      </div>
                     </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setResolvingComplaintId(c.id);
-                        setResolutionText('');
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 text-xs font-bold transition-colors cursor-pointer border border-slate-200/80"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Mark as Resolved</span>
-                    </button>
-                  )}
-                </div>
-              )}
 
-              {/* Footer Info */}
-              <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
-                <span>
-                  Logged on: <strong className="text-slate-700 font-mono">{c.loggedAt}</strong>
-                </span>
-                <span>
-                  Assigned to: <strong className="text-slate-700">{c.assignedTo}</strong>
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-{/* ================================================= */ }
-{/* TAB 3: OVERVIEW & SURVEYS                         */ }
-{/* ================================================= */ }
-{
-  activeTab === 'overview' && (() => {
-    const latestQuote = apiQuotes[0] || null;
-    const latestQuoteTotal = latestQuote?.totalAmount ?? null;
-    const primarySurveyType = primaryJob?.serviceType || primaryLead?.serviceType || primaryLead?.enquiry || latestQuote?.serviceType || 'Survey Instruction';
-    const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB') : '—');
-    const latestNoteText = primaryJob?.accessNotes || calls[0]?.notes || 'No booking notes recorded yet.';
-    return (
-      <div className="space-y-4">
-        {/* SurveyBooker-style Top Summary Banner */}
-        <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <h3 className="text-lg font-extrabold text-[#0B1F4D]">
-              {primarySurveyType} — {latestQuoteTotal != null && !Number.isNaN(Number(latestQuoteTotal)) ? `£${Number(latestQuoteTotal).toFixed(2)}` : 'Pending Quote'}
-            </h3>
-            <div className="text-xs text-slate-600">
-              <span className="font-semibold text-slate-800">Main customer:</span> {client.name || '—'}
-            </div>
-            <div className="text-xs text-slate-600">
-              <span className="font-semibold text-slate-800">Job address:</span> {client.address || 'No property address recorded'}
-            </div>
-          </div>
-          <div className="text-xs text-right space-y-0.5 text-slate-600 font-mono">
-            <div><span className="text-slate-400">Client ID:</span> <strong className="text-slate-800">{client.id}</strong></div>
-            <div><span className="text-slate-400">Job Ref:</span> <strong className="text-slate-800">{primaryJob?.reference || (primaryJob ? `JOB-${primaryJob.id}` : '—')}</strong></div>
-            <div><span className="text-slate-400">Source:</span> <strong className="text-slate-800">{primaryLead?.source || 'Direct'}</strong></div>
-          </div>
-        </div>
-
-        {/* Row 1: What's Next? + Key statuses */}
-        <div id="sb-whats-next" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between gap-2">
-                <span className="text-xs font-bold tracking-wide">What&apos;s Next?</span>
-                <div className="flex items-center gap-1.5">
-                  {primaryJob && (
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
-                      className="px-2.5 py-1 rounded-lg bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-[11px] font-bold cursor-pointer"
-                    >
-                      Open Job Workspace
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="p-4 space-y-3 text-xs text-slate-700">
-                <div>
-                  <span className="font-bold text-slate-900">Survey stage:</span>{' '}
-                  <span className="px-2 py-0.5 rounded bg-slate-100 font-semibold text-[#0B1F4D]">
-                    {primaryJob?.stage || primaryLead?.status || 'Quote / Enquiry'}
-                  </span>
-                </div>
-                <p className="text-slate-600 leading-relaxed">
-                  Review client details, dispatch quotation or terms, record payment, and allocate an accredited surveyor to progress this instruction.
-                </p>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('quotes')}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer"
-                  >
-                    View Quotes ({apiQuotes.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('documents')}
-                    className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs cursor-pointer"
-                  >
-                    Docs &amp; Terms
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('calls')}
-                    className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs cursor-pointer"
-                  >
-                    Log Call / Note
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 overflow-hidden">
-              <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">
-                  Key statuses
-                </div>
-                <div className="p-4 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Current Stage:</span>
-                    <strong className="text-slate-900">{primaryJob?.stage || primaryLead?.status || '—'}</strong>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Latest Quote:</span>
-                    <strong className="font-mono text-slate-900">
-                      {latestQuote ? `${latestQuote.reference || `QUO-${latestQuote.id}`} (${formatQuoteMoney(parseQuoteAmount(latestQuote))})` : '—'}
-                    </strong>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Total Settled:</span>
-                    <strong className="font-mono text-emerald-700">{client.totalSpent || '—'}</strong>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Communication:</span>
-                    <strong className="text-slate-900">{calls.length} calls, {apiMessages.length} msgs</strong>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Complaints:</span>
-                    <strong className={openComplaintsCount > 0 ? 'text-rose-600' : 'text-emerald-600'}>
-                      {openComplaintsCount} active ({complaints.length} total)
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* LSD Enquiry Cost vs LSD Estimate vs Actual Survey Quotation */}
-            {(() => {
-              const lsdLead = apiLeads.find(
-                (l) => l.source === 'Local Surveyors Direct' || String(l.source || '').toUpperCase() === 'LSD' || l.lsdFee != null
-              );
-              const rawLsdFee = clientFile?.client?.lsdFee ?? lsdLead?.lsdFee ?? lead?.lsdFee ?? null;
-              const rawLsdEstimate =
-                clientFile?.client?.lsdEstimate ??
-                lsdLead?.sourceData?.lsdEstimate ??
-                lsdLead?.sourceData?.lsdEstimate2 ??
-                lead?.sourceData?.lsdEstimate ??
-                null;
-              if (!lsdLead && rawLsdFee == null && rawLsdEstimate == null) return null;
-
-              return (
-                <div className="p-4 bg-amber-50/70 rounded-xl border border-amber-200/90">
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[11px] font-black uppercase tracking-wider text-amber-900">
-                      Local Surveyors Direct (LSD) Cost &amp; Quotation Breakdown
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950 text-[10px] font-bold">LSD Enquiry</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <div className="p-2.5 bg-white rounded-lg border border-amber-200/70">
-                      <div className="text-[10px] font-bold uppercase text-slate-400">LSD Enquiry Cost</div>
-                      <div className="text-sm font-black font-mono text-amber-900 mt-0.5">
-                        {rawLsdFee != null && !Number.isNaN(Number(rawLsdFee)) ? `£${Number(rawLsdFee).toFixed(2)}` : 'Not recorded'}
-                      </div>
-                    </div>
-                    <div className="p-2.5 bg-white rounded-lg border border-amber-200/70">
-                      <div className="text-[10px] font-bold uppercase text-slate-400">LSD Estimate</div>
-                      <div className="text-sm font-black font-mono text-slate-800 mt-0.5">
-                        {rawLsdEstimate != null && !Number.isNaN(Number(rawLsdEstimate)) ? `£${Number(rawLsdEstimate).toFixed(2)}` : '—'}
-                      </div>
-                    </div>
-                    <div className="p-2.5 bg-white rounded-lg border border-amber-200/70">
-                      <div className="text-[10px] font-bold uppercase text-slate-400">Actual Survey Quotation</div>
-                      <div className="text-sm font-black font-mono text-emerald-700 mt-0.5">
-                        {latestQuoteTotal != null && !Number.isNaN(Number(latestQuoteTotal))
-                          ? `£${Number(latestQuoteTotal).toFixed(2)} inc. VAT`
-                          : 'Pending Quote'}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Row 2: Contacts + Quote Side-by-Side */}
-            <div id="sb-contacts" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
-                    <span className="text-xs font-bold tracking-wide">Contacts</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditForm({
-                          name: client.name || '',
-                          phone: client.phone || '',
-                          email: client.email || '',
-                          propertyAddress: client.address || '',
-                          postcode: client.postcode || '',
-                          clientType: apiClient?.clientType || 'INDIVIDUAL',
-                          clientCompanyName: apiClient?.clientCompanyName || '',
-                          clientCompanyNumber: apiClient?.clientCompanyNumber || '',
-                          clientCompanyAddress: apiClient?.clientCompanyAddress || '',
-                          agentCompanyName: client.agentCompanyName || '',
-                          estateAgentName: client.estateAgentName || '',
-                          estateAgentPhone: client.estateAgentPhone || '',
-                          estateAgentEmail: client.estateAgentEmail || '',
-                          additionalClients: Array.isArray(apiClient?.additionalClients) ? apiClient.additionalClients : [],
-                        });
-                        setEditDetailsOpen(true);
-                      }}
-                      className="px-2 py-0.5 rounded bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
-                    >
-                      Edit / Add
-                    </button>
-                  </div>
-                  <div className="p-4 space-y-1.5 text-xs text-slate-700">
-                    <div><span className="font-semibold text-slate-900">Name:</span> {client.name || '—'}</div>
-                    <div><span className="font-semibold text-slate-900">Number:</span> {client.phone || '—'}</div>
-                    <div><span className="font-semibold text-slate-900">Email:</span> <span className="font-mono">{client.email || '—'}</span></div>
-                    <div><span className="font-semibold text-slate-900">Client Type:</span> {client.clientType || 'Individual'}</div>
-                    {client.clientCompanyName && (
-                      <div><span className="font-semibold text-slate-900">Company:</span> {client.clientCompanyName}</div>
-                    )}
-                    <div><span className="font-semibold text-slate-900">Home Address:</span> {client.homeAddress ? `${client.homeAddress}${client.homePostcode ? `, ${client.homePostcode}` : ''}` : '—'}</div>
-                    <div><span className="font-semibold text-slate-900">Survey Address:</span> {client.address || '—'}</div>
-                    {Array.isArray(client.additionalClients) && client.additionalClients.length > 0 && (
-                      <div>
-                        <span className="font-semibold text-slate-900">Additional Clients:</span>{' '}
-                        {client.additionalClients.map((a) => a.name).join(', ')}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
-                  <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
-                      <span className="text-xs font-bold tracking-wide">Quote</span>
+                    <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                       <button
                         type="button"
-                        onClick={() => setActiveTab('quotes')}
-                        className="text-[11px] font-bold underline cursor-pointer"
+                        onClick={() => setIsAddingComplaint(false)}
+                        className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
                       >
-                        View all ({apiQuotes.length})
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 shadow-sm cursor-pointer"
+                      >
+                        Register Complaint
                       </button>
                     </div>
-                    <div className="p-4 text-xs">
-                      <table className="w-full text-left">
-                        <thead>
-                          <tr className="border-b border-slate-200 text-slate-500 text-[11px]">
-                            <th className="pb-1.5 font-semibold">Item</th>
-                            <th className="pb-1.5 font-semibold text-right">Amount</th>
-                            <th className="pb-1.5 font-semibold text-right">VAT</th>
-                            <th className="pb-1.5 font-semibold text-right">Total</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          <tr>
-                            <td className="py-1.5 font-medium text-slate-800">{primarySurveyType}</td>
-                            <td className="py-1.5 text-right font-mono">{latestQuote ? `£${Number(latestQuote.baseFee || 0).toFixed(2)}` : '—'}</td>
-                            <td className="py-1.5 text-right font-mono">{latestQuote ? `${Number(latestQuote.vatRate ?? 0)}%` : '—'}</td>
-                            <td className="py-1.5 text-right font-mono">{latestQuote ? formatQuoteMoney(parseQuoteAmount(latestQuote)) : '—'}</td>
-                          </tr>
-                          {latestQuote && Number(latestQuote.discount || 0) > 0 && (
-                            <tr>
-                              <td className="py-1.5 text-slate-600">Discounts</td>
-                              <td className="py-1.5 text-right font-mono text-emerald-700">-£{Number(latestQuote.discount).toFixed(2)}</td>
-                              <td className="py-1.5 text-right font-mono">—</td>
-                              <td className="py-1.5 text-right font-mono text-emerald-700">-£{Number(latestQuote.discount).toFixed(2)}</td>
-                            </tr>
-                          )}
-                          <tr className="bg-emerald-50/80 font-bold text-slate-900">
-                            <td className="py-1.5 px-1">Total Quote</td>
-                            <td className="py-1.5 text-right font-mono">{latestQuote ? `£${Number(latestQuote.netFee ?? latestQuote.baseFee ?? 0).toFixed(2)}` : '—'}</td>
-                            <td className="py-1.5 text-right font-mono">{latestQuote ? `£${Number(latestQuote.vatAmount || 0).toFixed(2)}` : '—'}</td>
-                            <td className="py-1.5 px-1 text-right font-mono">{latestQuote ? formatQuoteMoney(parseQuoteAmount(latestQuote)) : '—'}</td>
-                          </tr>
-                          <tr>
-                            <td className="pt-2 text-slate-600 font-semibold" colSpan={3}>Total amount paid</td>
-                            <td className="pt-2 text-right font-mono font-bold text-emerald-700">{client.totalSpent || '£0.00'}</td>
-                          </tr>
-                        </tbody>
-                      </table>
+                  </form>
+                )}
+
+                {/* Complaints List */}
+                {complaints.length === 0 ? (
+                  <div className="p-10 text-center bg-white rounded-2xl border border-slate-200/90">
+                    <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2.5" />
+                    <p className="text-sm font-bold text-slate-800">Clean Service Record</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      No customer complaints or service disputes have been registered for {client.name}.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3.5">
+                    {complaints.map((c) => (
+                      <div
+                        key={c.id}
+                        className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3 hover:border-slate-300 transition-all"
+                      >
+                        {/* Top Bar of Complaint Card */}
+                        <div className="flex items-center justify-between flex-wrap gap-2.5">
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <span className="font-mono font-bold text-xs text-[#0B1F4D] bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/70">
+                              {c.id}
+                            </span>
+
+                            <span className="text-sm font-bold text-slate-900">{c.category}</span>
+
+                            {/* Severity badge */}
+                            <span
+                              className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${c.severity === 'High'
+                                ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                                : c.severity === 'Medium'
+                                  ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                  : 'bg-blue-100 text-blue-800 border border-blue-200'
+                                }`}
+                            >
+                              {c.severity} Severity
+                            </span>
+                          </div>
+
+                          {/* Status badge */}
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${c.status === 'Resolved'
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                : c.status === 'Under Investigation'
+                                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                  : 'bg-rose-50 text-rose-800 border border-rose-200'
+                                }`}
+                            >
+                              {c.status === 'Resolved' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                              {c.status}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Complaint narrative */}
+                        <div className="bg-rose-50/40 p-3.5 rounded-xl border border-rose-100/80 text-xs text-slate-800 leading-relaxed">
+                          <div className="text-xs font-bold text-rose-950 mb-1">{c.subject}</div>
+                          <p className="text-slate-700">{c.description}</p>
+                        </div>
+
+                        {/* Resolution details if resolved */}
+                        {c.status === 'Resolved' && c.resolutionNotes && (
+                          <div className="bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-200/70 text-xs space-y-1.5">
+                            <div className="flex items-center justify-between font-bold text-emerald-950 text-xs">
+                              <span className="flex items-center gap-1.5">
+                                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                                Official Resolution Outcome:
+                              </span>
+                              <span className="font-mono text-slate-500 font-normal text-[11px]">{c.resolvedAt}</span>
+                            </div>
+                            <p className="text-slate-700 leading-relaxed">{c.resolutionNotes}</p>
+                          </div>
+                        )}
+
+                        {/* Action to resolve if open */}
+                        {c.status !== 'Resolved' && (
+                          <div className="pt-1">
+                            {resolvingComplaintId === c.id ? (
+                              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+                                <label className="block text-xs font-bold text-slate-800">
+                                  Enter Resolution Summary &amp; Corrective Action Taken *
+                                </label>
+                                <textarea
+                                  rows="2"
+                                  placeholder="Explain how the grievance was resolved with the client (e.g. issued revised report, discount extended, apology call made)..."
+                                  value={resolutionText}
+                                  onChange={(e) => setResolutionText(e.target.value)}
+                                  className="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                                />
+                                <div className="flex justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setResolvingComplaintId(null)}
+                                    className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResolveComplaint(c.id)}
+                                    className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer shadow-xs"
+                                  >
+                                    Confirm Resolution
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setResolvingComplaintId(c.id);
+                                  setResolutionText('');
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 text-xs font-bold transition-colors cursor-pointer border border-slate-200/80"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                <span>Mark as Resolved</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Footer Info */}
+                        <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
+                          <span>
+                            Logged on: <strong className="text-slate-700 font-mono">{c.loggedAt}</strong>
+                          </span>
+                          <span>
+                            Assigned to: <strong className="text-slate-700">{c.assignedTo}</strong>
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          }
+
+          {/* ================================================= */}
+          {/* TAB 3: OVERVIEW & SURVEYS                         */}
+          {/* ================================================= */}
+          {
+            activeTab === 'overview' && (() => {
+              const latestQuote = apiQuotes[0] || null;
+              const latestQuoteTotal = latestQuote?.totalAmount ?? null;
+              const primarySurveyType = primaryJob?.serviceType || primaryLead?.serviceType || primaryLead?.enquiry || latestQuote?.serviceType || 'Survey Instruction';
+              const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB') : '—');
+              const latestNoteText = primaryJob?.accessNotes || calls[0]?.notes || 'No booking notes recorded yet.';
+              return (
+                <div className="space-y-4">
+                  {/* SurveyBooker-style Top Summary Banner */}
+                  <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <h3 className="text-lg font-extrabold text-[#0B1F4D]">
+                        {primarySurveyType} — {latestQuoteTotal != null && !Number.isNaN(Number(latestQuoteTotal)) ? `£${Number(latestQuoteTotal).toFixed(2)}` : 'Pending Quote'}
+                      </h3>
+                      <div className="text-xs text-slate-600">
+                        <span className="font-semibold text-slate-800">Main customer:</span> {client.name || '—'}
+                      </div>
+                      <div className="text-xs text-slate-600">
+                        <span className="font-semibold text-slate-800">Job address:</span> {client.address || 'No property address recorded'}
+                      </div>
+                    </div>
+                    <div className="text-xs text-right space-y-0.5 text-slate-600 font-mono">
+                      <div><span className="text-slate-400">Client ID:</span> <strong className="text-slate-800">{client.id}</strong></div>
+                      <div><span className="text-slate-400">Job Ref:</span> <strong className="text-slate-800">{primaryJob?.reference || (primaryJob ? `JOB-${primaryJob.id}` : '—')}</strong></div>
+                      <div><span className="text-slate-400">Source:</span> <strong className="text-slate-800">{primaryLead?.source || 'Direct'}</strong></div>
                     </div>
                   </div>
-                </div>
 
-                {/* Row 3: General information (3 columns) */}
-                <div id="sb-general" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                  <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">
+                  {/* Row 1: What's Next? + Key statuses */}
+                  <div id="sb-whats-next" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                      <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold tracking-wide">What&apos;s Next?</span>
+                        <div className="flex items-center gap-1.5">
+                          {primaryJob && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
+                              className="px-2.5 py-1 rounded-lg bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              Open Job Workspace
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="p-4 space-y-3 text-xs text-slate-700">
+                        <div>
+                          <span className="font-bold text-slate-900">Survey stage:</span>{' '}
+                          <span className="px-2 py-0.5 rounded bg-slate-100 font-semibold text-[#0B1F4D]">
+                            {primaryJob?.stage || primaryLead?.status || 'Quote / Enquiry'}
+                          </span>
+                        </div>
+                        <p className="text-slate-600 leading-relaxed">
+                          Review client details, dispatch quotation or terms, record payment, and allocate an accredited surveyor to progress this instruction.
+                        </p>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('quotes')}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer"
+                          >
+                            View Quotes ({apiQuotes.length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('documents')}
+                            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs cursor-pointer"
+                          >
+                            Docs &amp; Terms
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('calls')}
+                            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs cursor-pointer"
+                          >
+                            Log Call / Note
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                      <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">
+                        Key statuses
+                      </div>
+                      <div className="p-4 space-y-2 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">Current Stage:</span>
+                          <strong className="text-slate-900">{primaryJob?.stage || primaryLead?.status || '—'}</strong>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">Latest Quote:</span>
+                          <strong className="font-mono text-slate-900">
+                            {latestQuote ? `${latestQuote.reference || `QUO-${latestQuote.id}`} (${formatQuoteMoney(parseQuoteAmount(latestQuote))})` : '—'}
+                          </strong>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">Total Settled:</span>
+                          <strong className="font-mono text-emerald-700">{client.totalSpent || '—'}</strong>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">Communication:</span>
+                          <strong className="text-slate-900">{calls.length} calls, {apiMessages.length} msgs</strong>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500">Complaints:</span>
+                          <strong className={openComplaintsCount > 0 ? 'text-rose-600' : 'text-emerald-600'}>
+                            {openComplaintsCount} active ({complaints.length} total)
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* LSD Enquiry Cost vs LSD Estimate vs Actual Survey Quotation */}
+                  {(() => {
+                    const lsdLead = apiLeads.find(
+                      (l) => l.source === 'Local Surveyors Direct' || String(l.source || '').toUpperCase() === 'LSD' || l.lsdFee != null
+                    );
+                    const rawLsdFee = clientFile?.client?.lsdFee ?? lsdLead?.lsdFee ?? lead?.lsdFee ?? null;
+                    const rawLsdEstimate =
+                      clientFile?.client?.lsdEstimate ??
+                      lsdLead?.sourceData?.lsdEstimate ??
+                      lsdLead?.sourceData?.lsdEstimate2 ??
+                      lead?.sourceData?.lsdEstimate ??
+                      null;
+                    if (!lsdLead && rawLsdFee == null && rawLsdEstimate == null) return null;
+
+                    return (
+                      <div className="p-4 bg-amber-50/70 rounded-xl border border-amber-200/90">
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <span className="text-[11px] font-black uppercase tracking-wider text-amber-900">
+                            Local Surveyors Direct (LSD) Cost &amp; Quotation Breakdown
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950 text-[10px] font-bold">LSD Enquiry</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                          <div className="p-2.5 bg-white rounded-lg border border-amber-200/70">
+                            <div className="text-[10px] font-bold uppercase text-slate-400">LSD Enquiry Cost</div>
+                            <div className="text-sm font-black font-mono text-amber-900 mt-0.5">
+                              {rawLsdFee != null && !Number.isNaN(Number(rawLsdFee)) ? `£${Number(rawLsdFee).toFixed(2)}` : 'Not recorded'}
+                            </div>
+                          </div>
+                          <div className="p-2.5 bg-white rounded-lg border border-amber-200/70">
+                            <div className="text-[10px] font-bold uppercase text-slate-400">LSD Estimate</div>
+                            <div className="text-sm font-black font-mono text-slate-800 mt-0.5">
+                              {rawLsdEstimate != null && !Number.isNaN(Number(rawLsdEstimate)) ? `£${Number(rawLsdEstimate).toFixed(2)}` : '—'}
+                            </div>
+                          </div>
+                          <div className="p-2.5 bg-white rounded-lg border border-amber-200/70">
+                            <div className="text-[10px] font-bold uppercase text-slate-400">Actual Survey Quotation</div>
+                            <div className="text-sm font-black font-mono text-emerald-700 mt-0.5">
+                              {latestQuoteTotal != null && !Number.isNaN(Number(latestQuoteTotal))
+                                ? `£${Number(latestQuoteTotal).toFixed(2)} inc. VAT`
+                                : 'Pending Quote'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Row 2: Contacts + Quote Side-by-Side */}
+                  <div id="sb-contacts" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                      <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                        <span className="text-xs font-bold tracking-wide">Contacts</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditForm({
+                              name: client.name || '',
+                              phone: client.phone || '',
+                              email: client.email || '',
+                              propertyAddress: client.address || '',
+                              postcode: client.postcode || '',
+                              clientType: apiClient?.clientType || 'INDIVIDUAL',
+                              clientCompanyName: apiClient?.clientCompanyName || '',
+                              clientCompanyNumber: apiClient?.clientCompanyNumber || '',
+                              clientCompanyAddress: apiClient?.clientCompanyAddress || '',
+                              agentCompanyName: client.agentCompanyName || '',
+                              estateAgentName: client.estateAgentName || '',
+                              estateAgentPhone: client.estateAgentPhone || '',
+                              estateAgentEmail: client.estateAgentEmail || '',
+                              additionalClients: Array.isArray(apiClient?.additionalClients) ? apiClient.additionalClients : [],
+                            });
+                            setEditDetailsOpen(true);
+                          }}
+                          className="px-2 py-0.5 rounded bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          Edit / Add
+                        </button>
+                      </div>
+                      <div className="p-4 space-y-1.5 text-xs text-slate-700">
+                        <div><span className="font-semibold text-slate-900">Name:</span> {client.name || '—'}</div>
+                        <div><span className="font-semibold text-slate-900">Number:</span> {client.phone || '—'}</div>
+                        <div><span className="font-semibold text-slate-900">Email:</span> <span className="font-mono">{client.email || '—'}</span></div>
+                        <div><span className="font-semibold text-slate-900">Client Type:</span> {client.clientType || 'Individual'}</div>
+                        {client.clientCompanyName && (
+                          <div><span className="font-semibold text-slate-900">Company:</span> {client.clientCompanyName}</div>
+                        )}
+                        <div><span className="font-semibold text-slate-900">Home Address:</span> {client.homeAddress ? `${client.homeAddress}${client.homePostcode ? `, ${client.homePostcode}` : ''}` : '—'}</div>
+                        <div><span className="font-semibold text-slate-900">Survey Address:</span> {client.address || '—'}</div>
+                        {Array.isArray(client.additionalClients) && client.additionalClients.length > 0 && (
+                          <div>
+                            <span className="font-semibold text-slate-900">Additional Clients:</span>{' '}
+                            {client.additionalClients.map((a) => a.name).join(', ')}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                      <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                        <span className="text-xs font-bold tracking-wide">Quote</span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('quotes')}
+                          className="text-[11px] font-bold underline cursor-pointer"
+                        >
+                          View all ({apiQuotes.length})
+                        </button>
+                      </div>
+                      <div className="p-4 text-xs">
+                        <table className="w-full text-left">
+                          <thead>
+                            <tr className="border-b border-slate-200 text-slate-500 text-[11px]">
+                              <th className="pb-1.5 font-semibold">Item</th>
+                              <th className="pb-1.5 font-semibold text-right">Amount</th>
+                              <th className="pb-1.5 font-semibold text-right">VAT</th>
+                              <th className="pb-1.5 font-semibold text-right">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            <tr>
+                              <td className="py-1.5 font-medium text-slate-800">{primarySurveyType}</td>
+                              <td className="py-1.5 text-right font-mono">{latestQuote ? `£${Number(latestQuote.baseFee || 0).toFixed(2)}` : '—'}</td>
+                              <td className="py-1.5 text-right font-mono">{latestQuote ? `${Number(latestQuote.vatRate ?? 0)}%` : '—'}</td>
+                              <td className="py-1.5 text-right font-mono">{latestQuote ? formatQuoteMoney(parseQuoteAmount(latestQuote)) : '—'}</td>
+                            </tr>
+                            {latestQuote && Number(latestQuote.discount || 0) > 0 && (
+                              <tr>
+                                <td className="py-1.5 text-slate-600">Discounts</td>
+                                <td className="py-1.5 text-right font-mono text-emerald-700">-£{Number(latestQuote.discount).toFixed(2)}</td>
+                                <td className="py-1.5 text-right font-mono">—</td>
+                                <td className="py-1.5 text-right font-mono text-emerald-700">-£{Number(latestQuote.discount).toFixed(2)}</td>
+                              </tr>
+                            )}
+                            <tr className="bg-emerald-50/80 font-bold text-slate-900">
+                              <td className="py-1.5 px-1">Total Quote</td>
+                              <td className="py-1.5 text-right font-mono">{latestQuote ? `£${Number(latestQuote.netFee ?? latestQuote.baseFee ?? 0).toFixed(2)}` : '—'}</td>
+                              <td className="py-1.5 text-right font-mono">{latestQuote ? `£${Number(latestQuote.vatAmount || 0).toFixed(2)}` : '—'}</td>
+                              <td className="py-1.5 px-1 text-right font-mono">{latestQuote ? formatQuoteMoney(parseQuoteAmount(latestQuote)) : '—'}</td>
+                            </tr>
+                            <tr>
+                              <td className="pt-2 text-slate-600 font-semibold" colSpan={3}>Total amount paid</td>
+                              <td className="pt-2 text-right font-mono font-bold text-emerald-700">{client.totalSpent || '£0.00'}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Row 3: General information (3 columns) */}
+                  <div id="sb-general" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">
                       General information
                     </div>
                     <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
@@ -1814,1188 +1814,1250 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   {/* Row 4: Property details + Estate Agent / Access */}
                   <div id="sb-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                     <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
-                        <span className="text-xs font-bold tracking-wide">Property details</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditForm({
-                              name: client.name || '',
-                              phone: client.phone || '',
-                              email: client.email || '',
-                              propertyAddress: client.address || '',
-                              postcode: client.postcode || '',
-                              clientType: apiClient?.clientType || 'INDIVIDUAL',
-                              clientCompanyName: apiClient?.clientCompanyName || '',
-                              clientCompanyNumber: apiClient?.clientCompanyNumber || '',
-                              clientCompanyAddress: apiClient?.clientCompanyAddress || '',
-                              agentCompanyName: client.agentCompanyName || '',
-                              estateAgentName: client.estateAgentName || '',
-                              estateAgentPhone: client.estateAgentPhone || '',
-                              estateAgentEmail: client.estateAgentEmail || '',
-                              additionalClients: Array.isArray(apiClient?.additionalClients) ? apiClient.additionalClients : [],
-                            });
-                            setEditDetailsOpen(true);
-                          }}
-                          className="px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
-                        >
-                          Edit property / Agent
-                        </button>
+                      <span className="text-xs font-bold tracking-wide">Property details</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditForm({
+                            name: client.name || '',
+                            phone: client.phone || '',
+                            email: client.email || '',
+                            propertyAddress: client.address || '',
+                            postcode: client.postcode || '',
+                            clientType: apiClient?.clientType || 'INDIVIDUAL',
+                            clientCompanyName: apiClient?.clientCompanyName || '',
+                            clientCompanyNumber: apiClient?.clientCompanyNumber || '',
+                            clientCompanyAddress: apiClient?.clientCompanyAddress || '',
+                            agentCompanyName: client.agentCompanyName || '',
+                            estateAgentName: client.estateAgentName || '',
+                            estateAgentPhone: client.estateAgentPhone || '',
+                            estateAgentEmail: client.estateAgentEmail || '',
+                            additionalClients: Array.isArray(apiClient?.additionalClients) ? apiClient.additionalClients : [],
+                          });
+                          setEditDetailsOpen(true);
+                        }}
+                        className="px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Edit property / Agent
+                      </button>
+                    </div>
+                    <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
+                      <div className="space-y-1">
+                        <div className="font-bold text-slate-900">Address:</div>
+                        <div className="text-slate-800 font-medium">{client.address || 'No property address recorded'}</div>
+                        <div className="text-slate-500">Postcode: <strong className="font-mono text-slate-800">{client.postcode || primaryLead?.postcode || primaryJob?.postcode || '—'}</strong></div>
                       </div>
-                      <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
-                        <div className="space-y-1">
-                          <div className="font-bold text-slate-900">Address:</div>
-                          <div className="text-slate-800 font-medium">{client.address || 'No property address recorded'}</div>
-                          <div className="text-slate-500">Postcode: <strong className="font-mono text-slate-800">{client.postcode || primaryLead?.postcode || primaryJob?.postcode || '—'}</strong></div>
-                        </div>
-                        <div className="space-y-1">
-                          <div><span className="text-slate-500">Property value:</span> <strong>{primaryLead?.estimatedValue || '—'}</strong></div>
-                          <div><span className="text-slate-500">Bedrooms:</span> <strong>{primaryLead?.sourceData?.bedrooms || primaryJob?.bedrooms || '—'}</strong></div>
-                          <div><span className="text-slate-500">Property Type:</span> <strong>{primaryLead?.sourceData?.propertyType || '—'}</strong></div>
-                          <div><span className="text-slate-500">Tenure:</span> <strong>{primaryLead?.sourceData?.tenure || '—'}</strong></div>
-                          <div><span className="text-slate-500">Property Link:</span> <strong>{primaryLead?.sourceData?.propertyLink || '—'}</strong></div>
-                        </div>
-                        <div className="space-y-1">
-                          <div className="font-bold text-slate-900">Access / Estate Agent:</div>
-                          <div><span className="text-slate-500">Agency:</span> <strong>{client.agentCompanyName || '—'}</strong></div>
-                          <div><span className="text-slate-500">Name:</span> <strong>{client.estateAgentName || '—'}</strong></div>
-                          <div><span className="text-slate-500">Number:</span> <strong>{client.estateAgentPhone || '—'}</strong></div>
-                          <div><span className="text-slate-500">Email:</span> <strong>{client.estateAgentEmail || '—'}</strong></div>
-                        </div>
+                      <div className="space-y-1">
+                        <div><span className="text-slate-500">Property value:</span> <strong>{primaryLead?.estimatedValue || '—'}</strong></div>
+                        <div><span className="text-slate-500">Bedrooms:</span> <strong>{primaryLead?.sourceData?.bedrooms || primaryJob?.bedrooms || '—'}</strong></div>
+                        <div><span className="text-slate-500">Property Type:</span> <strong>{primaryLead?.sourceData?.propertyType || '—'}</strong></div>
+                        <div><span className="text-slate-500">Tenure:</span> <strong>{primaryLead?.sourceData?.tenure || '—'}</strong></div>
+                        <div><span className="text-slate-500">Property Link:</span> <strong>{primaryLead?.sourceData?.propertyLink || '—'}</strong></div>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="font-bold text-slate-900">Access / Estate Agent:</div>
+                        <div><span className="text-slate-500">Agency:</span> <strong>{client.agentCompanyName || '—'}</strong></div>
+                        <div><span className="text-slate-500">Name:</span> <strong>{client.estateAgentName || '—'}</strong></div>
+                        <div><span className="text-slate-500">Number:</span> <strong>{client.estateAgentPhone || '—'}</strong></div>
+                        <div><span className="text-slate-500">Email:</span> <strong>{client.estateAgentEmail || '—'}</strong></div>
                       </div>
                     </div>
+                  </div>
 
-                    {/* Row 5: Booking Notes */}
-                    <div id="sb-booking-notes" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                      <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
-                          <span className="text-xs font-bold tracking-wide">Booking Notes</span>
+                  {/* Row 5: Booking Notes */}
+                  <div id="sb-booking-notes" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                      <span className="text-xs font-bold tracking-wide">Booking Notes</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('calls')}
+                        className="text-[11px] font-bold underline cursor-pointer"
+                      >
+                        + Add Note
+                      </button>
+                    </div>
+                    <div className="p-4 text-xs text-slate-700">{latestNoteText}</div>
+                  </div>
+
+                  {/* Direct Job Operations & Quick Actions (Visible directly on Client Profile) */}
+                  {apiJobs[0] && (() => {
+                    const primaryJob = apiJobs[0];
+                    const jobRefLabel = primaryJob.reference || `JOB-${primaryJob.id}`;
+                    const jobAddrLabel = primaryJob.propertyAddress || client.address || '';
+                    const mappedModalJob = {
+                      ...primaryJob,
+                      dbId: primaryJob.id,
+                      jobNo: jobRefLabel,
+                      customer: primaryJob.clientName || client.name,
+                      customerEmail: primaryJob.clientEmail || client.email,
+                      property: jobAddrLabel,
+                      surveyType: primaryJob.serviceType,
+                    };
+                    return (
+                      <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                            Job Operations &amp; Quick Actions ({jobRefLabel})
+                          </h4>
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            {primaryJob.serviceType || 'Survey Instruction'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-xs font-semibold text-[#0B1F4D] transition-colors cursor-pointer text-left"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span>Open Job Workspace</span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => setActiveTab('calls')}
-                            className="text-[11px] font-bold underline cursor-pointer"
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-xs font-semibold text-[#0B1F4D] transition-colors cursor-pointer text-left"
                           >
-                            + Add Note
+                            <PhoneCall className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span>Call Notes &amp; Complaints</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(jobRefLabel);
+                              addToast({ type: 'success', title: 'Copied', message: `${jobRefLabel} copied to clipboard.` });
+                            }}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer text-left"
+                          >
+                            <Copy className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                            <span>Copy Job Reference</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!jobAddrLabel) return;
+                              navigator.clipboard?.writeText(jobAddrLabel);
+                              addToast({ type: 'success', title: 'Copied', message: 'Property address copied.' });
+                            }}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer text-left"
+                          >
+                            <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                            <span>Copy Property Address</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/admin/jobs/${primaryJob.id}?tab=access`)}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer text-left"
+                          >
+                            <Building2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span>View Access &amp; Keys</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={quickActionBusy === 'chase'}
+                            onClick={async () => {
+                              setQuickActionBusy('chase');
+                              try {
+                                await dispatchUnbookedBookingReminder(mappedModalJob);
+                                addToast({
+                                  type: 'success',
+                                  title: 'Booking Chase Sent',
+                                  message: `Booking reminder sent to ${mappedModalJob.customerEmail || 'client'}.`,
+                                });
+                                triggerLiveRefresh();
+                              } catch (err) {
+                                addToast({
+                                  type: 'error',
+                                  title: 'Chase Failed',
+                                  message: err?.message || 'Could not send booking chase.',
+                                });
+                              } finally {
+                                setQuickActionBusy('');
+                              }
+                            }}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-xs font-semibold text-blue-800 transition-colors cursor-pointer text-left disabled:opacity-50"
+                          >
+                            <Mail className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span>Send Booking Chase ({primaryJob.bookingReminderCount || 0}/2)</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={quickActionBusy === 'post'}
+                            onClick={async () => {
+                              setQuickActionBusy('post');
+                              try {
+                                await dispatchPostInspectionUpdate(mappedModalJob);
+                                addToast({
+                                  type: 'success',
+                                  title: 'Post-Survey Update Sent',
+                                  message: `Update email sent to ${mappedModalJob.customerEmail || 'client'}.`,
+                                });
+                                triggerLiveRefresh();
+                              } catch (err) {
+                                addToast({
+                                  type: 'error',
+                                  title: 'Dispatch Failed',
+                                  message: err?.message || 'Could not send post-survey update.',
+                                });
+                              } finally {
+                                setQuickActionBusy('');
+                              }
+                            }}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-xs font-semibold text-amber-800 transition-colors cursor-pointer text-left disabled:opacity-50"
+                          >
+                            <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span>Send Post-Survey Update</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setUploadReportJob(mappedModalJob)}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer text-left"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>Upload Report &amp; Send PDF</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={quickActionBusy === 'wentAhead'}
+                            onClick={async () => {
+                              setQuickActionBusy('wentAhead');
+                              try {
+                                await adminSurveyJobsApi.confirmInspectionWentAhead(primaryJob.id);
+                                addToast({
+                                  type: 'success',
+                                  title: 'Inspection Confirmed',
+                                  message: `Inspection went ahead confirmed for ${jobRefLabel}.`,
+                                });
+                                triggerLiveRefresh();
+                              } catch (err) {
+                                addToast({
+                                  type: 'error',
+                                  title: 'Action Failed',
+                                  message: err?.message || 'Could not confirm inspection went ahead.',
+                                });
+                              } finally {
+                                setQuickActionBusy('');
+                              }
+                            }}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer text-left disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>Confirm Inspection Went Ahead</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNextSurveyType(primaryJob.serviceType || '');
+                              setShowChangeSurveyType((prev) => !prev);
+                            }}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-[#0B1F4D] transition-colors cursor-pointer text-left"
+                          >
+                            <FileCheck2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                            <span>Change Survey Type</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-xs font-semibold text-rose-800 transition-colors cursor-pointer text-left"
+                          >
+                            <CalendarClock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                            <span>Rearrange Inspection / Assign</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={quickActionBusy === 'deleteJob'}
+                            onClick={async () => {
+                              if (!window.confirm(`Permanently delete survey job ${jobRefLabel}?`)) return;
+                              setQuickActionBusy('deleteJob');
+                              try {
+                                await adminSurveyJobsApi.deleteJob(primaryJob.id);
+                                addToast({
+                                  type: 'success',
+                                  title: 'Job Deleted',
+                                  message: `${jobRefLabel} has been deleted.`,
+                                });
+                                triggerLiveRefresh();
+                              } catch (err) {
+                                addToast({
+                                  type: 'error',
+                                  title: 'Delete Failed',
+                                  message: err?.message || 'Could not delete survey job.',
+                                });
+                              } finally {
+                                setQuickActionBusy('');
+                              }
+                            }}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition-colors cursor-pointer text-left disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                            <span>Delete Survey Job</span>
                           </button>
                         </div>
-                        <div className="p-4 text-xs text-slate-700">{latestNoteText}</div>
-                      </div>
 
-                      {/* Direct Job Operations & Quick Actions (Visible directly on Client Profile) */}
-                      {apiJobs[0] && (() => {
-                        const primaryJob = apiJobs[0];
-                        const jobRefLabel = primaryJob.reference || `JOB-${primaryJob.id}`;
-                        const jobAddrLabel = primaryJob.propertyAddress || client.address || '';
-                        const mappedModalJob = {
-                          ...primaryJob,
-                          dbId: primaryJob.id,
-                          jobNo: jobRefLabel,
-                          customer: primaryJob.clientName || client.name,
-                          customerEmail: primaryJob.clientEmail || client.email,
-                          property: jobAddrLabel,
-                          surveyType: primaryJob.serviceType,
-                        };
-                        return (
-                          <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                                Job Operations &amp; Quick Actions ({jobRefLabel})
-                              </h4>
-                              <span className="text-[11px] font-semibold text-slate-500">
-                                {primaryJob.serviceType || 'Survey Instruction'}
-                              </span>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-xs font-semibold text-[#0B1F4D] transition-colors cursor-pointer text-left"
-                              >
-                                <Eye className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                                <span>Open Job Workspace</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab('calls')}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-xs font-semibold text-[#0B1F4D] transition-colors cursor-pointer text-left"
-                              >
-                                <PhoneCall className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                                <span>Call Notes &amp; Complaints</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard?.writeText(jobRefLabel);
-                                  addToast({ type: 'success', title: 'Copied', message: `${jobRefLabel} copied to clipboard.` });
-                                }}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer text-left"
-                              >
-                                <Copy className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                <span>Copy Job Reference</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (!jobAddrLabel) return;
-                                  navigator.clipboard?.writeText(jobAddrLabel);
-                                  addToast({ type: 'success', title: 'Copied', message: 'Property address copied.' });
-                                }}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer text-left"
-                              >
-                                <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                <span>Copy Property Address</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/admin/jobs/${primaryJob.id}?tab=access`)}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer text-left"
-                              >
-                                <Building2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                                <span>View Access &amp; Keys</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                disabled={quickActionBusy === 'chase'}
-                                onClick={async () => {
-                                  setQuickActionBusy('chase');
-                                  try {
-                                    await dispatchUnbookedBookingReminder(mappedModalJob);
-                                    addToast({
-                                      type: 'success',
-                                      title: 'Booking Chase Sent',
-                                      message: `Booking reminder sent to ${mappedModalJob.customerEmail || 'client'}.`,
-                                    });
-                                    triggerLiveRefresh();
-                                  } catch (err) {
-                                    addToast({
-                                      type: 'error',
-                                      title: 'Chase Failed',
-                                      message: err?.message || 'Could not send booking chase.',
-                                    });
-                                  } finally {
-                                    setQuickActionBusy('');
-                                  }
-                                }}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-xs font-semibold text-blue-800 transition-colors cursor-pointer text-left disabled:opacity-50"
-                              >
-                                <Mail className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                                <span>Send Booking Chase ({primaryJob.bookingReminderCount || 0}/2)</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                disabled={quickActionBusy === 'post'}
-                                onClick={async () => {
-                                  setQuickActionBusy('post');
-                                  try {
-                                    await dispatchPostInspectionUpdate(mappedModalJob);
-                                    addToast({
-                                      type: 'success',
-                                      title: 'Post-Survey Update Sent',
-                                      message: `Update email sent to ${mappedModalJob.customerEmail || 'client'}.`,
-                                    });
-                                    triggerLiveRefresh();
-                                  } catch (err) {
-                                    addToast({
-                                      type: 'error',
-                                      title: 'Dispatch Failed',
-                                      message: err?.message || 'Could not send post-survey update.',
-                                    });
-                                  } finally {
-                                    setQuickActionBusy('');
-                                  }
-                                }}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-xs font-semibold text-amber-800 transition-colors cursor-pointer text-left disabled:opacity-50"
-                              >
-                                <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                                <span>Send Post-Survey Update</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => setUploadReportJob(mappedModalJob)}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer text-left"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                <span>Upload Report &amp; Send PDF</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                disabled={quickActionBusy === 'wentAhead'}
-                                onClick={async () => {
-                                  setQuickActionBusy('wentAhead');
-                                  try {
-                                    await adminSurveyJobsApi.confirmInspectionWentAhead(primaryJob.id);
-                                    addToast({
-                                      type: 'success',
-                                      title: 'Inspection Confirmed',
-                                      message: `Inspection went ahead confirmed for ${jobRefLabel}.`,
-                                    });
-                                    triggerLiveRefresh();
-                                  } catch (err) {
-                                    addToast({
-                                      type: 'error',
-                                      title: 'Action Failed',
-                                      message: err?.message || 'Could not confirm inspection went ahead.',
-                                    });
-                                  } finally {
-                                    setQuickActionBusy('');
-                                  }
-                                }}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer text-left disabled:opacity-50"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                <span>Confirm Inspection Went Ahead</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setNextSurveyType(primaryJob.serviceType || '');
-                                  setShowChangeSurveyType((prev) => !prev);
-                                }}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-[#0B1F4D] transition-colors cursor-pointer text-left"
-                              >
-                                <FileCheck2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                                <span>Change Survey Type</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-xs font-semibold text-rose-800 transition-colors cursor-pointer text-left"
-                              >
-                                <CalendarClock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                                <span>Rearrange Inspection / Assign</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                disabled={quickActionBusy === 'deleteJob'}
-                                onClick={async () => {
-                                  if (!window.confirm(`Permanently delete survey job ${jobRefLabel}?`)) return;
-                                  setQuickActionBusy('deleteJob');
-                                  try {
-                                    await adminSurveyJobsApi.deleteJob(primaryJob.id);
-                                    addToast({
-                                      type: 'success',
-                                      title: 'Job Deleted',
-                                      message: `${jobRefLabel} has been deleted.`,
-                                    });
-                                    triggerLiveRefresh();
-                                  } catch (err) {
-                                    addToast({
-                                      type: 'error',
-                                      title: 'Delete Failed',
-                                      message: err?.message || 'Could not delete survey job.',
-                                    });
-                                  } finally {
-                                    setQuickActionBusy('');
-                                  }
-                                }}
-                                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition-colors cursor-pointer text-left disabled:opacity-50"
-                              >
-                                <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                                <span>Delete Survey Job</span>
-                              </button>
-                            </div>
-
-                            {showChangeSurveyType && (
-                              <div className="mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2">
-                                <select
-                                  value={nextSurveyType}
-                                  onChange={(e) => setNextSurveyType(e.target.value)}
-                                  className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800"
-                                >
-                                  <option value="">Select survey type...</option>
-                                  {quoteServices.map((svc) => (
-                                    <option key={svc.id} value={svc.title}>
-                                      {svc.title}
-                                    </option>
-                                  ))}
-                                </select>
-                                <button
-                                  type="button"
-                                  disabled={!nextSurveyType || quickActionBusy === 'surveyType'}
-                                  onClick={async () => {
-                                    setQuickActionBusy('surveyType');
-                                    try {
-                                      await api.patch(`/survey-jobs/${primaryJob.id}/inline`, { serviceType: nextSurveyType });
-                                      addToast({
-                                        type: 'success',
-                                        title: 'Survey Type Updated',
-                                        message: `Updated to ${nextSurveyType}.`,
-                                      });
-                                      setShowChangeSurveyType(false);
-                                      triggerLiveRefresh();
-                                    } catch (err) {
-                                      addToast({
-                                        type: 'error',
-                                        title: 'Update Failed',
-                                        message: err?.message || 'Could not update survey type.',
-                                      });
-                                    } finally {
-                                      setQuickActionBusy('');
-                                    }
-                                  }}
-                                  className="px-3 py-1.5 rounded-lg bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-                                >
-                                  Save
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setShowChangeSurveyType(false)}
-                                  className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </div>
-                    );
-          })()}
-
-                    {/* ================================================= */}
-                    {/* TAB 4: QUOTES                                     */}
-                    {/* ================================================= */}
-                    {activeTab === 'quotes' && (
-                      <div className="space-y-3">
-                        {apiQuotes.length === 0 ? (
-                          <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
-                            No quotations recorded for this client yet.
-                          </div>
-                        ) : (
-                          apiQuotes.map((q) => {
-                            const quoteTotal = parseQuoteAmount(q);
-                            return (
-                              <div key={q.id} className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between gap-4 flex-wrap">
-                                <div>
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-mono text-xs font-bold text-[#0B1F4D]">{q.reference || q.quoteRef || `QT-${q.id}`}</span>
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                                      {q.status}
-                                    </span>
-                                  </div>
-                                  <p className="text-xs text-slate-600 mt-1">
-                                    {q.serviceType || q.surveyType || q.job?.serviceType || q.job?.surveyType || 'Survey'} • {q.propertyAddress || q.job?.propertyAddress || client.address || '—'}
-                                  </p>
-                                  <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-                                    Issued: {q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-GB') : '—'}
-                                  </p>
-                                </div>
-                                <div className="text-right">
-                                  <div className="text-sm font-extrabold font-mono text-emerald-700">
-                                    {formatQuoteMoney(quoteTotal)}
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
-                    )}
-
-                    {/* ================================================= */}
-                    {/* TAB 5: DOCUMENTS / TERMS / INVOICES               */}
-                    {/* ================================================= */}
-                    {activeTab === 'documents' && (
-                      <div className="space-y-4">
-                        {/* Jobs Terms & Invoices Status */}
-                        <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5">
-                          <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                            Terms &amp; Invoice Status by Job
-                          </h4>
-                          {apiJobs.length === 0 ? (
-                            <p className="text-xs text-slate-500">No survey jobs linked yet.</p>
-                          ) : (
-                            <div className="space-y-2">
-                              {apiJobs.map((j) => {
-                                const isTermsSigned =
-                                  typeof j.termsSigned === 'boolean'
-                                    ? j.termsSigned
-                                    : Array.isArray(j.terms) &&
-                                    j.terms.some(
-                                      (t) =>
-                                        Boolean(t?.signed) &&
-                                        !String(t?.documentTitle || '').toUpperCase().startsWith('[SUPERSEDED]')
-                                    );
-                                return (
-                                  <div key={j.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 flex-wrap text-xs">
-                                    <div>
-                                      <span className="font-mono font-bold text-[#0B1F4D]">{j.jobRef || j.reference || `JOB-${j.id}`}</span>
-                                      <span className="text-slate-500 ml-2">Stage: {j.stage}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isTermsSigned ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                                        Terms: {isTermsSigned ? 'Signed' : 'Pending'}
-                                      </span>
-                                      {(j.invoices || []).map((inv) => (
-                                        <span key={inv.id} className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 font-mono">
-                                          {inv.invoiceRef || inv.invoiceNumber || `INV-${inv.id}`}: {inv.status}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Uploaded Documents */}
-                        <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5">
-                          <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                            Stored Documents ({apiDocuments.length})
-                          </h4>
-                          {apiDocuments.length === 0 ? (
-                            <p className="text-xs text-slate-500">No documents uploaded yet.</p>
-                          ) : (
-                            <div className="space-y-2">
-                              {apiDocuments.map((doc) => (
-                                <div key={doc.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
-                                  <div className="min-w-0">
-                                    <div className="font-semibold text-slate-800 truncate">{doc.originalName}</div>
-                                    <div className="text-[11px] text-slate-500 font-mono">
-                                      {doc.type} • v{doc.version || 1} • {doc.visibleToCustomer ? 'Visible to Customer' : 'Internal'}
-                                    </div>
-                                  </div>
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    <span className="text-[11px] text-slate-400 font-mono">
-                                      {doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('en-GB') : ''}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={async () => {
-                                        try {
-                                          const res = await api.get(`/documents/${doc.id}/download`, { responseType: 'blob' });
-                                          const blobUrl = URL.createObjectURL(res.data);
-                                          const a = document.createElement('a');
-                                          a.href = blobUrl;
-                                          a.download = doc.originalName || `document-${doc.id}.pdf`;
-                                          document.body.appendChild(a);
-                                          a.click();
-                                          a.remove();
-                                          setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
-                                        } catch {
-                                          alert('Unable to download document.');
-                                        }
-                                      }}
-                                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"
-                                    >
-                                      Download
-                                    </button>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Messages preview if any */}
-                        {apiMessages.length > 0 && (
-                          <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
-                            <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                              <MessageSquare className="w-3.5 h-3.5 text-blue-600" />
-                              Recent Portal Messages ({apiMessages.length})
-                            </h4>
-                            <div className="space-y-2">
-                              {apiMessages.slice(0, 5).map((m) => (
-                                <div key={m.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs">
-                                  <div className="flex items-center justify-between text-[11px] text-slate-500 mb-0.5">
-                                    <span className="font-bold text-slate-700">{m.sender?.name || 'User'}</span>
-                                    <span className="font-mono">{m.createdAt ? new Date(m.createdAt).toLocaleString('en-GB') : ''}</span>
-                                  </div>
-                                  <p className="text-slate-700">{m.content}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* ================================================= */}
-                    {/* TAB 6: EMAILS (FROM EMAILLOG)                     */}
-                    {/* ================================================= */}
-                    {activeTab === 'emails' && (
-                      <div className="space-y-3">
-                        {apiEmails.length === 0 ? (
-                          <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
-                            No emails logged for this client yet.
-                          </div>
-                        ) : (
-                          apiEmails.map((em) => {
-                            const badge = getEmailStatusBadge(em.status);
-                            return (
-                              <div
-                                key={em.id}
-                                className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex items-start justify-between gap-4 flex-wrap"
-                              >
-                                <div className="space-y-1 min-w-0 flex-1">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">
-                                      {em.templateKey || 'GENERAL'}
-                                    </span>
-                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.className}`}>
-                                      {badge.label}
-                                    </span>
-                                    {em.leadId && (
-                                      <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                                        Lead #{em.leadId}
-                                      </span>
-                                    )}
-                                    <span className="text-[11px] text-slate-500 font-mono">{em.recipientEmail}</span>
-                                  </div>
-                                  <div className="text-xs font-bold text-[#0B1F4D] truncate">{em.subject || '(No subject)'}</div>
-                                  <div className="text-[11px] text-slate-400 font-mono">
-                                    {formatLondonEmailDateTime(em.sentAt)} • Provider: {em.provider || 'smtp'}
-                                  </div>
-                                  {em.errorMessage && (
-                                    <div className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1 mt-1">
-                                      {em.errorMessage}
-                                    </div>
-                                  )}
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => setPreviewEmail(em)}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0B1F4D] text-xs font-bold cursor-pointer shrink-0"
-                                >
-                                  <Eye className="w-3.5 h-3.5 text-[#2563EB]" />
-                                  <span>View Email</span>
-                                </button>
-                              </div>
-                            );
-                          })
-                        )}
-
-                        {previewEmail && (
-                          <div
-                            className="fixed inset-0 z-[96] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
-                            onClick={() => setPreviewEmail(null)}
-                          >
-                            <div
-                              className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
-                              onClick={(e) => e.stopPropagation()}
+                        {showChangeSurveyType && (
+                          <div className="mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2">
+                            <select
+                              value={nextSurveyType}
+                              onChange={(e) => setNextSurveyType(e.target.value)}
+                              className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800"
                             >
-                              <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
-                                <div className="min-w-0">
-                                  <h4 className="text-sm font-bold text-[#0B1F4D] truncate">
-                                    {previewEmail.subject || previewEmail.templateKey || 'Email Preview'}
-                                  </h4>
-                                  <p className="text-[11px] text-slate-500 truncate">
-                                    To: <span className="font-semibold text-slate-700">{client.name || previewEmail.recipientEmail}</span> ({previewEmail.recipientEmail}) • {formatLondonEmailDateTime(previewEmail.sentAt)}
-                                  </p>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => setPreviewEmail(null)}
-                                  className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500 cursor-pointer"
-                                  aria-label="Close client email preview"
-                                >
-                                  <X className="w-4 h-4" />
-                                </button>
-                              </div>
-
-                              <div className="p-5 overflow-y-auto space-y-4">
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                                  <div>
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Template</span>
-                                    <span className="font-mono font-semibold text-slate-800 break-all">{previewEmail.templateKey || 'GENERAL'}</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Status</span>
-                                    {(() => {
-                                      const pb = getEmailStatusBadge(previewEmail.status);
-                                      return <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${pb.className}`}>{pb.label}</span>;
-                                    })()}
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Reference / Provider</span>
-                                    <span className="font-mono text-slate-700">
-                                      {previewEmail.leadId ? `Lead #${previewEmail.leadId} • ` : ''}
-                                      {previewEmail.provider || 'smtp'}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                {previewEmail.errorMessage && (
-                                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
-                                    <strong>Delivery Note / Error:</strong> {previewEmail.errorMessage}
-                                  </div>
-                                )}
-
-                                {previewEmail.htmlBody ? (
-                                  <div className="rounded-xl border border-slate-200 overflow-hidden bg-white">
-                                    <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500">
-                                      Email Content Preview
-                                    </div>
-                                    <iframe
-                                      title="Client email preview"
-                                      sandbox=""
-                                      srcDoc={sanitizeEmailPreviewHtml(previewEmail.htmlBody)}
-                                      className="w-full h-[360px] bg-white border-0"
-                                    />
-                                  </div>
-                                ) : (
-                                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
-                                    Full email HTML body was not stored for this log entry.
-                                  </div>
-                                )}
-                              </div>
-
-                              <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => setPreviewEmail(null)}
-                                  className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
-                                >
-                                  Close
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* ================================================= */}
-                    {/* TAB 7: ACTIVITY TIMELINE                          */}
-                    {/* ================================================= */}
-                    {activeTab === 'timeline' && (
-                      <div className="space-y-2.5">
-                        {apiTimeline.length === 0 ? (
-                          <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
-                            No activity events recorded for this client yet.
-                          </div>
-                        ) : (
-                          apiTimeline.map((ev) => (
-                            <div
-                              key={ev.id}
-                              className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex items-start justify-between gap-3"
-                            >
-                              <div className="space-y-0.5">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-violet-50 text-violet-800 border border-violet-200 font-bold">
-                                    {ev.type}
-                                  </span>
-                                  <span className="text-[10px] text-slate-500 font-semibold uppercase">{ev.actorType || 'SYSTEM'}</span>
-                                </div>
-                                <p className="text-xs font-medium text-slate-800">{ev.summary}</p>
-                              </div>
-                              <span className="text-[11px] text-slate-400 font-mono shrink-0">
-                                {ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : '—'}
-                              </span>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-              {/* ================= FOOTER SECTION ================= */}
-              <div className="p-4 sm:px-6 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <span className="font-mono bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200 font-semibold">
-                    {client.id}
-                  </span>
-                  <span className="hidden sm:inline text-slate-400">•</span>
-                  <span className="hidden sm:inline">
-                    {calls.length} Call {calls.length === 1 ? 'Entry' : 'Entries'}
-                  </span>
-                  <span className="hidden sm:inline text-slate-400">•</span>
-                  <span className="hidden sm:inline">
-                    {complaints.length} {complaints.length === 1 ? 'Complaint' : 'Complaints'}
-                  </span>
-                </div>
-
-                <button
-                  onClick={onClose}
-                  className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-                >
-                  Close Profile
-                </button>
-              </div>
-
-            </div>
-
-            {/* Admin-only Archive / Permanent Delete Confirmation Modal */}
-            {editDetailsOpen && (
-              <div
-                className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
-                onClick={() => !isSavingDetails && setEditDetailsOpen(false)}
-              >
-                <div
-                  className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="px-5 py-4 bg-[#0B1F4D] text-white flex items-center justify-between shrink-0">
-                    <h4 className="text-sm font-black">Edit Client, Company &amp; Additional Clients</h4>
-                    <button
-                      type="button"
-                      disabled={isSavingDetails}
-                      onClick={() => setEditDetailsOpen(false)}
-                      className="p-1 rounded-lg hover:bg-white/15 text-white cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      setIsSavingDetails(true);
-                      try {
-                        await adminCrmAndLeadsApi.updateClientFileDetails({
-                          email: client.email || undefined,
-                          newEmail: editForm.email.trim() || undefined,
-                          name: editForm.name.trim(),
-                          phone: editForm.phone.trim(),
-                          propertyAddress: editForm.propertyAddress.trim(),
-                          postcode: editForm.postcode.trim(),
-                          clientType: editForm.clientType || 'INDIVIDUAL',
-                          clientCompanyName: editForm.clientCompanyName || '',
-                          clientCompanyNumber: editForm.clientCompanyNumber || '',
-                          clientCompanyAddress: editForm.clientCompanyAddress || '',
-                          clientHomeAddress: editForm.clientHomeAddress || '',
-                          clientHomePostcode: editForm.clientHomePostcode || '',
-                          estateAgentCompanyName: editForm.agentCompanyName || '',
-                          estateAgentName: editForm.estateAgentName || '',
-                          estateAgentPhone: editForm.estateAgentPhone || '',
-                          estateAgentEmail: editForm.estateAgentEmail || '',
-                          additionalClients: (editForm.additionalClients || []).filter((a) => a?.name?.trim()),
-                          leadId: lead?.dbId || lead?.id || undefined,
-                          jobId: jobId || undefined,
-                        });
-                        addToast({ type: 'success', title: 'Details Updated', message: 'Client, company, and additional client details saved.' });
-                        setEditDetailsOpen(false);
-                        await fetchClientFile();
-                        triggerLiveRefresh();
-                      } catch (err) {
-                        addToast({
-                          type: 'error',
-                          title: 'Update Failed',
-                          message: err?.response?.data?.message || err?.message || 'Could not update client details.',
-                        });
-                      } finally {
-                        setIsSavingDetails(false);
-                      }
-                    }}
-                    className="p-5 space-y-3 text-xs overflow-y-auto"
-                  >
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">Client Type</label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setEditForm((p) => ({ ...p, clientType: 'INDIVIDUAL' }))}
-                          className={`py-2 px-3 rounded-xl border font-bold cursor-pointer ${(editForm.clientType || 'INDIVIDUAL') !== 'COMPANY'
-                            ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
-                            : 'bg-slate-50 text-slate-700 border-slate-200'
-                            }`}
-                        >
-                          Individual
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditForm((p) => ({ ...p, clientType: 'COMPANY' }))}
-                          className={`py-2 px-3 rounded-xl border font-bold cursor-pointer ${editForm.clientType === 'COMPANY'
-                            ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
-                            : 'bg-slate-50 text-slate-700 border-slate-200'
-                            }`}
-                        >
-                          Company
-                        </button>
-                      </div>
-                    </div>
-
-                    {editForm.clientType === 'COMPANY' && (
-                      <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
-                        <div>
-                          <label className="block font-bold text-indigo-950 mb-1">Company Name *</label>
-                          <input
-                            type="text"
-                            required
-                            value={editForm.clientCompanyName || ''}
-                            onChange={(e) => setEditForm((p) => ({ ...p, clientCompanyName: e.target.value }))}
-                            placeholder="e.g. Acme Property Holdings Ltd"
-                            className="w-full px-3 py-1.5 bg-white border border-indigo-200 rounded-lg"
-                          />
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="block font-bold text-indigo-950 mb-1">Company Reg No.</label>
-                            <input
-                              type="text"
-                              value={editForm.clientCompanyNumber || ''}
-                              onChange={(e) => setEditForm((p) => ({ ...p, clientCompanyNumber: e.target.value }))}
-                              placeholder="Optional"
-                              className="w-full px-3 py-1.5 bg-white border border-indigo-200 rounded-lg"
-                            />
-                          </div>
-                          <div>
-                            <label className="block font-bold text-indigo-950 mb-1">Company Address</label>
-                            <input
-                              type="text"
-                              value={editForm.clientCompanyAddress || ''}
-                              onChange={(e) => setEditForm((p) => ({ ...p, clientCompanyAddress: e.target.value }))}
-                              placeholder="Registered / billing address"
-                              className="w-full px-3 py-1.5 bg-white border border-indigo-200 rounded-lg"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">Primary Contact Name *</label>
-                      <input
-                        type="text"
-                        required
-                        value={editForm.name}
-                        onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">Telephone</label>
-                        <input
-                          type="text"
-                          value={editForm.phone}
-                          onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))}
-                          className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">Email Address</label>
-                        <input
-                          type="email"
-                          value={editForm.email}
-                          onChange={(e) => setEditForm((p) => ({ ...p, email: e.target.value }))}
-                          className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="col-span-2">
-                        <label className="block font-bold text-slate-700 mb-1">Client Home Address</label>
-                        <input
-                          type="text"
-                          value={editForm.clientHomeAddress || ''}
-                          onChange={(e) => setEditForm((p) => ({ ...p, clientHomeAddress: e.target.value }))}
-                          placeholder="Where client currently lives"
-                          className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">Home Postcode</label>
-                        <input
-                          type="text"
-                          value={editForm.clientHomePostcode || ''}
-                          onChange={(e) => setEditForm((p) => ({ ...p, clientHomePostcode: e.target.value }))}
-                          placeholder="Postcode"
-                          className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="col-span-2">
-                        <label className="block font-bold text-slate-700 mb-1">Property Survey Address</label>
-                        <input
-                          type="text"
-                          value={editForm.propertyAddress}
-                          onChange={(e) => setEditForm((p) => ({ ...p, propertyAddress: e.target.value }))}
-                          className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">Survey Postcode</label>
-                        <input
-                          type="text"
-                          value={editForm.postcode}
-                          onChange={(e) => setEditForm((p) => ({ ...p, postcode: e.target.value }))}
-                          className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Estate Agent / Agency Details */}
-                    <div className="pt-2 border-t border-slate-200 space-y-2">
-                      <span className="block font-bold text-slate-800">Estate Agent / Agency Details</span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">Agent Company Name</label>
-                          <input
-                            type="text"
-                            value={editForm.agentCompanyName || ''}
-                            onChange={(e) => setEditForm((p) => ({ ...p, agentCompanyName: e.target.value }))}
-                            placeholder="Enter agent company name..."
-                            className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">Agent Name</label>
-                          <input
-                            type="text"
-                            value={editForm.estateAgentName || ''}
-                            onChange={(e) => setEditForm((p) => ({ ...p, estateAgentName: e.target.value }))}
-                            placeholder="Contact person name"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">Agent Phone</label>
-                          <input
-                            type="text"
-                            value={editForm.estateAgentPhone || ''}
-                            onChange={(e) => setEditForm((p) => ({ ...p, estateAgentPhone: e.target.value }))}
-                            placeholder="Agent telephone"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">Agent Email</label>
-                          <input
-                            type="email"
-                            value={editForm.estateAgentEmail || ''}
-                            onChange={(e) => setEditForm((p) => ({ ...p, estateAgentEmail: e.target.value }))}
-                            placeholder="agent@agency.co.uk"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Additional Clients (Spouse / Partner / Co-Buyer) */}
-                    <div className="pt-2 border-t border-slate-200 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-slate-800">Additional Clients (Husband / Wife / Partner)</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditForm((p) => ({
-                              ...p,
-                              additionalClients: [
-                                ...(p.additionalClients || []),
-                                { name: '', relationship: 'Partner / Spouse', email: '', phone: '' },
-                              ],
-                            }))
-                          }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" /> Add Client
-                        </button>
-                      </div>
-                      {(editForm.additionalClients || []).map((ac, idx) => (
-                        <div key={idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <input
-                              type="text"
-                              placeholder="Full name *"
-                              value={ac.name || ''}
-                              onChange={(e) => {
-                                const next = [...(editForm.additionalClients || [])];
-                                next[idx] = { ...next[idx], name: e.target.value };
-                                setEditForm((p) => ({ ...p, additionalClients: next }));
-                              }}
-                              className="flex-1 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
-                            />
-                            <input
-                              type="text"
-                              placeholder="Relationship (e.g. Wife)"
-                              value={ac.relationship || ''}
-                              onChange={(e) => {
-                                const next = [...(editForm.additionalClients || [])];
-                                next[idx] = { ...next[idx], relationship: e.target.value };
-                                setEditForm((p) => ({ ...p, additionalClients: next }));
-                              }}
-                              className="w-36 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
-                            />
+                              <option value="">Select survey type...</option>
+                              {quoteServices.map((svc) => (
+                                <option key={svc.id} value={svc.title}>
+                                  {svc.title}
+                                </option>
+                              ))}
+                            </select>
                             <button
                               type="button"
-                              onClick={() => {
-                                const next = (editForm.additionalClients || []).filter((_, i) => i !== idx);
-                                setEditForm((p) => ({ ...p, additionalClients: next }));
+                              disabled={!nextSurveyType || quickActionBusy === 'surveyType'}
+                              onClick={async () => {
+                                setQuickActionBusy('surveyType');
+                                try {
+                                  await api.patch(`/survey-jobs/${primaryJob.id}/inline`, { serviceType: nextSurveyType });
+                                  addToast({
+                                    type: 'success',
+                                    title: 'Survey Type Updated',
+                                    message: `Updated to ${nextSurveyType}.`,
+                                  });
+                                  setShowChangeSurveyType(false);
+                                  triggerLiveRefresh();
+                                } catch (err) {
+                                  addToast({
+                                    type: 'error',
+                                    title: 'Update Failed',
+                                    message: err?.message || 'Could not update survey type.',
+                                  });
+                                } finally {
+                                  setQuickActionBusy('');
+                                }
                               }}
-                              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
-                              title="Remove"
+                              className="px-3 py-1.5 rounded-lg bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                             >
-                              <X className="w-3.5 h-3.5" />
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowChangeSurveyType(false)}
+                              className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                            >
+                              Cancel
                             </button>
                           </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <input
-                              type="email"
-                              placeholder="Email"
-                              value={ac.email || ''}
-                              onChange={(e) => {
-                                const next = [...(editForm.additionalClients || [])];
-                                next[idx] = { ...next[idx], email: e.target.value };
-                                setEditForm((p) => ({ ...p, additionalClients: next }));
-                              }}
-                              className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
-                            />
-                            <input
-                              type="text"
-                              placeholder="Phone"
-                              value={ac.phone || ''}
-                              onChange={(e) => {
-                                const next = [...(editForm.additionalClients || [])];
-                                next[idx] = { ...next[idx], phone: e.target.value };
-                                setEditForm((p) => ({ ...p, additionalClients: next }));
-                              }}
-                              className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
-                            />
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              );
+            })()}
+
+          {/* ================================================= */}
+          {/* TAB 4: QUOTES                                     */}
+          {/* ================================================= */}
+          {activeTab === 'quotes' && (
+            <div className="space-y-3">
+              {apiQuotes.length === 0 ? (
+                <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
+                  No quotations recorded for this client yet.
+                </div>
+              ) : (
+                apiQuotes.map((q) => {
+                  const quoteTotal = parseQuoteAmount(q);
+                  return (
+                    <div key={q.id} className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between gap-4 flex-wrap">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-[#0B1F4D]">{q.reference || q.quoteRef || `QT-${q.id}`}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                            {q.status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 mt-1">
+                          {q.serviceType || q.surveyType || q.job?.serviceType || q.job?.surveyType || 'Survey'} • {q.propertyAddress || q.job?.propertyAddress || client.address || '—'}
+                        </p>
+                        <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                          Issued: {q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-GB') : '—'}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-extrabold font-mono text-emerald-700">
+                          {formatQuoteMoney(quoteTotal)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {/* ================================================= */}
+          {/* TAB 5: DOCUMENTS / TERMS / INVOICES               */}
+          {/* ================================================= */}
+          {activeTab === 'documents' && (
+            <div className="space-y-4">
+              {/* Jobs Terms & Invoices Status */}
+              <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5">
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  Terms &amp; Invoice Status by Job
+                </h4>
+                {apiJobs.length === 0 ? (
+                  <p className="text-xs text-slate-500">No survey jobs linked yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {apiJobs.map((j) => {
+                      const isTermsSigned =
+                        typeof j.termsSigned === 'boolean'
+                          ? j.termsSigned
+                          : Array.isArray(j.terms) &&
+                          j.terms.some(
+                            (t) =>
+                              Boolean(t?.signed) &&
+                              !String(t?.documentTitle || '').toUpperCase().startsWith('[SUPERSEDED]')
+                          );
+                      return (
+                        <div key={j.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 flex-wrap text-xs">
+                          <div>
+                            <span className="font-mono font-bold text-[#0B1F4D]">{j.jobRef || j.reference || `JOB-${j.id}`}</span>
+                            <span className="text-slate-500 ml-2">Stage: {j.stage}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isTermsSigned ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                              Terms: {isTermsSigned ? 'Signed' : 'Pending'}
+                            </span>
+                            {(j.invoices || []).map((inv) => (
+                              <span key={inv.id} className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 font-mono">
+                                {inv.invoiceRef || inv.invoiceNumber || `INV-${inv.id}`}: {inv.status}
+                              </span>
+                            ))}
                           </div>
                         </div>
-                      ))}
-                    </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
-                    <div className="flex items-center justify-end gap-2 pt-2">
+              {/* Uploaded Documents */}
+              <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5">
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  Stored Documents ({apiDocuments.length})
+                </h4>
+                {apiDocuments.length === 0 ? (
+                  <p className="text-xs text-slate-500">No documents uploaded yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {apiDocuments.map((doc) => (
+                      <div key={doc.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-800 truncate">{doc.originalName}</div>
+                          <div className="text-[11px] text-slate-500 font-mono">
+                            {doc.type} • v{doc.version || 1} • {doc.visibleToCustomer ? 'Visible to Customer' : 'Internal'}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[11px] text-slate-400 font-mono">
+                            {doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('en-GB') : ''}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const res = await api.get(`/documents/${doc.id}/download`, { responseType: 'blob' });
+                                const blobUrl = URL.createObjectURL(res.data);
+                                const a = document.createElement('a');
+                                a.href = blobUrl;
+                                a.download = doc.originalName || `document-${doc.id}.pdf`;
+                                document.body.appendChild(a);
+                                a.click();
+                                a.remove();
+                                setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+                              } catch {
+                                alert('Unable to download document.');
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                          >
+                            Download
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Messages preview if any */}
+              {apiMessages.length > 0 && (
+                <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <MessageSquare className="w-3.5 h-3.5 text-blue-600" />
+                    Recent Portal Messages ({apiMessages.length})
+                  </h4>
+                  <div className="space-y-2">
+                    {apiMessages.slice(0, 5).map((m) => (
+                      <div key={m.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs">
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 mb-0.5">
+                          <span className="font-bold text-slate-700">{m.sender?.name || 'User'}</span>
+                          <span className="font-mono">{m.createdAt ? new Date(m.createdAt).toLocaleString('en-GB') : ''}</span>
+                        </div>
+                        <p className="text-slate-700">{m.content}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================================================= */}
+          {/* TAB 6: EMAILS (FROM EMAILLOG)                     */}
+          {/* ================================================= */}
+          {activeTab === 'emails' && (
+            <div className="space-y-3">
+              {apiEmails.length === 0 ? (
+                <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
+                  No emails logged for this client yet.
+                </div>
+              ) : (
+                apiEmails.map((em) => {
+                  const badge = getEmailStatusBadge(em.status);
+                  return (
+                    <div
+                      key={em.id}
+                      className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex items-start justify-between gap-4 flex-wrap"
+                    >
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">
+                            {em.templateKey || 'GENERAL'}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.className}`}>
+                            {badge.label}
+                          </span>
+                          {em.leadId && (
+                            <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                              Lead #{em.leadId}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-slate-500 font-mono">{em.recipientEmail}</span>
+                        </div>
+                        <div className="text-xs font-bold text-[#0B1F4D] truncate">{em.subject || '(No subject)'}</div>
+                        <div className="text-[11px] text-slate-400 font-mono">
+                          {formatLondonEmailDateTime(em.sentAt)} • Provider: {em.provider || 'smtp'}
+                        </div>
+                        {em.errorMessage && (
+                          <div className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1 mt-1">
+                            {em.errorMessage}
+                          </div>
+                        )}
+                      </div>
                       <button
                         type="button"
-                        disabled={isSavingDetails}
-                        onClick={() => setEditDetailsOpen(false)}
-                        className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        onClick={() => setPreviewEmail(em)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0B1F4D] text-xs font-bold cursor-pointer shrink-0"
                       >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={isSavingDetails}
-                        className="px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-blue-900 text-white font-black cursor-pointer disabled:opacity-50"
-                      >
-                        {isSavingDetails ? 'Saving...' : 'Save Details'}
+                        <Eye className="w-3.5 h-3.5 text-[#2563EB]" />
+                        <span>View Email</span>
                       </button>
                     </div>
-                  </form>
-                </div>
-              </div>
-            )}
+                  );
+                })
+              )}
 
-            {clientActionModal && (
-              <div
-                className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
-                onClick={() => !isProcessingClientAction && setClientActionModal(null)}
-              >
+              {previewEmail && (
                 <div
-                  className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
-                  onClick={(e) => e.stopPropagation()}
+                  className="fixed inset-0 z-[96] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+                  onClick={() => setPreviewEmail(null)}
                 >
-                  <div className={`px-5 py-4 text-white flex items-center justify-between ${clientActionModal === 'delete' ? 'bg-rose-700' : 'bg-amber-600'}`}>
-                    <h4 className="text-sm font-black">
-                      {clientActionModal === 'delete' ? 'Permanently Delete Client Record?' : 'Archive Client Record?'}
-                    </h4>
-                    <button
-                      type="button"
-                      disabled={isProcessingClientAction}
-                      onClick={() => setClientActionModal(null)}
-                      className="p-1 rounded-lg hover:bg-white/15 text-white cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <div className="p-5 space-y-4 text-xs text-slate-700">
-                    {clientActionModal === 'archive' ? (
-                      <p>
-                        This will mark all leads for <strong>{client.name}</strong> ({client.email || 'no email'}) as <strong>Lost / Historical</strong> and cancel active jobs while preserving audit &amp; email history.
-                      </p>
-                    ) : (
-                      <>
-                        <p className="text-rose-800 font-semibold">
-                          Warning: This permanently deletes leads, jobs, quotes, invoices, terms, notes, and customer portal access for <strong>{client.name}</strong> ({client.email || 'no email'}). This cannot be undone.
+                  <div
+                    className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-[#0B1F4D] truncate">
+                          {previewEmail.subject || previewEmail.templateKey || 'Email Preview'}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          To: <span className="font-semibold text-slate-700">{client.name || previewEmail.recipientEmail}</span> ({previewEmail.recipientEmail}) • {formatLondonEmailDateTime(previewEmail.sentAt)}
                         </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewEmail(null)}
+                        className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500 cursor-pointer"
+                        aria-label="Close client email preview"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="p-5 overflow-y-auto space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                         <div>
-                          <label className="block font-bold text-slate-700 mb-1">
-                            Type <span className="font-mono text-rose-700">DELETE</span> to confirm:
-                          </label>
-                          <input
-                            type="text"
-                            value={deleteConfirmInput}
-                            onChange={(e) => setDeleteConfirmInput(e.target.value)}
-                            placeholder="DELETE"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
+                          <span className="text-[10px] font-bold text-slate-400 uppercase block">Template</span>
+                          <span className="font-mono font-semibold text-slate-800 break-all">{previewEmail.templateKey || 'GENERAL'}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase block">Status</span>
+                          {(() => {
+                            const pb = getEmailStatusBadge(previewEmail.status);
+                            return <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${pb.className}`}>{pb.label}</span>;
+                          })()}
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase block">Reference / Provider</span>
+                          <span className="font-mono text-slate-700">
+                            {previewEmail.leadId ? `Lead #${previewEmail.leadId} • ` : ''}
+                            {previewEmail.provider || 'smtp'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {previewEmail.errorMessage && (
+                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                          <strong>Delivery Note / Error:</strong> {previewEmail.errorMessage}
+                        </div>
+                      )}
+
+                      {previewEmail.htmlBody ? (
+                        <div className="rounded-xl border border-slate-200 overflow-hidden bg-white">
+                          <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500">
+                            Email Content Preview
+                          </div>
+                          <iframe
+                            title="Client email preview"
+                            sandbox=""
+                            srcDoc={sanitizeEmailPreviewHtml(previewEmail.htmlBody)}
+                            className="w-full h-[360px] bg-white border-0"
                           />
                         </div>
-                      </>
-                    )}
-                    <div className="flex items-center justify-end gap-2 pt-2">
+                      ) : (
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+                          Full email HTML body was not stored for this log entry.
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
                       <button
                         type="button"
-                        disabled={isProcessingClientAction}
-                        onClick={() => setClientActionModal(null)}
-                        className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        onClick={() => setPreviewEmail(null)}
+                        className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
                       >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isProcessingClientAction || (clientActionModal === 'delete' && deleteConfirmInput.trim().toUpperCase() !== 'DELETE')}
-                        onClick={async () => {
-                          setIsProcessingClientAction(true);
-                          try {
-                            const payload = {
-                              email: client.email || undefined,
-                              leadId: lead?.dbId || lead?.id || undefined,
-                              jobId: jobId || undefined,
-                              contactId: contactId || undefined,
-                              ...(clientActionModal === 'delete' ? { confirmText: deleteConfirmInput.trim().toUpperCase() } : {}),
-                            };
-                            if (clientActionModal === 'archive') {
-                              await adminCrmAndLeadsApi.archiveClientFile(payload);
-                              clientFileCache.clear();
-                              addToast({ type: 'success', title: 'Client Archived', message: `${client.name} has been archived.` });
-                            } else {
-                              await adminCrmAndLeadsApi.deleteClientFile(payload);
-                              clientFileCache.clear();
-                              addToast({ type: 'success', title: 'Client Deleted', message: `${client.name} has been permanently deleted.` });
-                            }
-                            setClientActionModal(null);
-                            triggerLiveRefresh();
-                            onClose();
-                          } catch (err) {
-                            addToast({
-                              type: 'error',
-                              title: 'Action Failed',
-                              message: err?.response?.data?.message || err?.message || 'Could not complete client action.',
-                            });
-                          } finally {
-                            setIsProcessingClientAction(false);
-                          }
-                        }}
-                        className={`px-4 py-2 rounded-xl font-black text-white disabled:opacity-50 cursor-pointer ${clientActionModal === 'delete' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
-                          }`}
-                      >
-                        {isProcessingClientAction
-                          ? 'Processing...'
-                          : clientActionModal === 'delete'
-                            ? 'Permanently Delete'
-                            : 'Confirm Archive'}
+                        Close
                       </button>
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
+          )}
 
-            {uploadReportJob && (
-              <UploadSendReportModal
-                job={uploadReportJob}
-                onClose={() => setUploadReportJob(null)}
-                onSuccess={() => {
-                  setUploadReportJob(null);
-                  triggerLiveRefresh();
-                }}
-              />
-            )}
+          {/* ================================================= */}
+          {/* TAB 7: ACTIVITY TIMELINE                          */}
+          {/* ================================================= */}
+          {activeTab === 'timeline' && (
+            <div className="space-y-2.5">
+              {apiTimeline.length === 0 ? (
+                <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
+                  No activity events recorded for this client yet.
+                </div>
+              ) : (
+                apiTimeline.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-violet-50 text-violet-800 border border-violet-200 font-bold">
+                          {ev.type}
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-semibold uppercase">{ev.actorType || 'SYSTEM'}</span>
+                      </div>
+                      <p className="text-xs font-medium text-slate-800">{ev.summary}</p>
+                    </div>
+                    <span className="text-[11px] text-slate-400 font-mono shrink-0">
+                      {ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : '—'}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* ================= FOOTER SECTION ================= */}
+        <div className="p-4 sm:px-6 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span className="font-mono bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200 font-semibold">
+              {client.id}
+            </span>
+            <span className="hidden sm:inline text-slate-400">•</span>
+            <span className="hidden sm:inline">
+              {calls.length} Call {calls.length === 1 ? 'Entry' : 'Entries'}
+            </span>
+            <span className="hidden sm:inline text-slate-400">•</span>
+            <span className="hidden sm:inline">
+              {complaints.length} {complaints.length === 1 ? 'Complaint' : 'Complaints'}
+            </span>
           </div>
-          );
+
+          <button
+            onClick={onClose}
+            className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+          >
+            Close Profile
+          </button>
+        </div>
+
+      </div>
+
+      {/* Admin-only Archive / Permanent Delete Confirmation Modal */}
+      {editDetailsOpen && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          onClick={() => !isSavingDetails && setEditDetailsOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-[#0B1F4D] text-white flex items-center justify-between shrink-0">
+              <h4 className="text-sm font-black">Edit Client, Company &amp; Additional Clients</h4>
+              <button
+                type="button"
+                disabled={isSavingDetails}
+                onClick={() => setEditDetailsOpen(false)}
+                className="p-1 rounded-lg hover:bg-white/15 text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setIsSavingDetails(true);
+                try {
+                  await adminCrmAndLeadsApi.updateClientFileDetails({
+                    email: client.email || undefined,
+                    newEmail: editForm.email.trim() || undefined,
+                    name: editForm.name.trim(),
+                    phone: editForm.phone.trim(),
+                    propertyAddress: editForm.propertyAddress.trim(),
+                    postcode: editForm.postcode.trim(),
+                    clientType: editForm.clientType || 'INDIVIDUAL',
+                    clientCompanyName: editForm.clientCompanyName || '',
+                    clientCompanyNumber: editForm.clientCompanyNumber || '',
+                    clientCompanyAddress: editForm.clientCompanyAddress || '',
+                    clientHomeAddress: editForm.clientHomeAddress || '',
+                    clientHomePostcode: editForm.clientHomePostcode || '',
+                    estateAgentCompanyName: editForm.agentCompanyName || '',
+                    estateAgentName: editForm.estateAgentName || '',
+                    estateAgentPhone: editForm.estateAgentPhone || '',
+                    estateAgentEmail: editForm.estateAgentEmail || '',
+                    additionalClients: (editForm.additionalClients || []).filter((a) => a?.name?.trim()),
+                    leadId: lead?.dbId || lead?.id || undefined,
+                    jobId: jobId || undefined,
+                  });
+                  addToast({ type: 'success', title: 'Details Updated', message: 'Client, company, and additional client details saved.' });
+                  setEditDetailsOpen(false);
+                  await fetchClientFile();
+                  triggerLiveRefresh();
+                } catch (err) {
+                  addToast({
+                    type: 'error',
+                    title: 'Update Failed',
+                    message: err?.response?.data?.message || err?.message || 'Could not update client details.',
+                  });
+                } finally {
+                  setIsSavingDetails(false);
+                }
+              }}
+              className="p-5 space-y-3 text-xs overflow-y-auto"
+            >
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Client Type</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditForm((p) => ({ ...p, clientType: 'INDIVIDUAL' }))}
+                    className={`py-2 px-3 rounded-xl border font-bold cursor-pointer ${(editForm.clientType || 'INDIVIDUAL') !== 'COMPANY'
+                      ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
+                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
+                  >
+                    Individual
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditForm((p) => ({ ...p, clientType: 'COMPANY' }))}
+                    className={`py-2 px-3 rounded-xl border font-bold cursor-pointer ${editForm.clientType === 'COMPANY'
+                      ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
+                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
+                  >
+                    Company
+                  </button>
+                </div>
+              </div>
+
+              {editForm.clientType === 'COMPANY' && (
+                <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                  <div>
+                    <label className="block font-bold text-indigo-950 mb-1">Company Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={editForm.clientCompanyName || ''}
+                      onChange={(e) => setEditForm((p) => ({ ...p, clientCompanyName: e.target.value }))}
+                      placeholder="e.g. Acme Property Holdings Ltd"
+                      className="w-full px-3 py-1.5 bg-white border border-indigo-200 rounded-lg"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-bold text-indigo-950 mb-1">Company Reg No.</label>
+                      <input
+                        type="text"
+                        value={editForm.clientCompanyNumber || ''}
+                        onChange={(e) => setEditForm((p) => ({ ...p, clientCompanyNumber: e.target.value }))}
+                        placeholder="Optional"
+                        className="w-full px-3 py-1.5 bg-white border border-indigo-200 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-indigo-950 mb-1">Company Address</label>
+                      <input
+                        type="text"
+                        value={editForm.clientCompanyAddress || ''}
+                        onChange={(e) => setEditForm((p) => ({ ...p, clientCompanyAddress: e.target.value }))}
+                        placeholder="Registered / billing address"
+                        className="w-full px-3 py-1.5 bg-white border border-indigo-200 rounded-lg"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Primary Contact Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.name}
+                  onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Telephone</label>
+                  <input
+                    type="text"
+                    value={editForm.phone}
+                    onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Email Address</label>
+                  <input
+                    type="email"
+                    value={editForm.email}
+                    onChange={(e) => setEditForm((p) => ({ ...p, email: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">Client Home Address</label>
+                  <input
+                    type="text"
+                    value={editForm.clientHomeAddress || ''}
+                    onChange={(e) => setEditForm((p) => ({ ...p, clientHomeAddress: e.target.value }))}
+                    placeholder="Where client currently lives"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Home Postcode</label>
+                  <input
+                    type="text"
+                    value={editForm.clientHomePostcode || ''}
+                    onChange={(e) => setEditForm((p) => ({ ...p, clientHomePostcode: e.target.value }))}
+                    placeholder="Postcode"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">Property Survey Address</label>
+                  <input
+                    type="text"
+                    value={editForm.propertyAddress}
+                    onChange={(e) => setEditForm((p) => ({ ...p, propertyAddress: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Survey Postcode</label>
+                  <input
+                    type="text"
+                    value={editForm.postcode}
+                    onChange={(e) => setEditForm((p) => ({ ...p, postcode: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              {/* Estate Agent / Agency Details */}
+              <div className="pt-2 border-t border-slate-200 space-y-2">
+                <span className="block font-bold text-slate-800">Estate Agent / Agency Details</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Agent Company Name</label>
+                    <input
+                      type="text"
+                      value={editForm.agentCompanyName || ''}
+                      onChange={(e) => setEditForm((p) => ({ ...p, agentCompanyName: e.target.value }))}
+                      placeholder="Enter agent company name..."
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Agent Name</label>
+                    <input
+                      type="text"
+                      value={editForm.estateAgentName || ''}
+                      onChange={(e) => setEditForm((p) => ({ ...p, estateAgentName: e.target.value }))}
+                      placeholder="Contact person name"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Agent Phone</label>
+                    <input
+                      type="text"
+                      value={editForm.estateAgentPhone || ''}
+                      onChange={(e) => setEditForm((p) => ({ ...p, estateAgentPhone: e.target.value }))}
+                      placeholder="Agent telephone"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Agent Email</label>
+                    <input
+                      type="email"
+                      value={editForm.estateAgentEmail || ''}
+                      onChange={(e) => setEditForm((p) => ({ ...p, estateAgentEmail: e.target.value }))}
+                      placeholder="agent@agency.co.uk"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Additional Clients (Spouse / Partner / Co-Buyer) */}
+              <div className="pt-2 border-t border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800">Additional Clients (Husband / Wife / Partner)</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditForm((p) => ({
+                        ...p,
+                        additionalClients: [
+                          ...(p.additionalClients || []),
+                          { name: '', relationship: 'Partner / Spouse', email: '', phone: '' },
+                        ],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> Add Client
+                  </button>
+                </div>
+                {(editForm.additionalClients || []).map((ac, idx) => (
+                  <div key={idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <input
+                        type="text"
+                        placeholder="Full name *"
+                        value={ac.name || ''}
+                        onChange={(e) => {
+                          const next = [...(editForm.additionalClients || [])];
+                          next[idx] = { ...next[idx], name: e.target.value };
+                          setEditForm((p) => ({ ...p, additionalClients: next }));
+                        }}
+                        className="flex-1 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Relationship (e.g. Wife)"
+                        value={ac.relationship || ''}
+                        onChange={(e) => {
+                          const next = [...(editForm.additionalClients || [])];
+                          next[idx] = { ...next[idx], relationship: e.target.value };
+                          setEditForm((p) => ({ ...p, additionalClients: next }));
+                        }}
+                        className="w-36 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = (editForm.additionalClients || []).filter((_, i) => i !== idx);
+                          setEditForm((p) => ({ ...p, additionalClients: next }));
+                        }}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        title="Remove"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="email"
+                        placeholder="Email"
+                        value={ac.email || ''}
+                        onChange={(e) => {
+                          const next = [...(editForm.additionalClients || [])];
+                          next[idx] = { ...next[idx], email: e.target.value };
+                          setEditForm((p) => ({ ...p, additionalClients: next }));
+                        }}
+                        className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Phone"
+                        value={ac.phone || ''}
+                        onChange={(e) => {
+                          const next = [...(editForm.additionalClients || [])];
+                          next[idx] = { ...next[idx], phone: e.target.value };
+                          setEditForm((p) => ({ ...p, additionalClients: next }));
+                        }}
+                        className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isSavingDetails}
+                  onClick={() => setEditDetailsOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingDetails}
+                  className="px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-blue-900 text-white font-black cursor-pointer disabled:opacity-50"
+                >
+                  {isSavingDetails ? 'Saving...' : 'Save Details'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {clientActionModal && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          onClick={() => !isProcessingClientAction && setClientActionModal(null)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={`px-5 py-4 text-white flex items-center justify-between ${clientActionModal === 'delete' ? 'bg-rose-700' : 'bg-amber-600'}`}>
+              <h4 className="text-sm font-black">
+                {clientActionModal === 'delete' ? 'Permanently Delete Client Record?' : 'Archive Client Record?'}
+              </h4>
+              <button
+                type="button"
+                disabled={isProcessingClientAction}
+                onClick={() => setClientActionModal(null)}
+                className="p-1 rounded-lg hover:bg-white/15 text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 text-xs text-slate-700">
+              {clientActionModal === 'archive' ? (
+                <p>
+                  This will mark all leads for <strong>{client.name}</strong> ({client.email || 'no email'}) as <strong>Lost / Historical</strong> and cancel active jobs while preserving audit &amp; email history.
+                </p>
+              ) : (
+                <>
+                  <p className="text-rose-800 font-semibold">
+                    Warning: This permanently deletes leads, jobs, quotes, invoices, terms, notes, and customer portal access for <strong>{client.name}</strong> ({client.email || 'no email'}). This cannot be undone.
+                  </p>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Type <span className="font-mono text-rose-700">DELETE</span> to confirm:
+                    </label>
+                    <input
+                      type="text"
+                      value={deleteConfirmInput}
+                      onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                      placeholder="DELETE"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+                </>
+              )}
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isProcessingClientAction}
+                  onClick={() => setClientActionModal(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isProcessingClientAction || (clientActionModal === 'delete' && deleteConfirmInput.trim().toUpperCase() !== 'DELETE')}
+                  onClick={async () => {
+                    setIsProcessingClientAction(true);
+                    try {
+                      const payload = {
+                        email: client.email || undefined,
+                        leadId: lead?.dbId || lead?.id || undefined,
+                        jobId: jobId || undefined,
+                        contactId: contactId || undefined,
+                        ...(clientActionModal === 'delete' ? { confirmText: deleteConfirmInput.trim().toUpperCase() } : {}),
+                      };
+                      if (clientActionModal === 'archive') {
+                        await adminCrmAndLeadsApi.archiveClientFile(payload);
+                        clientFileCache.clear();
+                        addToast({ type: 'success', title: 'Client Archived', message: `${client.name} has been archived.` });
+                      } else {
+                        await adminCrmAndLeadsApi.deleteClientFile(payload);
+                        clientFileCache.clear();
+                        addToast({ type: 'success', title: 'Client Deleted', message: `${client.name} has been permanently deleted.` });
+                      }
+                      setClientActionModal(null);
+                      triggerLiveRefresh();
+                      onClose();
+                    } catch (err) {
+                      addToast({
+                        type: 'error',
+                        title: 'Action Failed',
+                        message: err?.response?.data?.message || err?.message || 'Could not complete client action.',
+                      });
+                    } finally {
+                      setIsProcessingClientAction(false);
+                    }
+                  }}
+                  className={`px-4 py-2 rounded-xl font-black text-white disabled:opacity-50 cursor-pointer ${clientActionModal === 'delete' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
+                    }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>Confirm Inspection Went Ahead</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNextSurveyType(primaryJob.serviceType || '');
+                    setShowChangeSurveyType((prev) => !prev);
+                  }}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-[#0B1F4D] transition-colors cursor-pointer text-left"
+                >
+                  <FileCheck2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span>Change Survey Type</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-xs font-semibold text-rose-800 transition-colors cursor-pointer text-left"
+                >
+                  <CalendarClock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  <span>Rearrange Inspection / Assign</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={quickActionBusy === 'deleteJob'}
+                  onClick={async () => {
+                    if (!window.confirm(`Permanently delete survey job ${jobRefLabel}?`)) return;
+                    setQuickActionBusy('deleteJob');
+                    try {
+                      await adminSurveyJobsApi.deleteJob(primaryJob.id);
+                      clientFileCache.clear();
+                      addToast({
+                        type: 'success',
+                        title: 'Job Deleted',
+                        message: `${jobRefLabel} has been deleted.`,
+                      });
+                      triggerLiveRefresh();
+                      const hasOtherLookup = Boolean(
+                        clientEmail ||
+                        lead?.customerEmail ||
+                        lead?.email ||
+                        lead?.dbId ||
+                        (typeof lead?.id === 'number' ? lead.id : null) ||
+                        contactId
+                      );
+                      if (jobId && Number(jobId) === Number(primaryJob.id) && !hasOtherLookup) {
+                        onClose?.();
+                      } else {
+                        await fetchClientFile(true);
+                      }
+                    } catch (err) {
+                      addToast({
+                        type: 'error',
+                        title: 'Delete Failed',
+                        message: err?.response?.data?.message || err?.message || 'Could not delete survey job.',
+                      });
+                    } finally {
+                      setQuickActionBusy('');
+                    }
+                  }}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition-colors cursor-pointer text-left disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  <span>Delete Survey Job</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {uploadReportJob && (
+        <UploadSendReportModal
+          job={uploadReportJob}
+          onClose={() => setUploadReportJob(null)}
+          onSuccess={() => {
+            setUploadReportJob(null);
+            triggerLiveRefresh();
+          }}
+        />
+      )}
+    </div>
+  );
 };
