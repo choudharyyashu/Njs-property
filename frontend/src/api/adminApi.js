@@ -315,11 +315,7 @@ export const adminReportsAndAnalyticsApi = {
   rejectQa: (id, notes, versionId = null) => api.patch(`/reports-and-analytics/${id}/qa-reject`, { notes, ...(versionId ? { versionId } : {}) }),
   uploadReport: (id, pdfUrl) => api.post(`/reports-and-analytics/${id}/upload`, { reportPdfUrl: pdfUrl }),
   uploadAndSendReport: (id, payload) =>
-    api.post(
-      `/reports-and-analytics/${id}/upload-and-send`,
-      payload,
-      payload instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
-    ),
+    api.post(`/reports-and-analytics/${id}/upload-and-send`, payload),
 };
 
 // Menu 11: Settings
