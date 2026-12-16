@@ -1015,6 +1015,16 @@ export const JobFilePage = () => {
                   {accessNotes[0]?.content || internalNotes[0]?.content || job.accessNotes || 'No booking notes recorded yet.'}
                 </div>
               </div>
+
+              {/* Concerns with Property */}
+              <div id="jf-concerns-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                  <span className="text-xs font-bold tracking-wide">Concerns with Property</span>
+                </div>
+                <div className="p-4 text-xs text-slate-700 whitespace-pre-line">
+                  {latestTerm?.customerOrderFieldsJson?.clientConcerns || job.specialInstructions || 'No property concerns recorded yet.'}
+                </div>
+              </div>
             </div>
           )}
 

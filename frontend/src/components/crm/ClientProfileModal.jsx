@@ -1879,6 +1879,22 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     <div className="p-4 text-xs text-slate-700">{latestNoteText}</div>
                   </div>
 
+                  {/* Row 5b: Concerns with Property (from Client Terms / Job) */}
+                  {(() => {
+                    const primaryJob = apiJobs[0];
+                    const termConcerns = primaryJob?.terms?.find((t) => t?.customerOrderFieldsJson?.clientConcerns)?.customerOrderFieldsJson?.clientConcerns;
+                    const jobConcerns = primaryJob?.specialInstructions;
+                    const concernsText = termConcerns || jobConcerns || 'No property concerns recorded yet.';
+                    return (
+                      <div id="sb-concerns-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                        <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                          <span className="text-xs font-bold tracking-wide">Concerns with Property</span>
+                        </div>
+                        <div className="p-4 text-xs text-slate-700 whitespace-pre-line">{concernsText}</div>
+                      </div>
+                    );
+                  })()}
+
                   {/* Direct Job Operations & Quick Actions (Visible directly on Client Profile) */}
                   {apiJobs[0] && (() => {
                     const primaryJob = apiJobs[0];

@@ -288,6 +288,28 @@ export const executeDigitalSignature = async (req, res, next) => {
     const signerIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '86.142.19.42';
     const signerUserAgent = req.headers['user-agent'] || 'Chrome Browser (Client Portal)';
     let finalContent = stripInternalReviewContent(String(term?.content || ''));
+    if (customerSupplied.purchasePrice) {
+      const cleanPrice = String(customerSupplied.purchasePrice).replace(/^£/, '').trim();
+      finalContent = finalContent.replace(/(Purchase price\s+)£Not disclosed/gi, `$1£${cleanPrice}`);
+    }
+    if (customerSupplied.propertyLink) {
+      finalContent = finalContent.replace(
+        /(Rightmove\/\s*zoopla\/\s*property details link\s+)N\/A/gi,
+        `$1${customerSupplied.propertyLink}`
+      );
+    }
+    if (customerSupplied.vendorAgentDetails) {
+      finalContent = finalContent.replace(
+        /To be confirmed with agent\/vendor/gi,
+        `Agent: ${customerSupplied.vendorAgentDetails}`
+      );
+    }
+    if (customerSupplied.clientConcerns) {
+      finalContent = finalContent
+        .replace(/e\.g:\s*cracks to brickwork,\s*damp,\s*roof tiles slipping,\s*etc\.?/gi, '')
+        .replace(/Residential property inspection\s*\/\s*valuation/gi, customerSupplied.clientConcerns)
+        .replace(/\n{3,}/g, '\n\n');
+    }
     if (
       customerSupplied.customerPhone ||
       customerSupplied.correspondenceAddress ||
@@ -318,10 +340,29 @@ export const executeDigitalSignature = async (req, res, next) => {
     if (term) {
       const earlyStartBool = Boolean(earlyStartRequested);
       updatedTerm = await prisma.$transaction(async (tx) => {
-        if (term.jobId && (customerSupplied.customerPhone || customerSupplied.clientConcerns)) {
+        if (
+          term.jobId &&
+          (customerSupplied.customerPhone ||
+            customerSupplied.clientConcerns ||
+            customerSupplied.propertyLink ||
+            customerSupplied.vendorAgentDetails ||
+            customerSupplied.purchasePrice)
+        ) {
           const jobPatch = {};
           if (customerSupplied.customerPhone) {
             jobPatch.clientPhone = customerSupplied.customerPhone;
+          }
+          if (customerSupplied.propertyLink && !term.job?.propertyLink) {
+            jobPatch.propertyLink = customerSupplied.propertyLink;
+          }
+          if (customerSupplied.vendorAgentDetails && !term.job?.estateAgentName) {
+            jobPatch.estateAgentName = String(customerSupplied.vendorAgentDetails).slice(0, 191);
+          }
+          if (customerSupplied.purchasePrice && !term.job?.purchasePrice) {
+            const parsedPrice = Number(String(customerSupplied.purchasePrice).replace(/[^0-9.]/g, ''));
+            if (Number.isFinite(parsedPrice) && parsedPrice > 0) {
+              jobPatch.purchasePrice = parsedPrice;
+            }
           }
           if (customerSupplied.clientConcerns) {
             const existingNotes = String(term.job?.specialInstructions || '').trim();
