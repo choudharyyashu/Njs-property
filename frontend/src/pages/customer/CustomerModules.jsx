@@ -510,6 +510,24 @@ export const CustomerTermsPage = () => {
       return;
     }
 
+    const missingDetailFields = [
+      !clientConcernsInput.trim() && 'Specific Property Concerns / Notes for the Surveyor',
+      !secondClientNameInput.trim() && 'Second Client Name',
+      !correspondenceAddressInput.trim() && 'Correspondence Address',
+      !purchasePriceInput.trim() && 'Purchase Price',
+      !propertyLinkInput.trim() && 'Rightmove / Zoopla / Property Link',
+      !vendorAgentInput.trim() && 'Vendor / Estate Agent Details',
+    ].filter(Boolean);
+
+    if (missingDetailFields.length > 0) {
+      addToast({
+        type: 'error',
+        title: 'Client Details Required',
+        message: `Please complete all required fields: ${missingDetailFields.join(', ')}.`,
+      });
+      return;
+    }
+
     if (signatureType === 'typed' && !typedName.trim()) {
       addToast({
         type: 'error',
@@ -650,7 +668,7 @@ export const CustomerTermsPage = () => {
         parseInt(String(currentAgreement?.id || currentJob?.id || '0').replace(/\D/g, ''), 10) ||
         1;
       const confirmedTexts = requiredConfirmationsList.filter((_, idx) => Boolean(packConfirmations[idx]));
-      await fetch(`${getApiBaseUrl()}/customer/terms-to-sign/${termNumericId}/sign`, {
+      const signRes = await fetch(`${getApiBaseUrl()}/customer/terms-to-sign/${termNumericId}/sign`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -681,8 +699,39 @@ export const CustomerTermsPage = () => {
             ...(vendorAgentInput.trim() ? { vendorAgentDetails: vendorAgentInput.trim() } : {}),
           },
         }),
-      }).catch((e) => console.warn('Backend terms sign notification error:', e));
-    } catch (err) { console.warn('Customer local state note:', err); } finally { setIsSubmittingSign(false); }
+      });
+      const signJson = await signRes.json().catch(() => ({}));
+      if (!signRes.ok) {
+        throw new Error(signJson?.message || 'Could not record digital signature on server.');
+      }
+      const signPayload = signJson?.data || signJson || {};
+      const returnedTerm = signPayload.term || null;
+      const returnedPdfUrl = signPayload.signedPdfUrl || returnedTerm?.signedPdfUrl || null;
+      if (returnedTerm || returnedPdfUrl) {
+        setApiTerm((prev) => ({
+          ...(prev || {}),
+          ...(returnedTerm || {}),
+          signed: true,
+          ...(returnedPdfUrl ? { signedPdfUrl: returnedPdfUrl } : {}),
+        }));
+      }
+      customerTermsToSignApi.getTerms({ quoteId: selectedQuoteId, jobId: selectedJobId })
+        .then((res) => {
+          const payload = res?.data?.term || res?.term || (res?.data ? res.data : null);
+          if (payload) setApiTerm(payload);
+        })
+        .catch(() => {});
+    } catch (err) {
+      setIsSubmittingSign(false);
+      addToast({
+        type: 'error',
+        title: 'Signature Failed',
+        message: err?.message || 'Could not submit your signed Terms of Engagement. Please try again.',
+      });
+      return;
+    } finally {
+      setIsSubmittingSign(false);
+    }
 
     triggerLiveRefresh({ event: 'TERMS_SIGNED' });
     addToast({
@@ -901,10 +950,24 @@ export const CustomerTermsPage = () => {
   };
 
   const handleDownloadSignedPDF = async () => {
-    const protectedUrl = apiTerm?.signedPdfUrl;
-    if (protectedUrl && protectedUrl.includes('/documents/')) {
+    let resolvedTerm = apiTerm;
+    if ((!resolvedTerm?.signedPdfUrl || !resolvedTerm?.id) && getAuthToken()) {
       try {
-        await downloadProtectedFile(protectedUrl, `Signed_Terms_${jobNo || 'NJS'}.pdf`);
+        const res = await customerTermsToSignApi.getTerms({ quoteId: selectedQuoteId, jobId: selectedJobId });
+        const freshTerm = res?.data?.term || res?.term || (res?.data?.id ? res.data : null);
+        if (freshTerm) {
+          resolvedTerm = freshTerm;
+          setApiTerm(freshTerm);
+        }
+      } catch {
+        // Ignore refresh error and check existing state
+      }
+    }
+
+    const protectedUrl = resolvedTerm?.signedPdfUrl || (resolvedTerm?.id ? `/customer/terms-to-sign/${resolvedTerm.id}/pdf` : null);
+    if (protectedUrl && getAuthToken()) {
+      try {
+        await downloadProtectedFile(protectedUrl, `Signed_Terms_${jobNo || resolvedTerm?.reference || 'NJS'}.pdf`);
         addToast({
           type: 'success',
           title: 'Signed Terms Downloaded',
@@ -935,6 +998,11 @@ export const CustomerTermsPage = () => {
       }
     }
 
+    const templateClauses = activeTemplate.clauses || activeTemplate.keyClauses || [];
+    const exactScreenTermsContent =
+      resolvedTerm?.content ||
+      (templateClauses.length === 0 ? getServiceTermsParagraphs(surveyType).join('\n\n') : null);
+
     const { downloadTermsPDF } = await import('../../utils/pdfGenerator');
     downloadTermsPDF({
       jobNo: jobNo,
@@ -947,6 +1015,8 @@ export const CustomerTermsPage = () => {
       signatureType: finalSigType,
       signatureValue: signatureVal,
       ipAddress: currentAgreement?.signerIp || '86.142.19.104',
+      termsContent: exactScreenTermsContent,
+      clauses: !exactScreenTermsContent && templateClauses.length > 0 ? templateClauses : null,
     });
 
     addToast({
@@ -1387,22 +1457,23 @@ export const CustomerTermsPage = () => {
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-4">
             <div>
               <h4 className="text-sm font-bold text-[#0B1F4D]">
-                Client Details &amp; Specific Concerns (Optional)
+                Client Details &amp; Specific Concerns *
               </h4>
               <p className="text-xs text-slate-500 mt-0.5">
-                Add any specific concerns about the property or update your contact details before signing. Your concerns are shared directly with NJS Admin and your Assigned Surveyor.
+                All fields below are required before signing. Your concerns and instruction details are shared directly with NJS Admin and your Assigned Surveyor.
               </p>
             </div>
 
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-slate-700">
-                Specific Property Concerns / Notes for the Surveyor
+                Specific Property Concerns / Notes for the Surveyor <span className="text-rose-500">*</span>
               </label>
               <textarea
                 rows={3}
+                required
                 value={clientConcernsInput}
                 onChange={(e) => setClientConcernsInput(e.target.value)}
-                placeholder="e.g. Damp patches in rear bedroom, roof tiles, cracking near extension, or areas you want checked closely..."
+                placeholder="e.g. Damp patches in rear bedroom, roof tiles, cracking near extension, or areas you want checked closely (enter None if none)..."
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
               />
             </div>
@@ -1410,34 +1481,37 @@ export const CustomerTermsPage = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-600">
-                  Second Client Name (if joint instruction)
+                  Second Client Name (if joint instruction) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
+                  required
                   value={secondClientNameInput}
                   onChange={(e) => setSecondClientNameInput(e.target.value)}
-                  placeholder="Optional second client full name"
+                  placeholder="Second client full name (or N/A)"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
                 />
               </div>
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-600">
-                  Correspondence Address (if different)
+                  Correspondence Address (if different) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
+                  required
                   value={correspondenceAddressInput}
                   onChange={(e) => setCorrespondenceAddressInput(e.target.value)}
-                  placeholder="Optional correspondence address"
+                  placeholder="Correspondence address (or Same as property)"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
                 />
               </div>
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-600">
-                  Purchase Price (Optional)
+                  Purchase Price <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
+                  required
                   value={purchasePriceInput}
                   onChange={(e) => setPurchasePriceInput(e.target.value)}
                   placeholder="e.g. £450,000"
@@ -1446,22 +1520,24 @@ export const CustomerTermsPage = () => {
               </div>
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-600">
-                  Rightmove / Zoopla / Property Link (Optional)
+                  Rightmove / Zoopla / Property Link <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
+                  required
                   value={propertyLinkInput}
                   onChange={(e) => setPropertyLinkInput(e.target.value)}
-                  placeholder="Paste listing URL if available"
+                  placeholder="Paste Rightmove / Zoopla / listing URL"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
                 />
               </div>
               <div className="space-y-1.5 sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-600">
-                  Vendor / Estate Agent Details (Optional)
+                  Vendor / Estate Agent Details <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
+                  required
                   value={vendorAgentInput}
                   onChange={(e) => setVendorAgentInput(e.target.value)}
                   placeholder="Estate agency name, contact person, phone or email"

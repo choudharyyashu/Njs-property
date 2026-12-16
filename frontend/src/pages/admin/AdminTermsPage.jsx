@@ -21,7 +21,7 @@ import {
   Gavel,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
-import { api, hasAuthToken } from '../../api/apiClient';
+import { api, hasAuthToken, downloadProtectedFile } from '../../api/apiClient';
 import { StatCard } from '../../components/common/StatCard';
 import { Tabs } from '../../components/common/Tabs';
 import { Table } from '../../components/common/Table';
@@ -126,9 +126,8 @@ const AgreementRowActions = ({
         ref={buttonRef}
         type="button"
         onClick={handleToggle}
-        className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer select-none ${
-          isOpen ? 'bg-blue-100 text-[#0B1F4D] ring-2 ring-blue-300' : 'text-slate-400 hover:text-[#0B1F4D] hover:bg-slate-100'
-        }`}
+        className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer select-none ${isOpen ? 'bg-blue-100 text-[#0B1F4D] ring-2 ring-blue-300' : 'text-slate-400 hover:text-[#0B1F4D] hover:bg-slate-100'
+          }`}
         title="Agreement actions"
         aria-label="Agreement actions"
       >
@@ -151,99 +150,99 @@ const AgreementRowActions = ({
             }}
             className="bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 animate-in fade-in zoom-in-95 duration-100 text-left overflow-y-auto"
           >
-          {/* Primary View Action */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsOpen(false);
-              onView(agreement);
-            }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-[#0B1F4D] bg-blue-50/70 hover:bg-blue-100/80 transition-colors cursor-pointer text-left"
-          >
-            <Eye className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-            <span>View Terms &amp; Audit Trail</span>
-          </button>
-
-          {/* Download Signed Copy or Mark as Signed */}
-          {isSigned ? (
+            {/* Primary View Action */}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 setIsOpen(false);
-                onDownloadCopy(agreement);
+                onView(agreement);
               }}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 transition-colors cursor-pointer text-left"
+              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-[#0B1F4D] bg-blue-50/70 hover:bg-blue-100/80 transition-colors cursor-pointer text-left"
             >
-              <Download className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Download Signed Copy</span>
+              <Eye className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+              <span>View Terms &amp; Audit Trail</span>
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsOpen(false);
-                onMarkSigned(agreement.id);
-              }}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-emerald-950 bg-emerald-50/70 hover:bg-emerald-100/80 transition-colors cursor-pointer text-left"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Mark as Signed &amp; Executed</span>
-            </button>
-          )}
 
-          {/* Resend Terms via Email */}
-          {!isSigned && (
+            {/* Download Signed Copy or Mark as Signed */}
+            {isSigned ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsOpen(false);
+                  onDownloadCopy(agreement);
+                }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 transition-colors cursor-pointer text-left"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>Download Signed Copy</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsOpen(false);
+                  onMarkSigned(agreement.id);
+                }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-emerald-950 bg-emerald-50/70 hover:bg-emerald-100/80 transition-colors cursor-pointer text-left"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>Mark as Signed &amp; Executed</span>
+              </button>
+            )}
+
+            {/* Resend Terms via Email */}
+            {!isSigned && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsOpen(false);
+                  onResendTerms(agreement);
+                }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer text-left"
+              >
+                <Send className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                <span>Resend Signature Link</span>
+              </button>
+            )}
+
+            {/* Client Profile with Call Notes & Complaints */}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 setIsOpen(false);
-                onResendTerms(agreement);
+                onOpenClientProfile(agreement.signerEmail);
               }}
+              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#0B1F4D] transition-colors cursor-pointer text-left"
+            >
+              <PhoneCall className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+              <span>Call Notes &amp; Complaints</span>
+            </button>
+
+            <div className="h-px bg-slate-100 my-1" />
+
+            {/* Copy Shortcuts */}
+            <button
+              type="button"
+              onClick={(e) => handleCopy(e, agreement.refNo, 'Agreement Ref')}
               className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer text-left"
             >
-              <Send className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-              <span>Resend Signature Link</span>
+              <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <span>Copy Ref ({agreement.refNo})</span>
             </button>
-          )}
 
-          {/* Client Profile with Call Notes & Complaints */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsOpen(false);
-              onOpenClientProfile(agreement.signerEmail);
-            }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#0B1F4D] transition-colors cursor-pointer text-left"
-          >
-            <PhoneCall className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-            <span>Call Notes &amp; Complaints</span>
-          </button>
-
-          <div className="h-px bg-slate-100 my-1" />
-
-          {/* Copy Shortcuts */}
-          <button
-            type="button"
-            onClick={(e) => handleCopy(e, agreement.refNo, 'Agreement Ref')}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer text-left"
-          >
-            <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span>Copy Ref ({agreement.refNo})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => handleCopy(e, agreement.property, 'Property Address')}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer text-left"
-          >
-            <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-            <span>Copy Property Address</span>
-          </button>
+            <button
+              type="button"
+              onClick={(e) => handleCopy(e, agreement.property, 'Property Address')}
+              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer text-left"
+            >
+              <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+              <span>Copy Property Address</span>
+            </button>
           </div>,
           document.body
         )}
@@ -362,6 +361,7 @@ export const AdminTermsPage = () => {
                   auditCode: t.tamperAuditHash || (t.signed ? `DOC-ESIGN-${t.id}-VERIFIED` : `DOC-SENT-${t.id}-DISPATCHED`),
                   signatureType: 'drawn',
                   signatureValue: t.signatureData || t.clientName,
+                  content: t.content || null,
                   signedPdfUrl: t.signedPdfUrl || null,
                   backendSynced: true,
                 };
@@ -513,6 +513,26 @@ export const AdminTermsPage = () => {
 
   // Quick Action Handlers
   const handleDownloadSignedCopy = async (agreement) => {
+    const serverUrl = agreement?.signedPdfUrl || (agreement?.dbId ? `/customer/terms-to-sign/${agreement.dbId}/pdf` : null);
+    if (serverUrl && hasAuthToken()) {
+      try {
+        await downloadProtectedFile(serverUrl, `Signed_Terms_${agreement.jobNo || agreement.refNo || 'NJS'}.pdf`);
+        addToast({
+          type: 'success',
+          title: 'Signed Agreement Downloaded',
+          message: `Downloaded executed PDF certificate for ${agreement.refNo} (${agreement.auditCode || 'Verified e-signature'}).`,
+        });
+        return;
+      } catch (err) {
+        addToast({
+          type: 'error',
+          title: 'Download Failed',
+          message: err?.message || 'Could not download signed Terms PDF from server.',
+        });
+        return;
+      }
+    }
+
     const { downloadTermsPDF } = await import('../../utils/pdfGenerator');
     downloadTermsPDF({
       jobNo: agreement.jobNo || agreement.refNo,
@@ -531,6 +551,7 @@ export const AdminTermsPage = () => {
       hourlyRate: agreement.hourlyRate || 250.0,
       courtDailyFee: agreement.courtDailyFee || 1500.0,
       isExpertWitness: agreement.isExpertWitness || agreement.serviceKey === 'Expert Witness',
+      termsContent: agreement.content || null,
     });
     addToast({
       type: 'success',

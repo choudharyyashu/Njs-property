@@ -85,8 +85,16 @@ export const AdminUsersPage = () => {
 
   const buildCacheKey = (tab, search, pageNum) => `${tab}::${search}::${pageNum}`;
 
+  const formatDateUk = (raw) => {
+    if (!raw) return '';
+    if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(raw).trim())) return String(raw).trim();
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-GB', { timeZone: 'UTC' });
+  };
+
   const mapApiUsers = (rawUsers) => {
-    const roleLabelMap = { ADMIN: 'Admin', SURVEYOR: 'Chartered Surveyor', CUSTOMER: 'Customer' };
+    const roleLabelMap = { ADMIN: 'Admin', SURVEYOR: 'SURVEYOR', CUSTOMER: 'Customer' };
     return rawUsers
       .filter((u) => {
         const email = (u.email || '').toLowerCase().trim();
@@ -108,7 +116,7 @@ export const AdminUsersPage = () => {
         const defaultRoleOrg = u.role === 'ADMIN'
           ? 'NJS Property Group HQ'
           : u.role === 'SURVEYOR'
-            ? 'NJS Chartered Surveyors Practice'
+            ? 'NJS Surveyors Practice'
             : 'Private Client';
         const resolvedOrg = u.companyName || u.company?.name || defaultRoleOrg;
         return {
@@ -275,7 +283,7 @@ export const AdminUsersPage = () => {
     role: 'surveyor',
     org: '',
     // Surveyor specific
-    credentials: 'MRICS Chartered Valuation Surveyor',
+    credentials: 'MRICS Valuation Surveyor',
     postcodes: 'SW, W, KT, GU',
     color: '#2563EB',
     piiExpiry: '31/12/2027',
@@ -322,7 +330,7 @@ export const AdminUsersPage = () => {
 
     const roleMap = {
       super_admin: 'Admin',
-      surveyor: 'Surveyor',
+      surveyor: 'SURVEYOR',
       customer: 'Customer',
     };
 
@@ -342,11 +350,12 @@ export const AdminUsersPage = () => {
         phone: cleanPhone || undefined,
         accreditation: formData.role === 'surveyor' ? formData.credentials : undefined,
         postcodesCovered: formData.role === 'surveyor' ? formData.postcodes.trim() : undefined,
+        piiExpiryDate: formData.role === 'surveyor' ? (formData.piiExpiry?.trim() || null) : undefined,
       });
 
       const defaultOrg = formData.org?.trim() || (
         formData.role === 'super_admin' ? 'NJS Property Group HQ' :
-          formData.role === 'surveyor' ? 'NJS Chartered Surveyors Practice' :
+          formData.role === 'surveyor' ? 'NJS Surveyors Practice' :
             'Private Client'
       );
 
@@ -373,7 +382,7 @@ export const AdminUsersPage = () => {
         role: 'surveyor',
         org: '',
         phone: '',
-        credentials: 'MRICS Chartered Valuation Surveyor',
+        credentials: 'MRICS Valuation Surveyor',
         postcodes: 'SW, W, KT, GU',
         color: '#2563EB',
         piiExpiry: '31/12/2027',
@@ -428,6 +437,11 @@ export const AdminUsersPage = () => {
     org: '',
     status: 'Active',
     password: '',
+    credentials: 'MRICS Valuation Surveyor',
+    postcodes: '',
+    piiExpiry: '',
+    piiPolicyNumber: '',
+    maxLoad: 8,
   });
 
   const handleViewUser = (user) => {
@@ -480,8 +494,9 @@ export const AdminUsersPage = () => {
     const cleanPhone = (user.phone && user.phone !== '—') ? user.phone : (getUserPhone(user.email) !== '—' ? getUserPhone(user.email) : '');
     const defaultRoleOrg = user.role === 'super_admin'
       ? 'NJS Property Group HQ'
-      : (user.role === 'surveyor' ? 'NJS Chartered Surveyors Practice' : 'Private Client');
+      : (user.role === 'surveyor' ? 'NJS Surveyors Practice' : 'Private Client');
     const cleanOrg = (user.org && user.org !== '—') ? user.org : defaultRoleOrg;
+    const prof = user.surveyorProfile || {};
 
     setEditFormData({
       name: user.name,
@@ -491,6 +506,11 @@ export const AdminUsersPage = () => {
       org: cleanOrg,
       status: user.status || 'Active',
       password: '',
+      credentials: prof.accreditation || 'MRICS Valuation Surveyor',
+      postcodes: prof.postcodesCovered || 'SW, W, KT, GU',
+      piiExpiry: formatDateUk(prof.piiExpiryDate),
+      piiPolicyNumber: prof.piiPolicyNumber || '',
+      maxLoad: prof.maxLoad || 8,
     });
   };
 
@@ -500,7 +520,7 @@ export const AdminUsersPage = () => {
 
     const roleMap = {
       super_admin: 'Admin',
-      surveyor: 'Surveyor',
+      surveyor: 'SURVEYOR',
       customer: 'Customer',
     };
 
@@ -521,7 +541,17 @@ export const AdminUsersPage = () => {
       if (editFormData.password && editFormData.password.trim().length >= 6) {
         payload.password = editFormData.password.trim();
       }
-      await adminUsersAndRolesApi.updateUser(targetId, payload);
+      if (editFormData.role === 'surveyor') {
+        payload.accreditation = editFormData.credentials?.trim() || undefined;
+        payload.postcodesCovered = editFormData.postcodes?.trim() || undefined;
+        payload.piiExpiryDate = editFormData.piiExpiry?.trim() || null;
+        payload.piiPolicyNumber = editFormData.piiPolicyNumber?.trim() || null;
+        if (editFormData.maxLoad) {
+          payload.maxLoad = parseInt(editFormData.maxLoad, 10) || 8;
+        }
+      }
+      const res = await adminUsersAndRolesApi.updateUser(targetId, payload);
+      const savedUser = res?.data?.user || res?.user;
       pageCacheRef.current = {};
       setUsers((prev) =>
         prev.map((u) =>
@@ -535,6 +565,7 @@ export const AdminUsersPage = () => {
               roleLabel: roleMap[editFormData.role] || u.roleLabel,
               org: cleanOrg || u.org,
               status: editFormData.status,
+              surveyorProfile: savedUser?.surveyorProfile ?? u.surveyorProfile,
             }
             : u
         )
@@ -814,7 +845,7 @@ export const AdminUsersPage = () => {
         subtitle={
           mainView === 'permissions'
             ? 'Superadmin RBAC control: Activate or deactivate specific menu items for Admin, Surveyor, and Customer roles.'
-            : 'Provision employee logins, define RBAC permissions, and manage chartered surveyor accounts across the UK.'
+            : 'Provision employee logins, define RBAC permissions, and manage surveyor accounts across the UK.'
         }
         breadcrumb={['Admin', 'Users & Roles']}
         actionLabel={mainView === 'users' ? 'Add New User' : null}
@@ -938,11 +969,10 @@ export const AdminUsersPage = () => {
                         key={p}
                         onClick={() => setPage(p)}
                         disabled={isLoadingUsers}
-                        className={`min-w-[36px] h-9 rounded-xl text-xs font-bold transition-all min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer ${
-                          p === page
+                        className={`min-w-[36px] h-9 rounded-xl text-xs font-bold transition-all min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer ${p === page
                             ? 'bg-[#0B1F4D] text-white shadow-sm'
                             : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-                        }`}
+                          }`}
                       >
                         {p}
                       </button>
@@ -989,7 +1019,7 @@ export const AdminUsersPage = () => {
               {isSubmitting
                 ? 'Creating Account...'
                 : formData.role === 'surveyor'
-                  ? 'Provision Chartered Surveyor'
+                  ? 'Provision Surveyor'
                   : formData.role === 'customer'
                     ? 'Create Customer Account'
                     : 'Create Administrator Account'}
@@ -1150,7 +1180,7 @@ export const AdminUsersPage = () => {
               <div className="flex items-center gap-2">
                 <Award className="w-3.5 h-3.5 text-blue-600" />
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
-                  2. Chartered Surveyor Qualifications &amp; Coverage
+                  2. Surveyor Qualifications &amp; Coverage
                 </span>
                 <div className="flex-1 h-px bg-slate-100" />
               </div>
@@ -1179,8 +1209,8 @@ export const AdminUsersPage = () => {
                     </option>
                   </optgroup>
                   <optgroup label="Standard RICS Designations">
-                    <option value="MRICS Chartered Valuation Surveyor">
-                      MRICS Chartered Valuation Surveyor (Level 2 &amp; Valuations)
+                    <option value="MRICS Valuation Surveyor">
+                      MRICS Valuation Surveyor (Level 2 &amp; Valuations)
                     </option>
                     <option value="Senior Building Surveyor (MRICS)">
                       Senior Building Surveyor (MRICS Level 3 Specialist)
@@ -1188,8 +1218,8 @@ export const AdminUsersPage = () => {
                     <option value="Residential Defect Specialist (AssocRICS)">
                       Residential Defect Specialist (AssocRICS)
                     </option>
-                    <option value="Fellow Chartered Surveyor (FRICS)">
-                      Fellow Chartered Surveyor (FRICS - Dispute &amp; Expert Witness)
+                    <option value="Fellow Surveyor (FRICS)">
+                      Fellow Surveyor (FRICS - Dispute &amp; Expert Witness)
                     </option>
                     <option value="Historic Buildings Consultant (MRICS)">
                       Historic Buildings Consultant (MRICS Heritage)
@@ -1234,7 +1264,7 @@ export const AdminUsersPage = () => {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. NJS Chartered Surveyors Practice"
+                    placeholder="e.g. NJS Surveyors Practice"
                     value={formData.org}
                     onChange={(e) => setFormData({ ...formData, org: e.target.value })}
                     className="w-full h-9.5 px-3 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-all"
@@ -1479,7 +1509,7 @@ export const AdminUsersPage = () => {
                 <div className="flex items-center justify-between text-purple-900 font-bold">
                   <span className="flex items-center gap-1.5">
                     <Award className="w-4 h-4 text-purple-600" />
-                    <span>Chartered Credentials &amp; Logistics</span>
+                    <span>Surveyor Credentials &amp; Logistics</span>
                   </span>
                   {viewingUser.surveyorProfile?.accreditation && (
                     <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">
@@ -1498,6 +1528,18 @@ export const AdminUsersPage = () => {
                     <span className="text-slate-500">Active Load: </span>
                     <span className="font-semibold">{viewingUser.assignedJobsCount || 0} Assigned Jobs</span>
                   </div>
+                  <div>
+                    <span className="text-slate-500">PII Expiry Date: </span>
+                    <span className="font-mono font-semibold">
+                      {formatDateUk(viewingUser.surveyorProfile?.piiExpiryDate) || 'Not set'}
+                    </span>
+                  </div>
+                  {viewingUser.surveyorProfile?.piiPolicyNumber && (
+                    <div>
+                      <span className="text-slate-500">PII Policy No: </span>
+                      <span className="font-mono font-semibold">{viewingUser.surveyorProfile.piiPolicyNumber}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1683,6 +1725,103 @@ export const AdminUsersPage = () => {
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
             </div>
+
+            {editFormData.role === 'surveyor' && (
+              <div className="pt-3 border-t border-slate-200 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Award className="w-3.5 h-3.5 text-blue-600" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                    Surveyor Qualifications &amp; PII Insurance
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Surveyor Qualification &amp; Designation</label>
+                  <select
+                    value={editFormData.credentials}
+                    onChange={(e) => setEditFormData({ ...editFormData, credentials: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900"
+                  >
+                    {![
+                      'Guided Trainee Surveyor (RICS Candidate)',
+                      'Experienced Surveyor (BSC Hons Civil Engineering, MRPSA, DAE, Retrofit Assessor, SMSTS)',
+                      'Experienced Surveyor (MCIOB, MRPSA, AssocRICS, LLB Hons, MEWI)',
+                      'Experienced Surveyor (BTEC Civil Engineering, MSC Building Surveying, MRPSA, ACABE)',
+                      'MRICS Valuation Surveyor',
+                      'Senior Building Surveyor (MRICS)',
+                      'Residential Defect Specialist (AssocRICS)',
+                      'Fellow Surveyor (FRICS)',
+                      'Historic Buildings Consultant (MRICS)',
+                    ].includes(editFormData.credentials) && editFormData.credentials && (
+                        <option value={editFormData.credentials}>{editFormData.credentials}</option>
+                      )}
+                    <option value="Guided Trainee Surveyor (RICS Candidate)">Guided Trainee Surveyor (RICS Candidate)</option>
+                    <option value="Experienced Surveyor (BSC Hons Civil Engineering, MRPSA, DAE, Retrofit Assessor, SMSTS)">
+                      Experienced Surveyor (BSC Hons Civil Engineering, MRPSA, DAE, Retrofit Assessor, SMSTS)
+                    </option>
+                    <option value="Experienced Surveyor (MCIOB, MRPSA, AssocRICS, LLB Hons, MEWI)">
+                      Experienced Surveyor (MCIOB, MRPSA, AssocRICS, LLB Hons, MEWI)
+                    </option>
+                    <option value="Experienced Surveyor (BTEC Civil Engineering, MSC Building Surveying, MRPSA, ACABE)">
+                      Experienced Surveyor (BTEC Civil Engineering, MSC Building Surveying, MRPSA, ACABE)
+                    </option>
+                    <option value="MRICS Valuation Surveyor">MRICS Valuation Surveyor (Level 2 &amp; Valuations)</option>
+                    <option value="Senior Building Surveyor (MRICS)">Senior Building Surveyor (MRICS Level 3 Specialist)</option>
+                    <option value="Residential Defect Specialist (AssocRICS)">Residential Defect Specialist (AssocRICS)</option>
+                    <option value="Fellow Surveyor (FRICS)">Fellow Surveyor (FRICS - Dispute &amp; Expert Witness)</option>
+                    <option value="Historic Buildings Consultant (MRICS)">Historic Buildings Consultant (MRICS Heritage)</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Coverage Postcode Sectors</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. SW, KT, GU, W, NW"
+                      value={editFormData.postcodes}
+                      onChange={(e) => setEditFormData({ ...editFormData, postcodes: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono uppercase text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">PII Insurance Expiry Date</label>
+                    <input
+                      type="text"
+                      placeholder="DD/MM/YYYY e.g. 31/12/2027"
+                      value={editFormData.piiExpiry}
+                      onChange={(e) => setEditFormData({ ...editFormData, piiExpiry: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900"
+                    />
+                    <span className="text-[10px] text-slate-400 mt-0.5 block">Indemnity insurance end date</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">PII Policy Number</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. PII-2027-001"
+                      value={editFormData.piiPolicyNumber}
+                      onChange={(e) => setEditFormData({ ...editFormData, piiPolicyNumber: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Max Monthly Workload</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={editFormData.maxLoad}
+                      onChange={(e) => setEditFormData({ ...editFormData, maxLoad: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </form>
         )}
       </Modal>
