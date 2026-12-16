@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { triggerLiveRefresh } from '../../hooks/useLiveRefresh';
+import { useCompanySettings } from '../../context/CompanySettingsContext';
 import {
   FileText,
   CalendarCheck,
@@ -195,6 +196,8 @@ export const CustomerTermsPage = () => {
   }, []);
 
   const { quotes: storedQuotes = [] } = useQuotes();
+  const { companySettings } = useCompanySettings();
+  const activeVatRate = companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0;
   const { leads: storedLeads = [] } = useLeads();
 
   const allLeads = storedLeads || [];
@@ -256,7 +259,7 @@ export const CustomerTermsPage = () => {
   const regUser = {};
 
   const leadTotal = userLead?.estimatedValue ? parseFloat(String(userLead.estimatedValue).replace(/[^0-9.]/g, '')) : null;
-  const leadNet = leadTotal ? Math.round((leadTotal / 1.2) * 100) / 100 : null;
+  const leadNet = leadTotal ? Math.round((leadTotal / (1 + activeVatRate)) * 100) / 100 : null;
 
   // 3. Dynamic property and fee values (prioritize lead/quote real property over dummy 'Subject Property')
   const activeQuoteOrLeadProp =
@@ -309,9 +312,9 @@ export const CustomerTermsPage = () => {
   const rawTermInvoiceGross = apiTerm?.job?.invoices?.[0]?.total ? Number(apiTerm.job.invoices[0].total) : null;
   const rawTermQuoteGross = apiTerm?.job?.quotes?.[0]?.totalAmount ? Number(apiTerm.job.quotes[0].totalAmount) : null;
   const rawApiGross = apiAcceptedQuote?.totalAmount ? Number(apiAcceptedQuote.totalAmount) : null;
-  const rawJobGross = currentJob?.quote?.total || (currentJob?.quote?.baseFee ? currentJob.quote.baseFee * 1.2 : null);
+  const rawJobGross = currentJob?.quote?.total || (currentJob?.quote?.baseFee ? currentJob.quote.baseFee * (1 + activeVatRate) : null);
   const grossTotal = rawStateGross || rawTermInvoiceGross || rawTermQuoteGross || rawApiGross || userQuote?.totalAmount || leadTotal || rawJobGross || (currentJob?.totalAmount ? Number(currentJob.totalAmount) : 0);
-  const baseFee = Math.round((grossTotal / 1.2) * 100) / 100;
+  const baseFee = Math.round((grossTotal / (1 + activeVatRate)) * 100) / 100;
   const vatAmount = Math.round((grossTotal - baseFee) * 100) / 100;
 
   // 3.5 Dynamic RICS stage calculation
@@ -1974,6 +1977,8 @@ export const CustomerQuotationsPage = () => {
   const { addToast } = useToast();
   const { jobs } = useJobs();
   const { quotes: storedQuotes = [] } = useQuotes();
+  const { companySettings } = useCompanySettings();
+  const activeVatRate = companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0;
   const { leads = [] } = useLeads();
   const [apiQuotes, setApiQuotes] = useState([]);
   const [acceptingQuoteId, setAcceptingQuoteId] = useState(null);
@@ -2065,7 +2070,7 @@ export const CustomerQuotationsPage = () => {
     const rawNet = j.quote?.baseFee;
     const hasFee = typeof rawNet === 'number' && rawNet > 0;
     const net = hasFee ? rawNet : null;
-    const vat = hasFee ? net * 0.2 : null;
+    const vat = hasFee ? net * activeVatRate : null;
     const total = hasFee ? net + vat : null;
     const isAccepted =
       j.quoteStatus === 'Accepted' ||
@@ -2123,7 +2128,7 @@ export const CustomerQuotationsPage = () => {
       const rawNet = q.baseFee || q.amountExVat;
       const hasFee = typeof rawNet === 'number' && rawNet > 0;
       const net = hasFee ? rawNet : null;
-      const vat = hasFee ? (q.vatAmount || net * 0.2) : null;
+      const vat = hasFee ? (q.vatAmount ?? net * activeVatRate) : null;
       const total = hasFee ? (q.totalAmount || (net + vat)) : null;
       const isAccepted =
         q.status === 'Accepted' ||
@@ -2180,7 +2185,7 @@ export const CustomerQuotationsPage = () => {
         : null;
       const hasFee = typeof rawVal === 'number' && rawVal > 0;
       const total = hasFee ? rawVal : null;
-      const net = hasFee ? Math.round((total / 1.2) * 100) / 100 : null;
+      const net = hasFee ? Math.round((total / (1 + activeVatRate)) * 100) / 100 : null;
       const vat = hasFee ? Math.round((total - net) * 100) / 100 : null;
       const isAccepted = l.quoteAccepted || l.status === 'Converted';
 
@@ -2211,10 +2216,10 @@ export const CustomerQuotationsPage = () => {
       }
     } catch (err) { console.warn('Customer local state note:', err); }
 
-    const rawFee = q.baseFee || inclusions.baseFee || (q.totalAmount ? q.totalAmount / 1.2 : null);
+    const rawFee = q.baseFee || inclusions.baseFee || (q.totalAmount ? q.totalAmount / (1 + activeVatRate) : null);
     const hasFee = typeof rawFee === 'number' && rawFee > 0;
     const fee = hasFee ? rawFee : null;
-    const vat = hasFee ? (q.vatAmount || inclusions.vatAmount || fee * 0.2) : null;
+    const vat = hasFee ? (q.vatAmount ?? inclusions.vatAmount ?? fee * activeVatRate) : null;
     const total = hasFee ? (q.totalAmount || inclusions.totalAmount || (fee + vat)) : null;
     const isAccepted = Boolean(q.isAccepted || q.status === 'ACCEPTED' || q.status === 'Accepted');
 
@@ -2263,9 +2268,9 @@ export const CustomerQuotationsPage = () => {
           jobId: urlQuoteRef || `JOB-2026-${Date.now().toString().slice(-4)}`,
           property: urlProp || 'Subject Property',
           surveyType: urlSurvey || 'RICS Level 3 Building Survey',
-          net: urlFee ? `£${(parseFloat(urlFee) / 1.2).toFixed(2)}` : '£850.00',
-          vat: urlFee ? `£${(parseFloat(urlFee) - parseFloat(urlFee) / 1.2).toFixed(2)}` : '£170.00',
-          total: urlFee ? `£${parseFloat(urlFee).toFixed(2)}` : '£1020.00',
+          net: urlFee ? `£${(parseFloat(urlFee) / (1 + activeVatRate)).toFixed(2)}` : '—',
+          vat: urlFee ? `£${(parseFloat(urlFee) - parseFloat(urlFee) / (1 + activeVatRate)).toFixed(2)}` : '—',
+          total: urlFee ? `£${parseFloat(urlFee).toFixed(2)}` : '—',
           date: new Date().toLocaleDateString('en-GB'),
           status: 'Open Proposal',
           isAccepted: false,
@@ -2838,6 +2843,8 @@ export const CustomerQuotationsPage = () => {
 // 4. INVOICES & PAYMENTS PAGE
 // ==========================================
 export const CustomerInvoicesPage = () => {
+  const { companySettings } = useCompanySettings();
+  const activeVatRate = companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0;
   const [apiInvoices, setApiInvoices] = useState([]);
   const [apiTracking, setApiTracking] = useState(null);
   const [invoicesError, setInvoicesError] = useState(null);
@@ -2887,7 +2894,7 @@ export const CustomerInvoicesPage = () => {
     if (apiInvoices && apiInvoices.length > 0) {
       return apiInvoices.map((inv) => {
         const net = Number(inv.subtotal) || 0;
-        const vat = Number(inv.vatAmount) || (net > 0 ? Math.round(net * 0.2 * 100) / 100 : 0);
+        const vat = inv.vatAmount != null ? Number(inv.vatAmount) : (net > 0 ? Math.round(net * activeVatRate * 100) / 100 : 0);
         const total = Number(inv.total) || (net + vat);
         const isPaid =
           inv.status === 'PAID' ||
@@ -2921,9 +2928,9 @@ export const CustomerInvoicesPage = () => {
     }
 
     return myJobs.map((j, idx) => {
-      const rawNet = j.quote?.baseFee ?? j.baseFee ?? (j.totalAmount ? j.totalAmount / 1.2 : null);
+      const rawNet = j.quote?.baseFee ?? j.baseFee ?? (j.totalAmount ? j.totalAmount / (1 + activeVatRate) : null);
       const net = rawNet !== null && !isNaN(Number(rawNet)) ? Number(rawNet) : 0;
-      const vat = net > 0 ? Math.round(net * 0.2 * 100) / 100 : 0;
+      const vat = net > 0 ? Math.round(net * activeVatRate * 100) / 100 : 0;
       const total = net > 0 ? net + vat : 0;
       const uEmail = (user?.email || '').toLowerCase().trim();
       const jRef = (j.id || j.jobNo || j.reference || '').toString().trim();

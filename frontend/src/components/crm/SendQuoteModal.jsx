@@ -48,6 +48,8 @@ const STANDARD_FEES = {
 export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
   const { addToast } = useToast();
   const { addCallLog } = useClientProfiles();
+  const { companySettings } = useCompanySettings();
+  const vatRate = companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0;
 
   // Mode tab: 'form' (configure numbers) or 'preview' (customer email layout)
   const [modalMode, setModalMode] = useState('form');
@@ -82,19 +84,16 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
     return 'RICS Level 2 Home Survey (Homebuyer)';
   };
 
-  // Helper to extract numeric fee from lead if already set
+  // Helper to extract numeric fee from lead if already set (never treat property estimatedValue as survey fee)
   const resolveInitialBaseFee = (leadObj) => {
     if (leadObj?.baseFee !== undefined && leadObj?.baseFee !== null && leadObj?.baseFee !== '' && !isNaN(Number(leadObj.baseFee))) {
       return Number(leadObj.baseFee);
     }
-    if (leadObj?.estimatedValue !== undefined && leadObj?.estimatedValue !== null && leadObj?.estimatedValue !== '') {
-      const estStr = String(leadObj.estimatedValue);
-      if (!estStr.toLowerCase().includes('pending')) {
-        const parsed = parseFloat(estStr.replace(/[^0-9.]/g, ''));
-        if (parsed && !isNaN(parsed) && parsed > 50) {
-          // If estimatedValue is gross (e.g. £660 or £1020), convert to net baseFee (£550 or £850)
-          return Math.round((parsed / 1.2) / 10) * 10;
-        }
+    const rawLsdEst = leadObj?.sourceData?.lsdEstimate ?? leadObj?.sourceData?.lsdEstimate2 ?? null;
+    if (rawLsdEst !== undefined && rawLsdEst !== null && rawLsdEst !== '') {
+      const parsed = parseFloat(String(rawLsdEst).replace(/[^0-9.]/g, ''));
+      if (parsed && !isNaN(parsed) && parsed > 50) {
+        return vatRate > 0 ? Number((parsed / (1 + vatRate)).toFixed(2)) : parsed;
       }
     }
     const defaultType = resolveInitialSurveyType(leadObj?.enquiry || leadObj?.serviceType);
@@ -173,9 +172,6 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
       cancelled = true;
     };
   }, [isOpen, modalMode, lead, baseFee, discount, surveyType, clientNameInput, clientEmailInput, propertyAddressInput]);
-
-  const { companySettings } = useCompanySettings();
-  const vatRate = companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0;
 
   if (!isOpen || !lead) return null;
 

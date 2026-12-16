@@ -41,6 +41,7 @@ import { adminSurveyJobsApi } from '../../api/adminApi';
 import { StatusPill } from '../../components/common/StatusPill';
 import { Modal } from '../../components/common/Modal';
 import { useToast } from '../../components/ToastContext';
+import { useCompanySettings } from '../../context/CompanySettingsContext';
 import { ClientProfileModal } from '../../components/crm/ClientProfileModal';
 import { useClientProfiles } from '../../data/clientProfiles';
 import { useEmailAutomations } from '../../data/emailAutomations';
@@ -77,6 +78,8 @@ export const JobDetailsPage = () => {
   const { updateQuote } = useQuotes();
   const { addCallLog } = useClientProfiles();
   const { user } = useAuth();
+  const { companySettings } = useCompanySettings();
+  const vatRate = companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0;
 
   const [backendJob, setBackendJob] = useState(null);
 
@@ -288,7 +291,7 @@ export const JobDetailsPage = () => {
     (quoteForm.debriefExtra ? 50.0 : 0) +
     (quoteForm.thermalExtra ? 150.0 : 0);
   const subtotal = Math.max(0, quoteForm.baseFee + extrasTotal - quoteForm.discount);
-  const vat = subtotal * 0.2; // 20% UK VAT
+  const vat = subtotal * vatRate;
   const totalAmount = subtotal + vat;
 
   // QA and BACS handlers
@@ -442,15 +445,16 @@ export const JobDetailsPage = () => {
       });
     } else if (docNameLower.includes('invoice') || docNameLower.includes('vat') || docNameLower.includes('receipt') || docTypeLower.includes('invoice')) {
       const { downloadInvoicePDF } = await import('../../utils/pdfGenerator');
+      const docBase = Number(job.quote?.baseFee || 0);
       downloadInvoicePDF({
         invoiceNo: `INV-2026-${job.jobNo.replace(/[^0-9]/g, '') || '080'}`,
         date: job.date || '26/10/2026',
         clientName: job.customer,
         property: `${job.property}, ${job.location}`,
         surveyType: job.surveyType,
-        baseFee: job.quote?.baseFee || 770.0,
-        vatAmount: (job.quote?.baseFee || 770.0) * 0.2,
-        totalAmount: (job.quote?.baseFee || 770.0) * 1.2,
+        baseFee: docBase,
+        vatAmount: docBase * vatRate,
+        totalAmount: docBase * (1 + vatRate),
         paymentMethod: job.paymentStatus === 'Paid' ? 'Online Card / BACS' : 'Pending Settlement',
       });
     } else {
@@ -1670,7 +1674,7 @@ export const JobDetailsPage = () => {
               <div className="flex items-center justify-between text-slate-600">
                 <span>Base Survey Fee ({job.surveyType}):</span>
                 <span className="font-bold text-slate-900 font-mono">
-                  £{(job.quote?.baseFee || 650).toFixed(2)}
+                  {job.quote?.baseFee != null ? `£${Number(job.quote.baseFee).toFixed(2)}` : '—'}
                 </span>
               </div>
 
@@ -1689,11 +1693,11 @@ export const JobDetailsPage = () => {
               </div>
 
               {(() => {
-                const base = job.quote?.baseFee || 650;
+                const base = Number(job.quote?.baseFee ?? 0);
                 const extrasSum = (job.quote?.extras || []).reduce((s, e) => s + e.amount, 0);
                 const disc = job.quote?.discount || 0;
                 const net = Math.max(0, base + extrasSum - disc);
-                const tax = net * 0.2;
+                const tax = net * vatRate;
                 const gross = net + tax;
 
                 return (
@@ -1706,7 +1710,7 @@ export const JobDetailsPage = () => {
                     </div>
 
                     <div className="flex items-center justify-between text-slate-500">
-                      <span>UK Standard VAT (20%):</span>
+                      <span>{vatRate > 0 ? 'UK Standard VAT (20%):' : 'UK VAT (0%):'}</span>
                       <span className="font-mono font-bold text-slate-800">
                         £{tax.toFixed(2)}
                       </span>

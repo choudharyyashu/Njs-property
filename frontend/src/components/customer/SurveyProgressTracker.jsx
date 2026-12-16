@@ -105,8 +105,8 @@ export const getSurveyStages = (job, apiTracking = null) => {
     },
     {
       step: 4,
-      title: 'Terms Signed',
-      shortName: 'Signed',
+      title: 'Terms of Business and Limitation Agreed',
+      shortName: 'Terms Agreed',
       date: stepTime(4, job?.termsStatus === 'Signed' ? 'Signed' : 'Pending'),
       icon: FileCheck,
       desc: 'RICS Letter of Engagement digitally executed under RICS regulatory governance.',
@@ -343,9 +343,6 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
                     {stage.date}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-1">
-                  {stage.desc}
-                </p>
               </div>
             </div>
           );
