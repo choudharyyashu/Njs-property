@@ -111,6 +111,8 @@ export const downloadTermsPDF = ({
   hourlyRate = 250.0,
   courtDailyFee = 1500.0,
   isExpertWitness = false,
+  termsContent = null,
+  clauses = null,
 }) => {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const stLower = (surveyType || '').toLowerCase();
@@ -215,10 +217,70 @@ export const downloadTermsPDF = ({
     doc.text('NJS Property Group Ltd', 145, 77);
   }
 
-  // Contract Terms Clauses (Dynamically Tailored to Service)
+  // Contract Terms Clauses (Render exact signed termsContent / clauses when provided)
   let curY = isEW ? 101 : 94;
+  const pageBottomY = 276;
 
-  if (isEW) {
+  const ensureSpace = (neededMm = 10) => {
+    if (curY + neededMm > pageBottomY) {
+      doc.addPage();
+      curY = 20;
+    }
+  };
+
+  if (termsContent && String(termsContent).trim()) {
+    const paragraphs = String(termsContent)
+      .split(/\r?\n/)
+      .map((line) => line.trimEnd());
+    for (const rawLine of paragraphs) {
+      const line = rawLine.trim();
+      if (!line) {
+        curY += 2.2;
+        continue;
+      }
+      const isHeading =
+        /^\d+(\.\d+)?\s+[A-Z]/.test(line) ||
+        /^[A-Z][A-Z0-9\s&,/():-]{3,80}$/.test(line) ||
+        /^={3,}/.test(line) ||
+        /^---/.test(line);
+      doc.setFont('helvetica', isHeading ? 'bold' : 'normal');
+      doc.setFontSize(isHeading ? 9 : 8);
+      if (isHeading) {
+        doc.setTextColor(11, 31, 77);
+      } else {
+        doc.setTextColor(51, 65, 85);
+      }
+      const wrapped = doc.splitTextToSize(line, 180);
+      for (const wl of wrapped) {
+        ensureSpace(5);
+        doc.text(wl, 15, curY);
+        curY += 4.1;
+      }
+    }
+  } else if (Array.isArray(clauses) && clauses.length > 0) {
+    for (const c of clauses) {
+      ensureSpace(12);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(11, 31, 77);
+      const headingLines = doc.splitTextToSize(`Clause ${c.num}: ${c.title}`, 180);
+      for (const hl of headingLines) {
+        ensureSpace(5);
+        doc.text(hl, 15, curY);
+        curY += 4.4;
+      }
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(51, 65, 85);
+      const bodyLines = doc.splitTextToSize(String(c.text || ''), 180);
+      for (const bl of bodyLines) {
+        ensureSpace(5);
+        doc.text(bl, 15, curY);
+        curY += 4.1;
+      }
+      curY += 2;
+    }
+  } else if (isEW) {
     // 1. CPR 35 Duty
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
@@ -372,6 +434,10 @@ export const downloadTermsPDF = ({
 
   // Digital Signature Box
   curY += 4;
+  if (curY + 56 > 278) {
+    doc.addPage();
+    curY = 20;
+  }
   doc.setFillColor(240, 253, 244); // Light Green
   doc.setDrawColor(134, 239, 172);
   doc.roundedRect(15, curY, 180, 52, 2, 2, 'FD');
@@ -428,7 +494,11 @@ export const downloadTermsPDF = ({
   doc.setTextColor(22, 101, 52);
   doc.text('✔ Certified compliant under UK Electronic Communications Act 2000 & eIDAS Regulation', 20, curY + 47);
 
-  drawNJSFooter(doc, 1, 1);
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p += 1) {
+    doc.setPage(p);
+    drawNJSFooter(doc, p, totalPages);
+  }
 
   doc.save(`NJS_Signed_Terms_${jobNo}.pdf`);
   return true;

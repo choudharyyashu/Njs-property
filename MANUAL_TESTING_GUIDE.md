@@ -293,3 +293,76 @@ This file tracks manual testing steps for recent fixes and features.
    - Click **Add New User**, choose **Surveyor** (or **Admin**), enter `test-shared@example.com`, fill required fields, and submit.
    - Confirm creation succeeds (no `"email address already exists"` error) and both the `Customer` and `Surveyor`/`Admin` rows appear with `test-shared@example.com`.
    - Verify signing in at `/login` logs into the Customer portal while `/surveyor/login` or `/admin/login` logs into the Surveyor/Admin portal for `test-shared@example.com`.
+
+---
+
+## 20. Signed Terms PDF Download Matches Signed Contract Content
+
+### What Changed
+- **Full signed contract text in stored PDF (`backend/src/services/termsTemplateService.js`):**
+  - Updated `generateAndStoreSignedTermsPdf` to include the complete cleaned `term.content` (all customer-facing contract pack sections plus customer-supplied details, ticked confirmations, and early-start status) instead of keeping only 3 parsed sections.
+- **Reliable PDF URL & streaming endpoint (`backend/src/controllers/customer/customerTermsToSignController.js`, `backend/src/routes/customer/customerTermsToSignRoutes.js`):**
+  - Scoped `getTermsToSign` & `executeDigitalSignature` ownership by `clientId` or matching normalized `clientEmail` (excluding `[SUPERSEDED]` terms), auto-regenerated missing `SIGNED_TERMS` PDFs, returned `signedPdfUrl` directly on `/sign`, and added `GET /api/v1/customer/terms-to-sign/:id/pdf`.
+- **Authenticated email CTA (`backend/src/services/emailService.js`):**
+  - Pointed `sendTermsSignedEmail` CTA link to `/customer/terms-to-sign` (with the PDF attached directly to the email) instead of a raw JWT-protected `/api/v1/documents/:id/download` URL.
+- **Customer & Admin downloads (`frontend/src/pages/customer/CustomerModules.jsx`, `frontend/src/utils/pdfGenerator.js`, `frontend/src/pages/admin/AdminTermsPage.jsx`):**
+  - Updated `handleSignSubmit` to verify server success and immediately store `signedPdfUrl` in `apiTerm`.
+  - Updated `handleDownloadSignedPDF` (and Admin `handleDownloadSignedCopy`) to download the server-generated signed PDF (`signedPdfUrl` / `/customer/terms-to-sign/:id/pdf`), and updated `downloadTermsPDF` fallback to render the exact signed `termsContent` / `clauses` across pages rather than the 3 hardcoded summary clauses.
+
+### Manual Test Steps
+1. **Customer Portal Sign & Immediate Download:**
+   - Log in as a test **Customer**, open **Terms to Sign** (`/customer/terms-to-sign`), review the full Terms & Conditions displayed in the scrollable box, tick confirmations, sign, and submit.
+   - Click **Download Signed PDF** / **Download Signed Terms (PDF)** immediately on the confirmation/payment screen.
+   - Open the downloaded PDF and confirm it contains the **exact same full Terms text and client details** that were displayed on screen when signing (NOT the 1-page 3-clause generic summary).
+2. **Re-download From Portal & Email Attachment:**
+   - Reload `/customer/terms-to-sign` and click **Download Signed PDF** again; confirm the downloaded PDF matches the signed Terms.
+   - Check the **Terms accepted and signed** confirmation email and confirm the attached PDF matches the signed Terms and the button opens `/customer/terms-to-sign` cleanly.
+3. **Admin Portal Copy:**
+   - Log in as **Admin**, open **Admin → Terms & Documents** (`/admin/terms`), and click **Download Signed Copy** on that agreement; confirm it matches the same signed Terms PDF.
+
+---
+
+## 21. Surveyor Labels & Post-Creation Surveyor / PII Insurance Editing
+
+### What Changed
+- **Removed `"Chartered Surveyor"` wording (`AdminUsersPage.jsx`, `AdminSurveyorsPage.jsx`, `surveyorsController.js`, `usersAndRolesController.js`):**
+  - Updated Surveyor role labels in **Users & Access Roles** (`roleLabelMap.SURVEYOR = 'SURVEYOR'`, `"Provision Surveyor"`, `"2. Surveyor Qualifications & Coverage"`, `"NJS Surveyors Practice"`, and designation options) so the list and provisioning form say `SURVEYOR` / `Surveyor` rather than `"Chartered Surveyor"`.
+  - Updated **Surveyors Directory** headings and table column (`Surveyors Directory`, `Surveyors Operational Panel`, column header `SURVEYOR`, `Onboard Surveyor`, `Surveyor Onboarded`) to remove `"Chartered Surveyor"`.
+- **Save & Edit Indemnity Insurance End Date (`piiExpiryDate`) + Surveyor Details (`backend/src/controllers/surveyorsController.js`, `backend/src/controllers/usersAndRolesController.js`, `AdminUsersPage.jsx`, `AdminSurveyorsPage.jsx`):**
+  - Added `parseOptionalDate` (`DD/MM/YYYY`, `YYYY-MM-DD`, or ISO date) and `buildSurveyorProfileData` so `createUser`, `updateUser`, `onboardSurveyor`, and `updateSurveyorProfile` all save and update `piiExpiryDate`, `piiPolicyNumber`, `accreditation`, `postcodesCovered`, `maxLoad`, and `available` in `SurveyorProfile`.
+  - Removed fake hardcoded `piiExpiry` fallback dates (`'15/12/2026'` / `'22/01/2027'`) in `AdminSurveyorsPage.jsx` and replaced them with the stored `piiExpiryDate` (`DD/MM/YYYY`) or `'Not set'`.
+  - Added Surveyor qualification, coverage postcodes, **PII Insurance Expiry Date** (indemnity insurance end date), PII policy number, and max workload fields to **Edit Platform User** in `AdminUsersPage.jsx`, and added **Edit Surveyor Details** (row actions menu & profile modal) in `AdminSurveyorsPage.jsx`.
+
+### Manual Test Steps
+1. **Verify Labels (`SURVEYOR` Instead of `Chartered Surveyor`):**
+   - Go to **Admin → Users & Roles**, filter or look at Surveyor accounts, and confirm the Assigned Role column displays **`SURVEYOR`** (no `"Chartered Surveyor"`).
+   - Click **Add New User → Surveyor** and confirm section 2 says **`2. Surveyor Qualifications & Coverage`** and the submit button says **`Provision Surveyor`**.
+   - Go to **Admin → Surveyors** (`Surveyors Directory`) and confirm the page title, panel heading, and first table column say **`Surveyors Directory`** and **`SURVEYOR`** (no `"Chartered Surveyor"`).
+2. **Create Surveyor With PII Insurance Expiry Date:**
+   - Create or onboard a test Surveyor with `PII Insurance Expiry Date` set to e.g. `15/09/2027`.
+   - Confirm **`15/09/2027`** is saved and shown in both **Surveyors Directory** (`PII Valid: 15/09/2027`) and **Users & Roles** (`View User → PII Expiry Date: 15/09/2027`) after refreshing the page.
+3. **Edit Surveyor & Indemnity Insurance End Date After Creation:**
+   - In **Admin → Users & Roles**, click **Edit** on a Surveyor account, change **PII Insurance Expiry Date** (e.g. `30/11/2028`), **Coverage Postcode Sectors**, **Qualification**, or **PII Policy Number**, and click **Save Changes**.
+   - In **Admin → Surveyors**, open the row actions menu (`...`) → **Edit Surveyor Details** (or click **View Profile → Edit Details**), update **PII Insurance Expiry Date** or any surveyor field, click **Save Changes**, and refresh the page to confirm the updated date and details persist from the database.
+
+---
+
+## 22. Mandatory Client Details & Specific Concerns When Signing Terms
+
+### What Changed
+- **Frontend Mandatory UI & Submit Validation (`frontend/src/pages/customer/CustomerModules.jsx`):**
+  - Updated the Terms signing section heading from **`Client Details & Specific Concerns (Optional)`** to **`Client Details & Specific Concerns *`** and removed `(Optional)` labels/placeholders.
+  - Added `required` attributes and `*` required indicators on all 6 fields: **Specific Property Concerns / Notes for the Surveyor**, **Second Client Name**, **Correspondence Address**, **Purchase Price**, **Rightmove / Zoopla / Property Link**, and **Vendor / Estate Agent Details**.
+  - Updated `handleSignSubmit` to validate all 6 fields before capturing signature state or calling the backend API, showing a clear error toast listing any missing fields.
+- **Backend Validation (`backend/src/controllers/customer/customerTermsToSignController.js`):**
+  - Updated `executeDigitalSignature` to validate that `clientConcerns`, `secondCustomerName`, `correspondenceAddress`, `purchasePrice`, `propertyLink`, and `vendorAgentDetails` are non-empty (returning HTTP `400` naming any missing mandatory fields if omitted).
+
+### Manual Test Steps
+1. **Verify Optional Labels Removed:**
+   - Log in as a test **Customer** with pending Terms to sign and open **Terms to Sign** (`/customer/terms-to-sign`).
+   - Scroll to **Client Details & Specific Concerns \*** and confirm none of the 6 field labels or placeholders say `(Optional)` and all 6 show a red `*`.
+2. **Verify Empty Submission Is Blocked:**
+   - Tick the consent checkbox, all 3 confirmation checkboxes, and enter a signature, leaving any of the 6 Client Details fields blank.
+   - Click submit and confirm signing is blocked with a validation error telling you which fields are required.
+3. **Verify Signing Succeeds When Completed:**
+   - Fill all 6 fields (`Specific Property Concerns`, `Second Client Name`, `Correspondence Address`, `Purchase Price`, `Rightmove / Zoopla / Property Link`, and `Vendor / Estate Agent Details`), submit the signature, and confirm the Terms sign cleanly and the values appear in the generated signed Terms PDF.

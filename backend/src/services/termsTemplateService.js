@@ -211,7 +211,7 @@ export async function updateTermsConfig({ serviceMapping, templateVersions, user
         details: JSON.stringify({ serviceMapping, templateVersions }),
         ipAddress,
       },
-    }).catch(() => {});
+    }).catch(() => { });
   }
   return getTermsConfig();
 }
@@ -333,8 +333,8 @@ export const renderTermsFromTemplate = async ({
     ? quote?.vatAmount !== null && quote?.vatAmount !== undefined
       ? Number(quote.vatAmount)
       : company.vatStatus === 'REGISTERED'
-      ? Number((totalNum - totalNum / 1.2).toFixed(2))
-      : 0
+        ? Number((totalNum - totalNum / 1.2).toFixed(2))
+        : 0
     : null;
   const netNum = hasAmount
     ? quote?.baseFee !== null && quote?.baseFee !== undefined
@@ -426,10 +426,9 @@ export const renderTermsFromTemplate = async ({
     [/(Additional Client:\s+)\[Complete here\]/gi, `$1${secondClientName}`],
     [
       /(Signature:\s+)\[Complete here\](\s+Signature:\s+)\[Complete here\]/gi,
-      `$1${clientName} (Electronic signature on execution)$2${
-        secondClientName && secondClientName !== 'None'
-          ? `${secondClientName} (Electronic signature on execution)`
-          : 'N/A'
+      `$1${clientName} (Electronic signature on execution)$2${secondClientName && secondClientName !== 'None'
+        ? `${secondClientName} (Electronic signature on execution)`
+        : 'N/A'
       }`,
     ],
     [/(Signature:\s+)\[Complete here\]/gi, `$1${clientName} (Electronic signature on execution)`],
@@ -452,8 +451,8 @@ export const renderTermsFromTemplate = async ({
       company.vatStatus === 'REGISTERED'
         ? company.vatNumber
         : company.vatStatus === 'NOT_REGISTERED'
-        ? 'Not VAT registered'
-        : '[VAT number or not registered]',
+          ? 'Not VAT registered'
+          : '[VAT number or not registered]',
     ],
     [/\[Client 1\]/gi, clientName],
     [/\[Client 2 or additional clients\]/gi, secondClientName],
@@ -593,13 +592,7 @@ export const generateAndStoreSignedTermsPdf = async ({
     doc.moveDown(0.75);
 
     const cleanedContent = stripInternalReviewContent(String(term.content || ''));
-    const parsedSections = parseContractPackSections(cleanedContent, term.templateId || '');
-    const pdfBody =
-      parsedSections.ORDER_FORM || parsedSections.TERMS_CLAUSES
-        ? [parsedSections.ORDER_FORM, parsedSections.TERMS_CLAUSES, parsedSections.ACCEPTANCE]
-            .filter(Boolean)
-            .join('\n\n')
-        : cleanedContent;
+    const pdfBody = cleanedContent || `${term.documentTitle || 'Terms of Engagement'}\n\n${job?.serviceType || ''}`.trim();
 
     doc.fontSize(9).font('Helvetica').text(pdfBody, {
       align: 'left',
@@ -617,6 +610,19 @@ export const generateAndStoreSignedTermsPdf = async ({
     if (customerSupplied?.correspondenceAddress) {
       doc.text(`Correspondence Address: ${customerSupplied.correspondenceAddress}`);
     }
+    if (Array.isArray(term.confirmationsJson) && term.confirmationsJson.length > 0) {
+      doc.moveDown(0.4);
+      doc.font('Helvetica-Bold').text('Client Contract Pack Confirmations:');
+      doc.font('Helvetica');
+      for (const item of term.confirmationsJson) {
+        doc.text(`• ${String(item)}`);
+      }
+    }
+    if (term.earlyStartRequested) {
+      doc.moveDown(0.3);
+      doc.text('Early Start Requested (14-Day Cooling-Off Waiver): Yes');
+    }
+    doc.moveDown(0.4);
     doc.text(`Signed At (UTC): ${term.signedAt ? new Date(term.signedAt).toISOString() : new Date().toISOString()}`);
     doc.text(`Signer IP: ${term.signerIp || 'Recorded'}`);
     doc.text(`User Agent: ${term.signerUserAgent || 'Recorded'}`);
