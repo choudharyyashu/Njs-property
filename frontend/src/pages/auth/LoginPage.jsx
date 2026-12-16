@@ -471,7 +471,7 @@ export const LoginPage = ({ roleProp = null, initialMode = null, initialTab = 'l
 
                   <Link
                     to="/forgot-password"
-                    state={{ loginPath: location.pathname }}
+                    state={{ loginPath: location.pathname, portalRole: activeRoleKey }}
                     className="text-xs font-bold text-[#0B1F4D] hover:underline transition-colors"
                   >
                     Forgot password?

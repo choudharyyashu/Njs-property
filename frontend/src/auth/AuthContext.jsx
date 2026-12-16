@@ -632,8 +632,8 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const forgotPassword = useCallback(async (email) => {
-    return authApi.forgotPassword(email);
+  const forgotPassword = useCallback(async (email, portalRole = null) => {
+    return authApi.forgotPassword(email, portalRole);
   }, []);
 
   const resetPassword = useCallback(async (token, password) => {

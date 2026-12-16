@@ -1788,17 +1788,31 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                           setQuickActionBusy('deleteJob');
                           try {
                             await adminSurveyJobsApi.deleteJob(primaryJob.id);
+                            clientFileCache.clear();
                             addToast({
                               type: 'success',
                               title: 'Job Deleted',
                               message: `${jobRefLabel} has been deleted.`,
                             });
                             triggerLiveRefresh();
+                            const hasOtherLookup = Boolean(
+                              clientEmail ||
+                              lead?.customerEmail ||
+                              lead?.email ||
+                              lead?.dbId ||
+                              (typeof lead?.id === 'number' ? lead.id : null) ||
+                              contactId
+                            );
+                            if (jobId && Number(jobId) === Number(primaryJob.id) && !hasOtherLookup) {
+                              onClose?.();
+                            } else {
+                              await fetchClientFile(true);
+                            }
                           } catch (err) {
                             addToast({
                               type: 'error',
                               title: 'Delete Failed',
-                              message: err?.message || 'Could not delete survey job.',
+                              message: err?.response?.data?.message || err?.message || 'Could not delete survey job.',
                             });
                           } finally {
                             setQuickActionBusy('');

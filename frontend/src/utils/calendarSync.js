@@ -1,8 +1,10 @@
 /**
  * Surveyor Calendar Sync Utility
  * Generates direct Google Calendar web links, Outlook web links,
- * client-side .ICS files, and Apple Calendar webcal:// subscription URLs.
+ * client-side .ICS files, and HTTPS Apple Calendar subscription URLs.
  */
+
+import { getApiBaseUrl } from '../api/apiClient';
 
 const formatGoogleDateTime = (date) => {
   const d = new Date(date);
@@ -212,19 +214,29 @@ export const downloadIcsFile = (filename, content) => {
 };
 
 /**
- * Builds Apple Calendar Webcal / iCal subscription URL
+ * Builds HTTPS Calendar Subscription URLs (compatible with Apple Calendar over TLS, Google, Outlook).
+ * Returns empty URLs if surveyorId or feedToken is not yet resolved from the backend.
  */
-export const getCalendarSubscriptionUrls = (surveyorId = 22, feedToken = '') => {
-  const backendBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
-  const token = feedToken || '';
-  const feedHttpsUrl = `${backendBase}/surveyor/my-calendar/feed.ics?surveyorId=${surveyorId}&token=${encodeURIComponent(token)}`;
+export const getCalendarSubscriptionUrls = (surveyorId, feedToken) => {
+  if (!surveyorId || !feedToken) {
+    return {
+      httpsUrl: '',
+      googleCalendarSubscribeUrl: '',
+    };
+  }
 
-  // Webcal replaces http:// or https:// with webcal:// for native iOS / macOS subscription
-  const webcalUrl = feedHttpsUrl.replace(/^https?:\/\//i, 'webcal://');
+  let backendBase = getApiBaseUrl();
+  if (backendBase.startsWith('/') && typeof window !== 'undefined') {
+    backendBase = `${window.location.origin}${backendBase}`;
+  }
+  backendBase = backendBase.replace(/\/+$/, '');
+
+  const feedHttpsUrl = `${backendBase}/surveyor/my-calendar/feed.ics?surveyorId=${encodeURIComponent(
+    String(surveyorId)
+  )}&token=${encodeURIComponent(String(feedToken))}`;
 
   return {
     httpsUrl: feedHttpsUrl,
-    webcalUrl,
     googleCalendarSubscribeUrl: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(feedHttpsUrl)}`,
   };
 };

@@ -12,6 +12,7 @@ export const ForgotPasswordPage = () => {
     location.state?.loginPath ||
     (siteConfig.features?.showPublicPortalLogin ? '/login' : '/');
   const backLabel = backTarget === '/' ? 'Return to Website' : 'Back to Sign In';
+  const portalRole = location.state?.portalRole || null;
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -22,7 +23,7 @@ export const ForgotPasswordPage = () => {
     setError('');
     setIsLoading(true);
     try {
-      await forgotPassword(email);
+      await forgotPassword(email, portalRole);
       setIsSubmitted(true);
     } catch (err) {
       setError(err?.message || 'Unable to process password reset request. Please try again.');
