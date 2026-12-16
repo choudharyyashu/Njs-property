@@ -399,3 +399,18 @@ This file tracks manual testing steps for recent fixes and features.
    - Confirm all tabs load immediately with zero `"Session has expired or been logged out"` errors.
 2. **Logout / Re-Login Across Tabs:**
    - Click **Logout** in Tab 1, confirm Tab 2 signs out cleanly, then log back in and verify Tabs 1 and 2 work normally without sending stale tokens.
+
+---
+
+## 25. Sign Out Other Sessions Token Preservation Fix
+
+### What Changed
+- **Frontend (`frontend/src/components/admin/AdminSecurityPanel.jsx`):**
+  - Updated the **"Sign Out Other Sessions"** handler to read `res?.token || res?.data?.token` (matching `apiClient` unwrapped payloads) and store the refreshed JWT via `setAuthToken(nextToken)`.
+- **Backend (`backend/src/controllers/authController.js`):**
+  - Updated `logoutOtherSessions` to pass `{ twoFactorVerified: Boolean(req.twoFactorVerified) }` into `signAccessToken(updated, ...)` so an Admin's current verified session stays active and does not get forced back to 2FA verification.
+
+### Manual Test Steps
+1. Open Admin Portal in two separate browsers (or normal Chrome + Incognito).
+2. In Chrome, go to **Admin Settings / Security** and click **Sign Out Other Sessions**.
+3. Confirm your current Chrome session stays logged in across subsequent page loads/API requests, while the other browser/Incognito session is signed out on its next request.
