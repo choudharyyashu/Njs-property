@@ -29,10 +29,6 @@ export function getApiBaseUrl() {
 }
 
 export function getAuthToken() {
-  if (typeof sessionStorage !== 'undefined') {
-    const tabToken = sessionStorage.getItem('property_group_auth_token');
-    if (tabToken) return tabToken;
-  }
   return typeof localStorage !== 'undefined' ? localStorage.getItem('property_group_auth_token') : null;
 }
 
@@ -102,9 +98,9 @@ export function setAuthToken(token) {
   if (token) {
     const prev = getAuthToken();
     if (typeof sessionStorage !== 'undefined') {
-      sessionStorage.setItem('property_group_auth_token', token);
+      sessionStorage.removeItem('property_group_auth_token');
     }
-    if (typeof localStorage !== 'undefined' && !localStorage.getItem('property_group_auth_token')) {
+    if (typeof localStorage !== 'undefined') {
       localStorage.setItem('property_group_auth_token', token);
     }
     if (prev !== token) {
@@ -193,7 +189,7 @@ export async function apiRequest(endpoint, { method = 'GET', body, headers = {},
     endpoint.includes('/auth/forgot-password');
 
   const authToken = !isAuthEndpoint
-    ? token || (typeof localStorage !== 'undefined' ? localStorage.getItem('property_group_auth_token') : null)
+    ? token || getAuthToken()
     : null;
   let sessionUser = null;
   if (!isAuthEndpoint) {
@@ -306,9 +302,8 @@ export async function apiRequest(endpoint, { method = 'GET', body, headers = {},
           !cleanEndpoint.startsWith('/auth/reset-password') &&
           !cleanEndpoint.startsWith('/auth/activate')
         ) {
-          clearApiCache();
           try {
-            localStorage.removeItem('property_group_auth_token');
+            clearAuthToken();
             localStorage.removeItem('property_group_user_session');
             window.dispatchEvent(new CustomEvent('njs_auth_expired'));
           } catch {

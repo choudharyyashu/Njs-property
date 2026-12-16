@@ -97,8 +97,9 @@ export const AdminSecurityPanel = () => {
           onClick={async () => {
             try {
               const res = await api.post('/auth/logout-others', {});
-              if (res?.data?.token) {
-                setAuthToken(res.data.token);
+              const nextToken = res?.token || res?.data?.token;
+              if (nextToken) {
+                setAuthToken(nextToken);
               }
               addToast({ type: 'success', title: 'Sessions Cleared', message: 'Signed out all other sessions' });
             } catch (err) {
