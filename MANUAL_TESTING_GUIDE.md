@@ -380,3 +380,22 @@ This file tracks manual testing steps for recent fixes and features.
 ### Manual Test Steps
 1. Open **Admin → Leads** (`/admin/leads`), click **Delete** on a test lead, confirm deletion, and verify the success toast appears (`Lead Deleted`) with zero `Record to delete does not exist` error in the backend logs.
 2. Refresh the page and confirm the deleted lead remains gone.
+
+---
+
+## 24. Multi-Tab Shared Session Fix (`localStorage` Token Sync)
+
+### What Changed
+- **Unified auth token storage to `localStorage` (`frontend/src/api/apiClient.js`):**
+  - Updated `getAuthToken()` and `setAuthToken()` to use `localStorage` as the single source of truth across browser tabs (and remove any leftover `sessionStorage` `property_group_auth_token` entry) so a tab never sends a stale `sessionStorage` JWT with an outdated `tokenVersion`.
+  - Updated `401` expiry handling to call `clearAuthToken()` so both storage layers and the in-memory `GET_CACHE` clear cleanly.
+- **Consistent cross-tab session lifecycle (`frontend/src/auth/AuthContext.jsx`):**
+  - Updated `login`, `completePasswordChange`, `complete2faSession`, `registerCustomer`, `handleAuthExpired`, and `logout` to use `setAuthToken` / `clearAuthToken`.
+  - Updated `handleStorageSync` to clear stale API GET caches across tabs on `storage` events and added the missing `window.removeEventListener('storage', handleStorageSync)` cleanup on unmount.
+
+### Manual Test Steps
+1. **Open Multiple Tabs Without Re-Login:**
+   - Log in as Admin in Tab 1 (complete 2FA if enabled), then open `/admin/leads`, `/admin/jobs`, and `/admin/quotes` in Tabs 2 and 3.
+   - Confirm all tabs load immediately with zero `"Session has expired or been logged out"` errors.
+2. **Logout / Re-Login Across Tabs:**
+   - Click **Logout** in Tab 1, confirm Tab 2 signs out cleanly, then log back in and verify Tabs 1 and 2 work normally without sending stale tokens.

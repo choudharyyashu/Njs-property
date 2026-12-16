@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ROLE_NAVIGATION } from '../data/navigation';
 import { useToast } from '../components/ToastContext';
 import { authApi } from '../api/authApi';
-import api from '../api/apiClient';
+import api, { setAuthToken, clearAuthToken, clearApiCache } from '../api/apiClient';
 import { siteConfig } from '../config/siteConfig';
 
 const AuthContext = createContext(null);
@@ -48,7 +48,7 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const handleAuthExpired = () => {
       localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(AUTH_TOKEN_KEY);
+      clearAuthToken();
       setUser(null);
       const path = window.location.pathname || '';
       if (path.startsWith('/admin') || path.startsWith('/superadmin') || path.startsWith('/staff')) {
@@ -101,11 +101,16 @@ export const AuthProvider = ({ children }) => {
         const nextToken = localStorage.getItem(AUTH_TOKEN_KEY);
         const nextStored = localStorage.getItem(STORAGE_KEY);
         if (!nextToken || !nextStored) {
+          clearApiCache();
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.removeItem(AUTH_TOKEN_KEY);
+          }
           setUser(null);
           return;
         }
         const parsed = JSON.parse(nextStored);
         if (parsed && parsed.email && parsed.role) {
+          clearApiCache();
           setUser(parsed);
           const path = window.location.pathname || '';
           const role = String(parsed.role).toLowerCase();
@@ -172,6 +177,7 @@ export const AuthProvider = ({ children }) => {
     return () => {
       window.removeEventListener('njs_auth_expired', handleAuthExpired);
       window.removeEventListener('njs_admin_2fa_required', handle2faRequired);
+      window.removeEventListener('storage', handleStorageSync);
     };
   }, [navigate]);
 
@@ -210,11 +216,11 @@ export const AuthProvider = ({ children }) => {
       if (res?.requiresTwoFactor && res?.pendingToken && res?.user) {
         authToken = res.pendingToken;
         backendUser = { ...res.user, twoFactorVerified: false };
-        localStorage.setItem(AUTH_TOKEN_KEY, authToken);
+        setAuthToken(authToken);
       } else if (res?.token && res?.user) {
         authToken = res.token;
         backendUser = res.user;
-        localStorage.setItem(AUTH_TOKEN_KEY, authToken);
+        setAuthToken(authToken);
       }
     } catch (apiErr) {
       console.warn('Real backend authentication attempt:', apiErr.message);
@@ -342,7 +348,7 @@ export const AuthProvider = ({ children }) => {
     }
 
     if (matchedUser.role === 'customer' && !isClientPortalEnabled()) {
-      localStorage.removeItem(AUTH_TOKEN_KEY);
+      clearAuthToken();
       setIsLoading(false);
       throw new Error('Client portal login is currently deactivated. Please submit a quote enquiry or contact our office directly.');
     }
@@ -432,7 +438,7 @@ export const AuthProvider = ({ children }) => {
 
   const completePasswordChange = useCallback(({ token } = {}) => {
     if (token) {
-      localStorage.setItem(AUTH_TOKEN_KEY, token);
+      setAuthToken(token);
     }
     setUser((prev) => {
       if (!prev) return prev;
@@ -452,7 +458,7 @@ export const AuthProvider = ({ children }) => {
 
   const complete2faSession = useCallback(({ token, user: updatedBackendUser }) => {
     if (token) {
-      localStorage.setItem(AUTH_TOKEN_KEY, token);
+      setAuthToken(token);
     }
     setUser((prev) => {
       const next = {
@@ -513,7 +519,7 @@ export const AuthProvider = ({ children }) => {
       }
       if (res?.token) {
         authToken = res.token;
-        localStorage.setItem(AUTH_TOKEN_KEY, authToken);
+        setAuthToken(authToken);
       }
     } catch (err) {
       setIsLoading(false);
@@ -583,7 +589,7 @@ export const AuthProvider = ({ children }) => {
       // ignore
     }
     localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(AUTH_TOKEN_KEY);
+    clearAuthToken();
     try {
       sessionStorage.removeItem('njs_2fa_return_to');
     } catch {
