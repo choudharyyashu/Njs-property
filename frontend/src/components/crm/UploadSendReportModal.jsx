@@ -57,10 +57,11 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
     (latestSurveyorDoc?.id ? `/api/v1/documents/${latestSurveyorDoc.id}/download` : '') ||
     '';
   const hasExistingPdf = Boolean(effectiveReportUrl);
+  const canSend = Boolean(selectedFile || hasExistingPdf);
 
   useEffect(() => {
-    if (!isOpen || !previewOpen || !effectiveReportUrl) {
-      setObjectUrl('');
+    if (!isOpen || !previewOpen || selectedFile || !effectiveReportUrl) {
+      if (!selectedFile) setObjectUrl('');
       return undefined;
     }
     if (!effectiveReportUrl.startsWith('/api/')) {
@@ -123,8 +124,8 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
     e.preventDefault();
     if (isSubmitting) return;
 
-    if (!hasExistingPdf) {
-      setErrorMsg('Final report has not been uploaded by the Surveyor yet.');
+    if (!canSend) {
+      setErrorMsg('Please upload a PDF report file before sending to the client.');
       return;
     }
 
@@ -132,9 +133,14 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
     setErrorMsg('');
 
     try {
-      const res = await adminReportsAndAnalyticsApi.uploadAndSendReport(jobId, {
-        reportPdfUrl: effectiveReportUrl,
-      });
+      let payload;
+      if (selectedFile) {
+        payload = new FormData();
+        payload.append('file', selectedFile);
+      } else {
+        payload = { reportPdfUrl: effectiveReportUrl };
+      }
+      const res = await adminReportsAndAnalyticsApi.uploadAndSendReport(jobId, payload);
       const data = res?.data || res;
 
       if (data?.emailSent) {
@@ -208,15 +214,33 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
             {hasExistingPdf ? (
               <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/80 mt-1">
                 <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Final Report PDF uploaded by Surveyor
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Final Report PDF ready
                 </span>
               </div>
             ) : (
               <div className="flex items-center gap-2 pt-1 border-t border-slate-200/80 mt-1 text-amber-700 font-semibold">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>Final report has not been uploaded by the Surveyor yet.</span>
+                <span>No report PDF attached yet — upload a PDF below to send.</span>
               </div>
             )}
+          </div>
+
+          <div className="border border-dashed border-slate-300 rounded-2xl p-3.5 bg-slate-50/70">
+            <label className="block text-xs font-bold text-[#0B1F4D] mb-1.5">
+              {hasExistingPdf ? 'Replace / Upload Final Report PDF (Optional)' : 'Upload Final Report PDF *'}
+            </label>
+            <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-blue-400 text-xs text-slate-700 cursor-pointer">
+              <UploadCloud className="w-4 h-4 text-[#2563EB] shrink-0" />
+              <span className="truncate font-medium">
+                {selectedFile ? selectedFile.name : 'Choose PDF report file (.pdf)'}
+              </span>
+              <input
+                type="file"
+                accept="application/pdf,.pdf"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </label>
           </div>
 
           {errorMsg && (
@@ -226,7 +250,7 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
             </div>
           )}
 
-          {previewOpen && effectiveReportUrl && (
+          {previewOpen && (selectedFile || effectiveReportUrl) && (
             <div className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-100">
               <div className="px-3 py-1.5 bg-slate-200/70 flex items-center justify-between text-[11px] font-bold text-slate-700">
                 <span>Report PDF Preview</span>
@@ -279,7 +303,7 @@ export const UploadSendReportModal = ({ isOpen, onClose, job, onSent }) => {
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting || !hasExistingPdf}
+                disabled={isSubmitting || !canSend}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black shadow-sm cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
