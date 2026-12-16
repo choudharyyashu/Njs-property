@@ -366,3 +366,83 @@ This file tracks manual testing steps for recent fixes and features.
    - Click submit and confirm signing is blocked with a validation error telling you which fields are required.
 3. **Verify Signing Succeeds When Completed:**
    - Fill all 6 fields (`Specific Property Concerns`, `Second Client Name`, `Correspondence Address`, `Purchase Price`, `Rightmove / Zoopla / Property Link`, and `Vendor / Estate Agent Details`), submit the signature, and confirm the Terms sign cleanly and the values appear in the generated signed Terms PDF.
+
+---
+
+## 23. Client Profile & Job File Clean Tabs + Inline Editable Notes + Client Home Address
+
+### What Changed
+- **Clean Horizontal Tabs & Quick-Jump Overview (`frontend/src/components/crm/ClientProfileModal.jsx`, `frontend/src/pages/jobs/JobFilePage.jsx`):**
+  - Replaced the duplicate nested sidebar layout with a clean horizontal tab bar and an Overview quick-jump strip (`What's Next?`, `Contacts & Quote`, `General Info`, `Property & Access`, `Booking Notes`).
+  - Removed the fake `"Inspection Ready"` summary card and removed the property-value (`estimatedValue`) fallback from `Total Spent`.
+- **Inline Editable Call Notes & Internal/Access Notes (`ClientProfileModal.jsx`, `JobFilePage.jsx`, `crmAndLeadsController.js`, `crmAndLeadsRoutes.js`, `jobFileController.js`, `surveyJobsRoutes.js`):**
+  - Added inline `Edit` / `Save` / `Cancel` controls on Client Profile **Call Notes** (`PATCH /api/v1/crm/leads/:id/notes/:noteId`) and Job File **Internal / Access Notes** (`PATCH /api/v1/survey-jobs/:id/notes/:noteId`), with validation blocking empty note saves.
+- **Client Home Address vs Property Survey Address (`backend/prisma/schema.prisma`, `ClientProfileModal.jsx`, `crmAndLeadsController.js`):**
+  - Added optional `clientHomeAddress` (`VARCHAR(255) NULL`) and `clientHomePostcode` (`VARCHAR(32) NULL`) columns on `leads` and `jobs`, added **Client Home Address** & **Home Postcode** inputs in Client Profile **Edit Details**, and relabeled **Property Address** to **Property Survey Address**.
+
+### Manual Test Steps
+1. **Check Clean Tabs & No Fake Data:**
+   - Open **Admin → Contacts** → click any client → confirm a clean horizontal tab bar and `Jump to:` strip appear (no double sidebar).
+   - Open **Admin → Jobs** → click any job → confirm the **Overview** tab shows clean summary cards and no fake `"Inspection Ready"` card.
+2. **Edit Notes Inline:**
+   - In **Client Profile → Communication History**, click **Edit** on a note, update text, and click **Save**; confirm it persists on refresh. Try saving an empty note and confirm an error toast blocks it.
+   - In **Job File → Notes**, edit an Internal/Access note and confirm it saves and persists on refresh.
+3. **Client Home Address vs Property Survey Address:**
+   - In **Client Profile → Edit Details**, fill **Client Home Address**, **Home Postcode**, and **Property Survey Address**, click **Save**, and confirm both addresses display separately and persist after refresh.
+
+---
+
+## 24. Dynamic VAT & No Fake Fee / Property-Price Fallbacks
+
+### What Changed
+- **Removed Property Value (`estimatedValue`) as Survey Fee (`SendQuoteModal.jsx`, `AdminQuotesPage.jsx`, `JobDetailsPage.jsx`, `SendTermsModal.jsx`, `RecordBacsPaymentModal.jsx`, `CustomerModules.jsx`):**
+  - Removed `estimatedValue` fallbacks so the £350k–£750k property value never populates as the survey fee in **Send Quote**, **Edit Quote**, **Send Terms**, or **Record BACS Payment** modals.
+- **Dynamic VAT from Admin Settings (`SendQuoteModal.jsx`, `AdminQuotesPage.jsx`, `JobDetailsPage.jsx`, `SendTermsModal.jsx`):**
+  - Replaced hardcoded `20%` (`0.2` / `1.2`) VAT math with `companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0` and fixed 1p rounding drift in `SendQuoteModal.jsx` when reverse-calculating net fee from **Total Fee (£ inc. VAT)**.
+- **Tracker Step 4 Label (`frontend/src/components/customer/SurveyProgressTracker.jsx`):**
+  - Updated Step 4 title to **`Terms of Business and Limitation Agreed`** (`shortName: 'Terms Agreed'`) and removed the extra small-print description on mobile.
+
+### Manual Test Steps
+1. **Verify VAT Setting Controls Quotes & Terms:**
+   - Go to **Admin → Settings → Company, RICS & VAT Details**, set **VAT Status** to `REGISTERED (20% UK VAT)` (with VAT number) or `NOT_REGISTERED (0% VAT)`, and click **Save Company Details**.
+   - Open **Send Quote** (`Generate & Dispatch Quotation`) on a lead: enter a **Total Fee (£ inc. VAT)** (e.g. `618`) and confirm **Base Survey Fee (£ ex. VAT)** and **TOTAL AMOUNT CLIENT PAYS** match Settings VAT with no £0.01 drift.
+   - Open **Edit Quote** (`Admin → Quotes`) and **Send Terms** (`Admin → Jobs`) and confirm VAT updates according to Settings and never pre-fills property value (`£550,000` / `£550` fallback).
+2. **Verify Tracker Step 4 Wording:**
+   - Log in as **Customer** → **Track My Survey** and confirm Step 4 reads **`Terms of Business and Limitation Agreed`**.
+
+---
+
+## 25. Admin Final Report Upload — Tracker Completion, Client Email & Direct PDF Upload
+
+### What Changed
+- **Documents Tab `REPORT_FINAL` Completion & Email (`backend/src/controllers/documentController.js`):**
+  - When an **Admin** uploads a `REPORT_FINAL` document with **`Visible to customer`** checked (`POST /api/v1/documents/upload`), the backend now updates `job.reportPdfUrl`, `job.qaApprovedAt`, and `job.stage = 'COMPLETE'`, logs `REPORT_ISSUED`, and emails the client (`sendReportReadyEmail`) with the PDF attached.
+- **Direct Admin PDF Upload in `Preview & Send Report` (`frontend/src/components/crm/UploadSendReportModal.jsx`):**
+  - Added a **`Upload Final Report PDF`** file picker inside `UploadSendReportModal` so Admin can upload and preview a `.pdf` directly and click **Send Report** without waiting for a Surveyor upload.
+
+### Manual Test Steps
+1. **Test `Upload Report & Send PDF` (Jobs List / Job File):**
+   - Go to **Admin → Jobs** → click the **3-dots (`⋮`) menu → Upload Report & Send PDF** (or **Preview / Send Report** inside Job File).
+   - Choose a `.pdf` file under **Upload Final Report PDF \***, click **Preview Report** to confirm it renders, then click **Send Report**.
+   - Confirm the job's **Survey Progress Tracker** moves to **Step 7 (`Report issued and completed`)** and the **Report Ready** email with PDF attachment is sent to the client.
+2. **Test `Documents` Tab `REPORT_FINAL` Upload:**
+   - Open a job (`/admin/jobs/:id`) → **Documents** tab → select Document Type **`REPORT_FINAL`**, choose a `.pdf` file, tick **`Visible to customer`**, and click **Upload Document**.
+   - Confirm the tracker moves to **Completed** (`COMPLETE`) and the client receives the completion email.
+
+---
+
+## 26. Signed Terms PDF Customer Details Binding & "Concerns with Property" on Admin Profiles
+
+### What Changed
+- **Terms PDF Data Binding (`backend/src/services/termsTemplateService.js`, `backend/src/controllers/customer/customerTermsToSignController.js`):**
+  - Bound `customerSupplied` fields (`clientConcerns`, `purchasePrice`, `propertyLink`, `vendorAgentDetails`) directly into the main Terms template/PDF fields (`Purpose of Survey`, `Purchase price`, `Rightmove/zoopla link`, `Estate Agent`) and removed the placeholder `"e.g: cracks to brickwork, damp, roof tiles slipping, etc"` when the client provides concerns.
+  - Synced `propertyLink`, `estateAgentName`, `purchasePrice`, and `specialInstructions` (`Client Concerns: ...`) onto the `Job` record on signing.
+- **Admin Profile & Job File Visibility (`frontend/src/components/crm/ClientProfileModal.jsx`, `frontend/src/pages/jobs/JobFilePage.jsx`):**
+  - Added a **`Concerns with Property`** card on both **Client Profile → Overview** and **Job File → Overview** showing the client's submitted property concerns.
+
+### Manual Test Steps
+1. **Sign Terms as Customer & Inspect Signed PDF:**
+   - Log in as **Customer** → **Terms to Sign**, fill all 6 mandatory fields under **Client Details & Specific Concerns \*** (including specific concerns, purchase price, listing link, and estate agent details), and sign.
+   - Click **Download Signed PDF** and verify `Purchase price`, `Rightmove/zoopla link`, `Estate Agent`, and `Purpose of Survey` show your entered values (and **not** `£Not disclosed`, `N/A`, `To be confirmed with agent/vendor`, or `e.g: cracks to brickwork...`).
+2. **Verify on Admin Side:**
+   - Open **Admin → Contacts** (Client Profile → **Overview**) and **Admin → Jobs** (Job File → **Overview**) and confirm the **`Concerns with Property`** card displays the client's submitted concerns.
