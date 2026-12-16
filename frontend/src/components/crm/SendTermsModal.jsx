@@ -23,6 +23,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { useToast } from '../ToastContext';
+import { useCompanySettings } from '../../context/CompanySettingsContext';
 import { api, hasAuthToken } from '../../api/apiClient';
 import { siteConfig } from '../../config/siteConfig';
 import { TERMS_TEMPLATES, getTemplateForService, createAutoFilledAgreement, useTerms } from '../../data/terms';
@@ -43,6 +44,8 @@ export const SendTermsModal = ({
   onSent = null,
 }) => {
   const { addToast } = useToast();
+  const { companySettings } = useCompanySettings();
+  const activeVatRate = companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0;
   const { jobs, updateJob } = useJobs();
   const { addAgreement } = useTerms();
 
@@ -132,11 +135,17 @@ export const SendTermsModal = ({
       const resolvedAddress = currentJob.property || currentJob.propertyAddress || '';
       const resolvedPostcode = currentJob.postcode || extractUkPostcode(resolvedAddress);
       const latestQuote = Array.isArray(currentJob.quotes) ? currentJob.quotes[0] : null;
+      const quoteVatRate =
+        currentJob.quote?.vatRate != null
+          ? Number(currentJob.quote.vatRate) / 100
+          : latestQuote?.vatRate != null
+            ? Number(latestQuote.vatRate) / 100
+            : activeVatRate;
       const rawFee =
         currentJob.quote?.baseFee ??
         latestQuote?.baseFee ??
         currentJob.baseFee ??
-        (currentJob.totalAmount ? Number(currentJob.totalAmount) / 1.2 : null);
+        (currentJob.totalAmount ? Number(currentJob.totalAmount) / (1 + quoteVatRate) : null);
 
       setSelectedJobId(currentJob.id);
       setClientName(currentJob.customer || currentJob.clientName || '');
@@ -170,7 +179,7 @@ export const SendTermsModal = ({
 
   if (!isOpen) return null;
 
-  const vatAmount = Math.round(baseFee * 0.2);
+  const vatAmount = Math.round(baseFee * activeVatRate * 100) / 100;
   const totalAmount = baseFee + vatAmount;
 
   const isEW = selectedTemplate.isExpertWitness;
@@ -578,7 +587,7 @@ export const SendTermsModal = ({
 
                   {/* Live 20% VAT box */}
                   <div className="mt-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg text-[11px] flex items-center justify-between">
-                    <span className="text-slate-500">+20% UK VAT: £{vatAmount.toFixed(2)}</span>
+                    <span className="text-slate-500">+{activeVatRate * 100}% UK VAT: £{vatAmount.toFixed(2)}</span>
                     <span className="font-bold text-emerald-700">Gross Total: £{totalAmount.toFixed(2)}</span>
                   </div>
                 </div>

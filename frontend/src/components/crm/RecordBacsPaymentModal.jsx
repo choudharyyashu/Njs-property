@@ -3,6 +3,7 @@ import { CreditCard, PoundSterling, Building, Calendar, CheckCircle2, FileText, 
 import { Modal } from '../common/Modal';
 // Lazy-loaded pdfGenerator on submit
 import { useToast } from '../ToastContext';
+import { useCompanySettings } from '../../context/CompanySettingsContext';
 
 export const RecordBacsPaymentModal = ({
   isOpen,
@@ -11,11 +12,23 @@ export const RecordBacsPaymentModal = ({
   onPaymentRecorded,
 }) => {
   const { addToast } = useToast();
+  const { companySettings } = useCompanySettings();
+  const vatRate = companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0;
 
   const clientName = record?.client || record?.customer || 'Client';
   const property = record?.property || 'UK Property';
-  const totalAmount = record?.totalAmount || (record?.quote?.baseFee ? record.quote.baseFee * 1.2 : 924.0);
-  const vatAmount = record?.vatAmount || totalAmount * (0.2 / 1.2);
+  const totalAmount =
+    record?.totalAmount != null
+      ? Number(record.totalAmount)
+      : record?.quote?.baseFee
+        ? Number(record.quote.baseFee) * (1 + vatRate)
+        : 0;
+  const vatAmount =
+    record?.vatAmount != null
+      ? Number(record.vatAmount)
+      : vatRate > 0
+        ? Math.round((totalAmount * (vatRate / (1 + vatRate))) * 100) / 100
+        : 0;
   const baseFee = totalAmount - vatAmount;
   const invoiceNo = record?.invoiceNo || `INV-2026-${Math.floor(100 + Math.random() * 900)}`;
 

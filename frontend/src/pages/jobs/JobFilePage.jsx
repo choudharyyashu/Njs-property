@@ -292,6 +292,9 @@ export const JobFilePage = () => {
   const [noteType, setNoteType] = useState('INTERNAL');
   const [noteContent, setNoteContent] = useState('');
   const [savingNote, setSavingNote] = useState(false);
+  const [editingNoteId, setEditingNoteId] = useState(null);
+  const [editingNoteText, setEditingNoteText] = useState('');
+  const [savingNoteEdit, setSavingNoteEdit] = useState(false);
 
   // Manual payment form
   const [payAmount, setPayAmount] = useState('');
@@ -425,14 +428,14 @@ export const JobFilePage = () => {
         const nextQuote = existingQuote
           ? { ...existingQuote, baseFee, vatRate, vatAmount, totalAmount }
           : {
-              id: 'optimistic',
-              reference: `Q-${prev.reference}-R1`,
-              baseFee,
-              vatRate,
-              vatAmount,
-              totalAmount,
-              status: 'DRAFT',
-            };
+            id: 'optimistic',
+            reference: `Q-${prev.reference}-R1`,
+            baseFee,
+            vatRate,
+            vatAmount,
+            totalAmount,
+            status: 'DRAFT',
+          };
         const nextQuotes = existingQuote ? [nextQuote, ...prev.quotes.slice(1)] : [nextQuote];
         return { ...prev, quotes: nextQuotes };
       });
@@ -462,6 +465,25 @@ export const JobFilePage = () => {
       addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to add note' });
     } finally {
       setSavingNote(false);
+    }
+  };
+
+  const handleSaveNoteEdit = async (noteId) => {
+    if (!editingNoteText.trim()) {
+      addToast({ type: 'error', title: 'Note Required', message: 'Note content cannot be empty.' });
+      return;
+    }
+    setSavingNoteEdit(true);
+    try {
+      await api.patch(`/survey-jobs/${jobId}/notes/${noteId}`, { content: editingNoteText.trim() });
+      setEditingNoteId(null);
+      setEditingNoteText('');
+      addToast({ type: 'success', title: 'Note Updated', message: 'Note changes saved' });
+      await loadJobFile();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to update note' });
+    } finally {
+      setSavingNoteEdit(false);
     }
   };
 
@@ -797,7 +819,7 @@ export const JobFilePage = () => {
         </div>
       </div>
 
-      {/* 12-Tab Workspace */}
+      {/* 12-Tab Workspace (Clean Horizontal Tabs + Quick-Jump Overview) */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="px-4 pt-3 border-b border-slate-200 bg-slate-50/80 flex items-center gap-1 overflow-x-auto">
           {TABS.map((t) => (
@@ -810,54 +832,187 @@ export const JobFilePage = () => {
                 : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
             >
-              {t.label}
+              {t.id === 'summary' ? 'Overview' : t.label}
             </button>
           ))}
         </div>
 
-        <div className="p-5 sm:p-6">
-          {/* 1. SUMMARY */}
+        {activeTab === 'summary' && (
+          <div className="px-5 py-2 bg-white border-b border-slate-200/80 flex items-center gap-2 overflow-x-auto text-[11px]">
+            <span className="font-bold uppercase tracking-wider text-slate-400 shrink-0">Jump to:</span>
+            {[
+              { id: 'jf-whats-next', label: "What's Next?" },
+              { id: 'jf-contacts', label: 'Customer & Quote' },
+              { id: 'jf-general', label: 'General Info' },
+              { id: 'jf-property', label: 'Property & Access' },
+              { id: 'jf-booking-notes', label: 'Booking Notes' },
+            ].map((sec) => (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => document.getElementById(sec.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-[#0B1F4D] text-slate-700 hover:text-white font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {sec.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="p-5 sm:p-6 bg-slate-50/40">
+          {/* 1. SUMMARY / OVERVIEW */}
           {activeTab === 'summary' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
-                <h3 className="text-sm font-bold text-[#0B1F4D] flex items-center gap-2">
-                  <User className="w-4 h-4 text-[#2563EB]" /> Client Summary
-                </h3>
-                <InlineEditField label="Client Name" field="clientName" value={job.clientName} onSave={handleInlineSave} />
-                <InlineEditField label="Client Email" field="clientEmail" type="email" value={job.clientEmail} onSave={handleInlineSave} />
-                <InlineEditField label="Client Phone" field="clientPhone" type="tel" value={job.clientPhone} onSave={handleInlineSave} />
-              </div>
-
-              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
-                <h3 className="text-sm font-bold text-[#0B1F4D] flex items-center gap-2">
-                  <PoundSterling className="w-4 h-4 text-[#2563EB]" /> Commercials & Status
-                </h3>
-                <div className="text-xs text-slate-600">
-                  <strong>Latest Quote:</strong>{' '}
-                  {latestQuote ? `${latestQuote.reference} (£${Number(latestQuote.totalAmount).toFixed(2)} inc VAT — ${latestQuote.status})` : 'No quote yet'}
+            <div className="space-y-4">
+              {/* SurveyBooker-style Top Summary Banner */}
+              <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <h3 className="text-lg font-extrabold text-[#0B1F4D]">
+                    {job.serviceType || 'Survey Instruction'} — {latestQuote ? `£${Number(latestQuote.totalAmount).toFixed(2)}` : 'Pending Quote'}
+                  </h3>
+                  <div className="text-xs text-slate-600"><span className="font-semibold text-slate-800">Main customer:</span> {job.clientName || '—'}</div>
+                  <div className="text-xs text-slate-600"><span className="font-semibold text-slate-800">Job address:</span> {job.propertyAddress || '—'} {job.postcode ? `(${job.postcode})` : ''}</div>
                 </div>
-                <div className="text-xs text-slate-600">
-                  <strong>Terms:</strong> {latestTerm ? (latestTerm.signed ? 'Signed' : 'Sent / Pending') : 'Not Sent'}
-                </div>
-                <div className="text-xs text-slate-600">
-                  <strong>Payment:</strong> {latestInvoice ? `${latestInvoice.status} (£${Number(latestInvoice.total).toFixed(2)})` : 'No Invoice'}
+                <div className="text-xs text-right space-y-0.5 text-slate-600 font-mono">
+                  <div><span className="text-slate-400">Job ID:</span> <strong className="text-slate-800">{job.id}</strong></div>
+                  <div><span className="text-slate-400">Reference:</span> <strong className="text-slate-800">{job.reference || '—'}</strong></div>
+                  <div><span className="text-slate-400">Source:</span> <strong className="text-slate-800">{job.lead?.source || 'DIRECT'}</strong></div>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
-                <h3 className="text-sm font-bold text-[#0B1F4D] flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-[#2563EB]" /> Key Dates
-                </h3>
-                <div className="text-xs text-slate-600">
-                  <strong>Created:</strong> {new Date(job.createdAt).toLocaleString('en-GB')}
+              {/* What's Next? + Key statuses */}
+              <div id="jf-whats-next" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                  <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">What&apos;s Next?</div>
+                  <div className="p-4 space-y-2.5 text-xs text-slate-700">
+                    <div><span className="font-bold text-slate-900">Survey stage:</span> <span className="px-2 py-0.5 rounded bg-slate-100 font-semibold text-[#0B1F4D]">{job.stage || '—'}</span></div>
+                    <p className="text-slate-600">Manage quote, terms, payment, surveyor allocation, and report delivery from the quick tabs.</p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button type="button" onClick={() => setActiveTab('quote')} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">Manage Quote</button>
+                      <button type="button" onClick={() => setActiveTab('terms')} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer">Terms</button>
+                      <button type="button" onClick={() => setActiveTab('payments')} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer">Payments</button>
+                      <button type="button" onClick={() => setActiveTab('access')} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer">Booking &amp; Access</button>
+                    </div>
+                  </div>
                 </div>
-                <div className="text-xs text-slate-600">
-                  <strong>Inspection:</strong>{' '}
-                  {job.inspectionDate ? new Date(job.inspectionDate).toLocaleDateString('en-GB') : 'Not booked'}{' '}
-                  {job.inspectionTime ? `(${job.inspectionTime})` : ''}
+
+                <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                  <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">Key statuses</div>
+                  <div className="p-4 space-y-1.5 text-xs text-slate-700">
+                    <div className="flex justify-between"><span className="text-slate-500">Latest Quote:</span><strong>{latestQuote ? `${latestQuote.reference} (£${Number(latestQuote.totalAmount).toFixed(2)})` : 'No quote yet'}</strong></div>
+                    <div className="flex justify-between"><span className="text-slate-500">Terms:</span><strong>{latestTerm ? (latestTerm.signed ? 'Signed' : 'Sent / Pending') : 'Not Sent'}</strong></div>
+                    <div className="flex justify-between"><span className="text-slate-500">Payment:</span><strong>{latestInvoice ? `${latestInvoice.status} (£${Number(latestInvoice.total).toFixed(2)})` : 'No Invoice'}</strong></div>
+                    <div className="flex justify-between"><span className="text-slate-500">Documents:</span><strong>{(job.documents || []).length} files</strong></div>
+                  </div>
                 </div>
-                <div className="text-xs text-slate-600">
-                  <strong>QA Approved:</strong> {job.qaApprovedAt ? new Date(job.qaApprovedAt).toLocaleString('en-GB') : 'Pending'}
+              </div>
+
+              {/* Contacts + Quote */}
+              <div id="jf-contacts" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                  <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                    <span className="text-xs font-bold tracking-wide">Contacts</span>
+                    <button type="button" onClick={() => setActiveTab('contacts')} className="text-[11px] font-bold underline cursor-pointer">All contacts</button>
+                  </div>
+                  <div className="p-4 space-y-2.5">
+                    <InlineEditField label="Client Name" field="clientName" value={job.clientName} onSave={handleInlineSave} />
+                    <InlineEditField label="Client Email" field="clientEmail" type="email" value={job.clientEmail} onSave={handleInlineSave} />
+                    <InlineEditField label="Client Phone" field="clientPhone" type="tel" value={job.clientPhone} onSave={handleInlineSave} />
+                  </div>
+                </div>
+
+                <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                  <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                    <span className="text-xs font-bold tracking-wide">Quote</span>
+                    <button type="button" onClick={() => setActiveTab('quote')} className="text-[11px] font-bold underline cursor-pointer">Revisions ({(job.quotes || []).length})</button>
+                  </div>
+                  <div className="p-4 text-xs">
+                    <table className="w-full text-left">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-slate-500 text-[11px]">
+                          <th className="pb-1.5 font-semibold">Item</th>
+                          <th className="pb-1.5 font-semibold text-right">Amount</th>
+                          <th className="pb-1.5 font-semibold text-right">VAT</th>
+                          <th className="pb-1.5 font-semibold text-right">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        <tr>
+                          <td className="py-1.5 font-medium text-slate-800">{job.serviceType || 'Survey Fee'}</td>
+                          <td className="py-1.5 text-right font-mono">{latestQuote ? `£${Number(latestQuote.baseFee || 0).toFixed(2)}` : '—'}</td>
+                          <td className="py-1.5 text-right font-mono">{latestQuote ? `${Number(latestQuote.vatRate ?? 0)}%` : '—'}</td>
+                          <td className="py-1.5 text-right font-mono">{latestQuote ? `£${Number(latestQuote.totalAmount || 0).toFixed(2)}` : '—'}</td>
+                        </tr>
+                        <tr className="bg-emerald-50/80 font-bold text-slate-900">
+                          <td className="py-1.5 px-1">Total Quote</td>
+                          <td className="py-1.5 text-right font-mono">{latestQuote ? `£${Number(latestQuote.netFee ?? latestQuote.baseFee ?? 0).toFixed(2)}` : '—'}</td>
+                          <td className="py-1.5 text-right font-mono">{latestQuote ? `£${Number(latestQuote.vatAmount || 0).toFixed(2)}` : '—'}</td>
+                          <td className="py-1.5 px-1 text-right font-mono">{latestQuote ? `£${Number(latestQuote.totalAmount || 0).toFixed(2)}` : '—'}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              {/* General information */}
+              <div id="jf-general" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">General information</div>
+                <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
+                  <div className="space-y-1">
+                    <div className="font-bold text-slate-900 mb-1">Key dates</div>
+                    <div><span className="text-slate-500">Created:</span> <strong>{new Date(job.createdAt).toLocaleDateString('en-GB')}</strong></div>
+                    <div><span className="text-slate-500">Inspection:</span> <strong>{job.inspectionDate ? new Date(job.inspectionDate).toLocaleDateString('en-GB') : 'Not booked'} {job.inspectionTime ? `(${job.inspectionTime})` : ''}</strong></div>
+                    <div><span className="text-slate-500">Report Due:</span> <strong>{job.reportDueDate ? new Date(job.reportDueDate).toLocaleDateString('en-GB') : '—'}</strong></div>
+                    <div><span className="text-slate-500">QA Approved:</span> <strong>{job.qaApprovedAt ? new Date(job.qaApprovedAt).toLocaleDateString('en-GB') : 'Pending'}</strong></div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-bold text-slate-900 mb-1">Lead source</div>
+                    <div><span className="text-slate-500">Source:</span> <strong>{job.lead?.source || 'DIRECT'}</strong></div>
+                    <div><span className="text-slate-500">Lead Ref:</span> <strong className="font-mono">{job.lead?.reference || '—'}</strong></div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-bold text-slate-900 mb-1">Other details</div>
+                    <div><span className="text-slate-500">Assigned Surveyor:</span> <strong>{job.surveyor?.name || 'Unassigned'}</strong></div>
+                    <div><span className="text-slate-500">Client Type:</span> <strong>{job.clientType || 'INDIVIDUAL'}</strong></div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Property details & Access */}
+              <div id="jf-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                  <span className="text-xs font-bold tracking-wide">Property details</span>
+                  <button type="button" onClick={() => setActiveTab('access')} className="text-[11px] font-bold underline cursor-pointer">Edit access</button>
+                </div>
+                <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
+                  <div className="space-y-1">
+                    <div className="font-bold text-slate-900">Address</div>
+                    <div>{job.propertyAddress || '—'}</div>
+                    <div className="font-mono text-slate-500">{job.postcode || '—'}</div>
+                  </div>
+                  <div className="space-y-1">
+                    <div><span className="text-slate-500">Property value:</span> <strong>{job.lead?.estimatedValue || '—'}</strong></div>
+                    <div><span className="text-slate-500">Bedrooms:</span> <strong>{job.lead?.sourceData?.bedrooms || '—'}</strong></div>
+                    <div><span className="text-slate-500">Property Link:</span> <strong>{job.lead?.sourceData?.propertyLink || '—'}</strong></div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-bold text-slate-900">Estate Agent / Access</div>
+                    <div><span className="text-slate-500">Agency:</span> <strong>{job.estateAgentCompanyName || '—'}</strong></div>
+                    <div><span className="text-slate-500">Name:</span> <strong>{job.estateAgentName || '—'}</strong></div>
+                    <div><span className="text-slate-500">Phone:</span> <strong>{job.estateAgentPhone || '—'}</strong></div>
+                    <div><span className="text-slate-500">Email:</span> <strong>{job.estateAgentEmail || '—'}</strong></div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Booking Notes */}
+              <div id="jf-booking-notes" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                  <span className="text-xs font-bold tracking-wide">Booking Notes</span>
+                  <button type="button" onClick={() => setActiveTab('notes')} className="text-[11px] font-bold underline cursor-pointer">+ Add Note</button>
+                </div>
+                <div className="p-4 text-xs text-slate-700">
+                  {accessNotes[0]?.content || internalNotes[0]?.content || job.accessNotes || 'No booking notes recorded yet.'}
                 </div>
               </div>
             </div>
@@ -1268,11 +1423,54 @@ export const JobFilePage = () => {
                   ) : (
                     internalNotes.map((n) => (
                       <div key={n.id} className="p-3.5 rounded-xl border border-slate-200 bg-white">
-                        <div className="text-xs text-slate-400 flex justify-between mb-1">
+                        <div className="text-xs text-slate-400 flex items-center justify-between gap-2 mb-1.5">
                           <span className="font-bold text-[#0B1F4D]">{n.authorName}</span>
-                          <span>{new Date(n.createdAt).toLocaleString('en-GB')}</span>
+                          <div className="flex items-center gap-2">
+                            <span>{new Date(n.createdAt).toLocaleString('en-GB')}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingNoteId(n.id);
+                                setEditingNoteText(n.content);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold cursor-pointer"
+                            >
+                              <Edit3 className="w-3 h-3" /> Edit
+                            </button>
+                          </div>
                         </div>
-                        <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.content}</p>
+                        {editingNoteId === n.id ? (
+                          <div className="space-y-2 mt-2">
+                            <textarea
+                              rows={3}
+                              value={editingNoteText}
+                              onChange={(e) => setEditingNoteText(e.target.value)}
+                              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={savingNoteEdit}
+                                onClick={() => handleSaveNoteEdit(n.id)}
+                                className="px-3 py-1 rounded-lg bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                              >
+                                {savingNoteEdit ? 'Saving...' : 'Save'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingNoteId(null);
+                                  setEditingNoteText('');
+                                }}
+                                className="px-3 py-1 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.content}</p>
+                        )}
                       </div>
                     ))
                   )}
@@ -1289,11 +1487,54 @@ export const JobFilePage = () => {
                   />
                   {accessNotes.map((n) => (
                     <div key={n.id} className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
-                      <div className="text-xs text-slate-400 flex justify-between mb-1">
+                      <div className="text-xs text-slate-400 flex items-center justify-between gap-2 mb-1.5">
                         <span className="font-bold text-[#0B1F4D]">{n.authorName}</span>
-                        <span>{new Date(n.createdAt).toLocaleString('en-GB')}</span>
+                        <div className="flex items-center gap-2">
+                          <span>{new Date(n.createdAt).toLocaleString('en-GB')}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingNoteId(n.id);
+                              setEditingNoteText(n.content);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold border border-amber-200 cursor-pointer"
+                          >
+                            <Edit3 className="w-3 h-3" /> Edit
+                          </button>
+                        </div>
                       </div>
-                      <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.content}</p>
+                      {editingNoteId === n.id ? (
+                        <div className="space-y-2 mt-2">
+                          <textarea
+                            rows={3}
+                            value={editingNoteText}
+                            onChange={(e) => setEditingNoteText(e.target.value)}
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                          />
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={savingNoteEdit}
+                              onClick={() => handleSaveNoteEdit(n.id)}
+                              className="px-3 py-1 rounded-lg bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              {savingNoteEdit ? 'Saving...' : 'Save'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingNoteId(null);
+                                setEditingNoteText('');
+                              }}
+                              className="px-3 py-1 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.content}</p>
+                      )}
                     </div>
                   ))}
                 </div>

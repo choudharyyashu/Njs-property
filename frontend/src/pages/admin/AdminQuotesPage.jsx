@@ -320,6 +320,8 @@ const QuoteRowActions = ({
 export const AdminQuotesPage = () => {
   const { addToast } = useToast();
   const { quotes, addQuote, updateQuote, updateQuoteStatus } = useQuotes();
+  const { companySettings } = useCompanySettings();
+  const activeVatRate = companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0;
 
   const [apiQuotes, setApiQuotes] = useState([]);
   const [apiLoaded, setApiLoaded] = useState(false);
@@ -503,7 +505,7 @@ export const AdminQuotesPage = () => {
   const editBaseFee = Math.max(0, parseFloat(editFormData.baseFee) || 0);
   const editDiscount = Math.max(0, parseFloat(editFormData.discount) || 0);
   const editSubtotalExVat = Math.max(0, editBaseFee - editDiscount);
-  const editVat20 = editSubtotalExVat * 0.2;
+  const editVat20 = editSubtotalExVat * activeVatRate;
   const editTotalIncVat = editSubtotalExVat + editVat20;
 
   const [editFeeMode, setEditFeeMode] = useState('ex');
@@ -516,7 +518,7 @@ export const AdminQuotesPage = () => {
     setEditFeeMode('ex');
     setEditIncVatInput('');
     setEditFormData({
-      baseFee: quote.baseFee !== undefined ? quote.baseFee : 550,
+      baseFee: quote.baseFee !== undefined ? quote.baseFee : '',
       discount: quote.discount !== undefined ? quote.discount : 0,
       surveyType: quote.surveyType || 'RICS Level 2 Home Survey',
       property: quote.property || '',
@@ -773,8 +775,8 @@ export const AdminQuotesPage = () => {
   }, [formData.baseFee, formExtrasTotal, formData.discount]);
 
   const formVat20 = useMemo(() => {
-    return formSubtotalExVat * 0.2;
-  }, [formSubtotalExVat]);
+    return formSubtotalExVat * activeVatRate;
+  }, [formSubtotalExVat, activeVatRate]);
 
   const formTotalIncVat = useMemo(() => {
     return formSubtotalExVat + formVat20;
@@ -1555,7 +1557,7 @@ export const AdminQuotesPage = () => {
                   setFormIncVatInput(raw);
                   const parsedInc = Math.max(0, parseFloat(raw) || 0);
                   const disc = parseFloat(formData.discount) || 0;
-                  const netSub = parsedInc / 1.2;
+                  const netSub = activeVatRate > 0 ? parsedInc / (1 + activeVatRate) : parsedInc;
                   const computedBase = Math.max(0, +(netSub - formExtrasTotal + disc).toFixed(2));
                   setFormData((prev) => ({ ...prev, baseFee: computedBase }));
                 }}
@@ -1922,7 +1924,8 @@ export const AdminQuotesPage = () => {
                       setEditFeeMode('inc');
                       setEditIncVatInput(raw);
                       const parsedInc = Math.max(0, parseFloat(raw) || 0);
-                      const computedBase = Math.max(0, +(parsedInc / 1.2 + editDiscount).toFixed(2));
+                      const netSub = activeVatRate > 0 ? parsedInc / (1 + activeVatRate) : parsedInc;
+                      const computedBase = Math.max(0, +(netSub + editDiscount).toFixed(2));
                       setEditFormData({ ...editFormData, baseFee: computedBase });
                     }}
                     className="w-full pl-7 pr-3 py-2 bg-emerald-50/50 border border-emerald-200 rounded-xl font-bold font-mono text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:bg-white text-sm"
@@ -1965,7 +1968,7 @@ export const AdminQuotesPage = () => {
                 <span>£{editSubtotalExVat.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-slate-600">
-                <span>UK VAT @ 20%:</span>
+                <span>{activeVatRate > 0 ? 'UK VAT @ 20%:' : 'UK VAT (0%):'}</span>
                 <span>+£{editVat20.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-base font-black text-[#0B1F4D] pt-2 border-t border-slate-300">
