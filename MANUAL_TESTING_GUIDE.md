@@ -366,3 +366,17 @@ This file tracks manual testing steps for recent fixes and features.
    - Click submit and confirm signing is blocked with a validation error telling you which fields are required.
 3. **Verify Signing Succeeds When Completed:**
    - Fill all 6 fields (`Specific Property Concerns`, `Second Client Name`, `Correspondence Address`, `Purchase Price`, `Rightmove / Zoopla / Property Link`, and `Vendor / Estate Agent Details`), submit the signature, and confirm the Terms sign cleanly and the values appear in the generated signed Terms PDF.
+
+---
+
+## 23. Lead Delete Duplicate Request Race Condition (`P2025` Fix)
+
+### What Changed
+- **Single `DELETE` request in `AdminLeadsPage.jsx` (`frontend/src/pages/admin/AdminLeadsPage.jsx`):**
+  - Updated `handleDeleteLead` to call `await adminCrmAndLeadsApi.deleteLead(leadId)` once and then filter the deleted lead out via `setLeads(...)`, removing the duplicate unawaited `DELETE /crm-and-leads/:id` request previously fired by `useLeads().deleteLead(leadId)`.
+- **Safe concurrent delete (`backend/src/controllers/crmAndLeadsController.js`):**
+  - Replaced singular `prisma.lead.delete({ where: { id: ... } })` inside `prisma.$transaction` in `deleteLead` with `prisma.lead.deleteMany({ where: { id: ... } })` so concurrent delete attempts do not throw Prisma `P2025` (`Record to delete does not exist`).
+
+### Manual Test Steps
+1. Open **Admin → Leads** (`/admin/leads`), click **Delete** on a test lead, confirm deletion, and verify the success toast appears (`Lead Deleted`) with zero `Record to delete does not exist` error in the backend logs.
+2. Refresh the page and confirm the deleted lead remains gone.

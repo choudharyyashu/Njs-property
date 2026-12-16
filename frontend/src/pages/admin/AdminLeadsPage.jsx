@@ -619,7 +619,7 @@ const LeadTableRow = React.memo(({
 
 export const AdminLeadsPage = () => {
   const { addToast } = useToast();
-  const { leads, updateLeadStatus, addLead, deleteLead, setLeads } = useLeads();
+  const { leads, updateLeadStatus, addLead, setLeads } = useLeads();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -1279,11 +1279,22 @@ export const AdminLeadsPage = () => {
   const handleDeleteLead = async (leadId) => {
     if (window.confirm(`Are you sure you want to permanently delete lead ${leadId}?`)) {
       try {
-        // 1. Immediately delete from state
-        deleteLead(leadId);
-
-        // 2. Call backend API to delete from MySQL DB
+        // Call backend API once to delete from MySQL DB (avoid duplicate DELETE via useLeads().deleteLead)
         await adminCrmAndLeadsApi.deleteLead(leadId);
+
+        const isEmail = typeof leadId === 'string' && leadId.includes('@');
+        const cleanEmail = isEmail ? leadId.toLowerCase().trim() : '';
+        setLeads((prev) =>
+          prev.filter((l) => {
+            const lEmail = (l.customerEmail || l.clientEmail || '').toLowerCase().trim();
+            if (cleanEmail && lEmail === cleanEmail) return false;
+            return (
+              l.id !== leadId &&
+              String(l.dbId) !== String(leadId) &&
+              String(l.reference) !== String(leadId)
+            );
+          })
+        );
 
         // 4. Invalidate caches & metrics
         adminDashboardApi.invalidateCache();
