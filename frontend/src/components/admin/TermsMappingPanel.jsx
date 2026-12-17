@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Link2,
+  Pencil,
 } from 'lucide-react';
 import apiClient, { downloadProtectedFile } from '../../api/apiClient';
 import { useAuth } from '../../auth/AuthContext';
@@ -40,6 +41,8 @@ export const TermsMappingPanel = () => {
     title: '',
     items: [],
   });
+  const [editModal, setEditModal] = useState({ open: false, templateId: null, title: '', contentText: '', saving: false });
+  const editTextareaRef = useRef(null);
 
   const loadConfig = async () => {
     setLoading(true);
@@ -344,6 +347,24 @@ export const TermsMappingPanel = () => {
                         <Eye className="w-3.5 h-3.5 text-[#2563EB]" /> Preview
                       </button>
 
+                      {isOwner && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditModal({
+                              open: true,
+                              templateId: t.templateId,
+                              title: t.title,
+                              contentText: t.contentText || '',
+                              saving: false,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-blue-50 text-xs font-bold text-[#0B1F4D] cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-[#2563EB]" /> Edit Text
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => handleDownloadOriginal(t)}
@@ -459,6 +480,97 @@ export const TermsMappingPanel = () => {
               </div>
             </div>
           )}
+        </Modal>
+      )}
+
+      {editModal.open && (
+        <Modal
+          isOpen={editModal.open}
+          onClose={() => !editModal.saving && setEditModal({ open: false, templateId: null, title: '', contentText: '', saving: false })}
+          title={`Edit Terms Template: ${editModal.title}`}
+          maxWidth="max-w-4xl"
+        >
+          <div className="space-y-3 text-xs">
+            <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[#0B1F4D] flex flex-wrap items-center gap-1.5">
+              <span className="font-bold mr-1">Insert Merge Tag:</span>
+              {[
+                ['Client Name', '[[t|0|p:1|id:customer_name]]'],
+                ['Property Address', '[[t|1|p:1|id:property_address]]'],
+                ['Total Fee', '[[t|1|p:1|id:total_quote]]'],
+                ['Purchase Price', '[[t|1|p:1|id:purchase_price]]'],
+                ['Property Link', '[[t|1|p:1|id:property_link]]'],
+                ['Access / Agent', '[[t|1|p:1|id:access_details]]'],
+                ['Concerns', '[[t|1|p:1|id:survey_purpose]]'],
+              ].map(([label, tag]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    const el = editTextareaRef.current;
+                    if (!el) {
+                      setEditModal((p) => ({ ...p, contentText: `${p.contentText}${tag}` }));
+                      return;
+                    }
+                    const start = el.selectionStart ?? editModal.contentText.length;
+                    const end = el.selectionEnd ?? editModal.contentText.length;
+                    const nextText = `${editModal.contentText.slice(0, start)}${tag}${editModal.contentText.slice(end)}`;
+                    setEditModal((p) => ({ ...p, contentText: nextText }));
+                  }}
+                  className="px-2 py-0.5 rounded-md bg-white border border-blue-200 hover:bg-blue-100 font-semibold text-[11px] cursor-pointer"
+                >
+                  + {label}
+                </button>
+              ))}
+            </div>
+            <textarea
+              ref={editTextareaRef}
+              rows={18}
+              value={editModal.contentText}
+              onChange={(e) => setEditModal((p) => ({ ...p, contentText: e.target.value }))}
+              className="w-full p-3 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#0B1F4D]"
+            />
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={editModal.saving}
+                onClick={() => setEditModal({ open: false, templateId: null, title: '', contentText: '', saving: false })}
+                className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={editModal.saving || !editModal.contentText.trim()}
+                onClick={async () => {
+                  setEditModal((p) => ({ ...p, saving: true }));
+                  try {
+                    await apiClient.patch(`/terms-and-documents/templates/${editModal.templateId}/content`, {
+                      contentText: editModal.contentText,
+                      title: editModal.title,
+                    });
+                    addToast({
+                      type: 'success',
+                      title: 'Template Saved & Approved',
+                      message: `"${editModal.title}" updated in database. New Terms will use this exact wording.`,
+                    });
+                    setEditModal({ open: false, templateId: null, title: '', contentText: '', saving: false });
+                    await fetchTemplates();
+                  } catch (err) {
+                    addToast({
+                      type: 'error',
+                      title: 'Save Failed',
+                      message: err?.message || 'Could not save template changes.',
+                    });
+                    setEditModal((p) => ({ ...p, saving: false }));
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-blue-900 text-white font-black cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{editModal.saving ? 'Saving...' : 'Save & Approve Template'}</span>
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
     </div>
