@@ -2978,15 +2978,26 @@ export const CustomerInvoicesPage = () => {
           apiTracking?.currentStage === 'COMPLETE' ||
           (apiTracking?.currentStep || 0) >= 5;
 
+        const leadInfo = inv.job?.lead || {};
+        const isCompanyBilling =
+          String(leadInfo.clientType || '').toUpperCase() === 'COMPANY' &&
+          Boolean(leadInfo.clientCompanyName);
+        const billingAddress = isCompanyBilling
+          ? leadInfo.clientCompanyAddress || null
+          : [leadInfo.clientHomeAddress, leadInfo.clientHomePostcode].filter(Boolean).join(', ') || null;
+
         return {
           id: inv.id,
           invNo: inv.invoiceNumber || `INV-2026-${String(inv.id).padStart(3, '0')}`,
           jobRef: inv.job?.reference || (inv.jobId ? `JOB-2026-${inv.jobId}` : `INV-${inv.id}`),
-          property: inv.job?.propertyAddress || user?.address || 'Subject Property',
+          clientName: inv.clientName || inv.job?.clientName || user?.name || 'Customer',
+          companyName: isCompanyBilling ? leadInfo.clientCompanyName : null,
+          billingAddress,
+          property: inv.job?.propertyAddress || inv.job?.postcode || user?.address || 'Subject Property',
           service: inv.job?.serviceType || 'Homebuyer Survey – Level 2',
           date: inv.paidAt
             ? new Date(inv.paidAt).toLocaleDateString('en-GB')
-            : (inv.createdAt ? new Date(inv.createdAt).toLocaleDateString('en-GB') : '24/11/2026'),
+            : (inv.createdAt ? new Date(inv.createdAt).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB')),
           netAmount: net,
           vatAmount: vat,
           grossTotal: total,
@@ -2996,7 +3007,7 @@ export const CustomerInvoicesPage = () => {
           status: isPaid ? 'Paid' : inv.status === 'CLAIMED' ? 'Claimed' : 'Unpaid',
           isPaid,
           isClaimed: inv.status === 'CLAIMED',
-          transferReference: inv.bacsReference || inv.paymentReference || 'BACS-REF-PENDING',
+          transferReference: inv.bacsReference || inv.paymentReference || inv.invoiceNumber,
           bankDetails: inv.bankDetails || null,
           method: inv.paymentMethod || 'Direct Bank Transfer (BACS Faster Payments)',
         };
@@ -3067,33 +3078,30 @@ export const CustomerInvoicesPage = () => {
   const balanceDue = totalInvoiced - totalSettled;
 
   const handleDownloadInvoice = async (inv) => {
-    const relatedAgr = agreements.find(
-      (a) => a.jobNo === inv.jobRef || a.client === user?.name || a.signerEmail === user?.email
-    );
-    const signatureVal = relatedAgr?.signatureValue || null;
-    const signatureType = relatedAgr?.signatureType || (signatureVal?.startsWith('data:image') ? 'drawn' : 'typed');
-
     const { downloadInvoicePDF } = await import('../../utils/pdfGenerator');
     downloadInvoicePDF({
       invoiceNo: inv.invNo,
+      paymentReference: inv.transferReference || inv.invNo,
       jobNo: inv.jobRef,
-      clientName: user?.name || 'Customer',
+      clientName: inv.clientName || user?.name || 'Customer',
+      companyName: inv.companyName || null,
+      attnName: inv.companyName ? (inv.clientName || user?.name || null) : null,
+      billingAddress: inv.billingAddress || null,
       property: inv.property,
       surveyType: inv.service,
       invoiceDate: inv.date,
-      paymentDate: `${inv.date}, 11:20`,
-      paymentMethod: inv.status === 'Paid' ? inv.method : 'Pending Settlement',
       baseFee: inv.netAmount,
       vatAmount: inv.vatAmount,
       totalAmount: inv.grossTotal,
-      signatureValue: signatureVal,
-      signatureType: signatureType,
+      bankAccountName: inv.bankDetails?.accountName,
+      bankSortCode: inv.bankDetails?.sortCode,
+      bankAccountNumber: inv.bankDetails?.accountNumber,
     });
 
     addToast({
       type: 'success',
-      title: 'HMRC VAT Receipt Downloaded',
-      message: `Official invoice PDF ${inv.invNo} has been downloaded.`,
+      title: 'Invoice Downloaded',
+      message: `Invoice PDF ${inv.invNo} has been downloaded.`,
     });
   };
 
