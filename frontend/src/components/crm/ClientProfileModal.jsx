@@ -722,7 +722,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 }`}
             >
               <PhoneCall className={`w-4 h-4 ${activeTab === 'calls' ? 'text-[#2563EB]' : 'text-slate-400'}`} />
-              <span>Communication History</span>
+              <span>Notes &amp; Calls</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${activeTab === 'calls'
                   ? 'bg-blue-100 text-blue-700'
