@@ -1079,12 +1079,9 @@ export const AdminQuotesPage = () => {
               onClick={(e) => {
                 e.stopPropagation();
                 const targetJobId = row.jobId || row.dbJobId;
-                if (targetJobId) {
-                  navigate(`/admin/jobs/${targetJobId}`);
-                  return;
-                }
                 const params = new URLSearchParams();
                 if (row.clientEmail) params.set('email', row.clientEmail);
+                if (targetJobId) params.set('jobId', String(targetJobId));
                 if (row.leadId) params.set('leadId', String(row.leadId));
                 params.set('tab', 'overview');
                 navigate(`/admin/client-file?${params.toString()}`);
