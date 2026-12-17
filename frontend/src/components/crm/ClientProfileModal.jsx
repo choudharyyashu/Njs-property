@@ -345,7 +345,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
           : callForm.notes.trim(),
         durationMinutes: durationMins,
       });
-      await fetchClientFile();
+      clientFileCache.clear();
+      await fetchClientFile(true);
       triggerLiveRefresh();
     } catch {
       addCallLog(profileKey, {
@@ -388,7 +389,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
         title: noteForm.title.trim() || undefined,
         note: noteForm.body.trim(),
       });
-      await fetchClientFile();
+      clientFileCache.clear();
+      await fetchClientFile(true);
       triggerLiveRefresh();
       setNoteForm({ title: '', body: '' });
       setIsAddingNote(false);
@@ -421,7 +423,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
         severity: String(complaintForm.severity || 'MEDIUM').toUpperCase(),
         description: complaintForm.description.trim(),
       });
-      await fetchClientFile();
+      clientFileCache.clear();
+      await fetchClientFile(true);
       triggerLiveRefresh();
     } catch {
       addComplaint(profileKey, {
@@ -458,7 +461,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
     try {
       await adminCrmAndLeadsApi.resolveComplaint(complaintId, resolutionText.trim());
-      await fetchClientFile();
+      clientFileCache.clear();
+      await fetchClientFile(true);
       triggerLiveRefresh();
     } catch {
       updateComplaint(profileKey, complaintId, {
@@ -1168,7 +1172,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                                     setEditingCallId(null);
                                     setEditingCallText('');
                                     addToast({ type: 'success', title: 'Note Updated', message: 'Call note changes saved.' });
-                                    await fetchClientFile();
+                                    clientFileCache.clear();
+                                    await fetchClientFile(true);
                                   } catch (err) {
                                     addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to update note.' });
                                   } finally {
@@ -2331,7 +2336,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                               message: `Updated to ${nextSurveyType}.`,
                             });
                             setShowChangeSurveyType(false);
-                            await fetchClientFile();
+                            clientFileCache.clear();
+                            await fetchClientFile(true);
                             triggerLiveRefresh();
                           } catch (err) {
                             addToast({
@@ -2789,7 +2795,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   });
                   addToast({ type: 'success', title: 'Details Updated', message: 'Client, company, and additional client details saved.' });
                   setEditDetailsOpen(false);
-                  await fetchClientFile();
+                  clientFileCache.clear();
+                  await fetchClientFile(true);
                   triggerLiveRefresh();
                 } catch (err) {
                   addToast({
