@@ -122,6 +122,7 @@ export const NotificationDropdown = () => {
   const dropdownRef = useRef(null);
   const knownNotifIdsRef = useRef(new Set());
   const initializedUserRef = useRef(null);
+  const hasLoadedOnceRef = useRef(false);
 
   const isSurveyor = (user?.role || '').toLowerCase() === 'surveyor';
   const isCustomer = (user?.role || '').toLowerCase() === 'customer';
@@ -164,6 +165,7 @@ export const NotificationDropdown = () => {
     } catch (err) {
       console.warn('Could not load notifications from API:', err?.message || err);
     } finally {
+      hasLoadedOnceRef.current = true;
       if (!silent) setIsLoading(false);
     }
   }, [user?.role, user?.id, userEmail, cleanCurrentUserId, isCustomer, isDemo]);
@@ -519,9 +521,10 @@ export const NotificationDropdown = () => {
     if (!userKey) {
       knownNotifIdsRef.current = new Set();
       initializedUserRef.current = null;
+      hasLoadedOnceRef.current = false;
       return;
     }
-    if (isLoading) return;
+    if (isLoading || !hasLoadedOnceRef.current) return;
 
     if (initializedUserRef.current !== userKey) {
       const initialKeys = new Set();
@@ -551,14 +554,16 @@ export const NotificationDropdown = () => {
       }
     }
 
-    newUnread.slice(0, 3).forEach((item) => {
-      addToast({
-        type: 'info',
-        title: item.title || 'New Notification',
-        message: item.desc || 'You have a new update.',
-        duration: 5000,
+    if (!isCustomer) {
+      newUnread.slice(0, 1).forEach((item) => {
+        addToast({
+          type: 'info',
+          title: item.title || 'New Notification',
+          message: item.desc || 'You have a new update.',
+          duration: 4000,
+        });
       });
-    });
+    }
   }, [visibleNotifications, isLoading, user?.id, addToast]);
 
   return (
