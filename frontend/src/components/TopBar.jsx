@@ -34,7 +34,7 @@ const SYSTEM_PAGES = [
   { name: 'Messages & Client Inbox', path: '/admin/messages', keywords: ['message', 'messages', 'chat', 'inbox'], role: 'ADMIN' },
   { name: 'Reports & Analytics', path: '/admin/reports', keywords: ['report', 'reports', 'analytics', 'revenue'], role: 'ADMIN' },
   { name: 'Users & Permissions', path: '/admin/users', keywords: ['user', 'users', 'role', 'permission'], role: 'ADMIN' },
-  { name: 'My Profile', path: '/profile', keywords: ['profile', 'account', 'me', 'details'] },
+  { name: 'My Profile', path: '/profile', keywords: ['profile', 'account', 'my profile', 'details'] },
   { name: 'Surveyor Jobs Pipeline', path: '/surveyor/jobs', keywords: ['job', 'jobs', 'survey'], role: 'SURVEYOR' },
   { name: 'Inspection Calendar', path: '/surveyor/calendar', keywords: ['calendar', 'schedule'], role: 'SURVEYOR' },
   { name: 'Track My Survey', path: '/customer/track-survey', keywords: ['survey', 'track', 'status'], role: 'CUSTOMER' },
@@ -107,7 +107,10 @@ export const TopBar = ({ onToggleSidebar }) => {
       }
       return (
         p.name.toLowerCase().includes(cleanTerm) ||
-        p.keywords.some((k) => k.includes(cleanTerm) || cleanTerm.includes(k))
+        p.keywords.some((k) => {
+          if (k.includes(cleanTerm)) return true;
+          return new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(cleanTerm);
+        })
       );
     });
 
@@ -269,7 +272,18 @@ export const TopBar = ({ onToggleSidebar }) => {
     if (e.key === 'Escape') {
       setSearchDropdownOpen(false);
     } else if (e.key === 'Enter') {
-      if (searchResults?.pages?.length > 0) {
+      const r = searchResults?.results || {};
+      if (r.clients?.length > 0) {
+        handleSelectResult('client', r.clients[0]);
+      } else if (r.leads?.length > 0) {
+        handleSelectResult('lead', r.leads[0]);
+      } else if (r.jobs?.length > 0) {
+        handleSelectResult('job', r.jobs[0]);
+      } else if (r.quotes?.length > 0) {
+        handleSelectResult('quote', r.quotes[0]);
+      } else if (r.contacts?.length > 0) {
+        handleSelectResult('contact', r.contacts[0]);
+      } else if (searchResults?.pages?.length > 0) {
         handleSelectResult('page', searchResults.pages[0]);
       } else if (isAdminUser) {
         setSearchDropdownOpen(false);
