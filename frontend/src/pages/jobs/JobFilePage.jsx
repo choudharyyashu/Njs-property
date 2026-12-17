@@ -1549,6 +1549,64 @@ export const JobFilePage = () => {
                   ))}
                 </div>
               </div>
+
+              {/* Separated Client / Activity Notes & Call Logs */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-200">
+                <div className="space-y-3">
+                  {(() => {
+                    const clientNotes = (activityTimeline || []).filter((ev) => {
+                      const t = String(ev?.type || '').toUpperCase();
+                      const title = String(ev?.title || '').toLowerCase();
+                      return t === 'INTERNAL_NOTE' || t === 'NOTE_ADDED' || title.includes('note');
+                    });
+                    return (
+                      <>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                          Client / Private Notes ({clientNotes.length + (job.lead?.notes ? 1 : 0)})
+                        </h4>
+                        {job.lead?.notes && (
+                          <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
+                            <div className="text-xs text-slate-500 font-bold mb-1">Lead Note</div>
+                            <p className="text-sm text-slate-700 whitespace-pre-wrap">{job.lead.notes}</p>
+                          </div>
+                        )}
+                        {clientNotes.length === 0 && !job.lead?.notes ? (
+                          <p className="text-sm text-slate-400">No client/private notes yet.</p>
+                        ) : (
+                          clientNotes.map((ev) => (
+                            <div key={ev.id} className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
+                              <div className="text-xs text-slate-400 flex items-center justify-between gap-2 mb-1">
+                                <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
+                                <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
+                              </div>
+                              <p className="text-sm text-slate-700 whitespace-pre-wrap">{ev.summary || ev.description || ev.content || ''}</p>
+                            </div>
+                          ))
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+
+                <div className="space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Call Logs ({(job.callLogs || []).length})
+                  </h4>
+                  {(job.callLogs || []).length === 0 ? (
+                    <p className="text-sm text-slate-400">No call logs recorded yet.</p>
+                  ) : (
+                    (job.callLogs || []).map((c) => (
+                      <div key={c.id} className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/30">
+                        <div className="text-xs text-slate-400 flex items-center justify-between gap-2 mb-1">
+                          <span className="font-bold text-[#0B1F4D]">{c.direction || 'Call'} • {c.staffMember || c.loggedBy || 'Staff'}</span>
+                          <span>{c.callTime ? new Date(c.callTime).toLocaleString('en-GB') : ''}</span>
+                        </div>
+                        <p className="text-sm text-slate-700 whitespace-pre-wrap">{c.summary || c.notes || ''}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
@@ -1798,6 +1856,64 @@ export const JobFilePage = () => {
                       <p className="text-slate-700 mt-1">{cmp.description}</p>
                     </div>
                   ))}
+                </div>
+              </div>
+
+              {/* Separated Client / Activity Notes & Call Logs */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-200">
+                <div className="space-y-3">
+                  {(() => {
+                    const clientNotes = (activityTimeline || []).filter((ev) => {
+                      const t = String(ev?.type || '').toUpperCase();
+                      const title = String(ev?.title || '').toLowerCase();
+                      return t === 'INTERNAL_NOTE' || t === 'NOTE_ADDED' || title.includes('note');
+                    });
+                    return (
+                      <>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                          Client / Private Notes ({clientNotes.length + (job.lead?.notes ? 1 : 0)})
+                        </h4>
+                        {job.lead?.notes && (
+                          <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
+                            <div className="text-xs text-slate-500 font-bold mb-1">Lead Note</div>
+                            <p className="text-sm text-slate-700 whitespace-pre-wrap">{job.lead.notes}</p>
+                          </div>
+                        )}
+                        {clientNotes.length === 0 && !job.lead?.notes ? (
+                          <p className="text-sm text-slate-400">No client/private notes yet.</p>
+                        ) : (
+                          clientNotes.map((ev) => (
+                            <div key={ev.id} className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
+                              <div className="text-xs text-slate-400 flex items-center justify-between gap-2 mb-1">
+                                <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
+                                <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
+                              </div>
+                              <p className="text-sm text-slate-700 whitespace-pre-wrap">{ev.summary || ev.description || ev.content || ''}</p>
+                            </div>
+                          ))
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+
+                <div className="space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Call Logs ({(job.callLogs || []).length})
+                  </h4>
+                  {(job.callLogs || []).length === 0 ? (
+                    <p className="text-sm text-slate-400">No call logs recorded yet.</p>
+                  ) : (
+                    (job.callLogs || []).map((c) => (
+                      <div key={c.id} className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/30">
+                        <div className="text-xs text-slate-400 flex items-center justify-between gap-2 mb-1">
+                          <span className="font-bold text-[#0B1F4D]">{c.direction || 'Call'} • {c.staffMember || c.loggedBy || 'Staff'}</span>
+                          <span>{c.callTime ? new Date(c.callTime).toLocaleString('en-GB') : ''}</span>
+                        </div>
+                        <p className="text-sm text-slate-700 whitespace-pre-wrap">{c.summary || c.notes || ''}</p>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             </div>

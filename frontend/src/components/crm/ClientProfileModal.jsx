@@ -1215,6 +1215,47 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     ))}
                   </div>
                 )}
+
+                {/* Separated Admin / Private Notes Section */}
+                {(() => {
+                  const privateNotes = (apiTimeline || []).filter((ev) => {
+                    const t = String(ev?.type || '').toUpperCase();
+                    const title = String(ev?.title || '').toLowerCase();
+                    return t === 'INTERNAL_NOTE' || t === 'NOTE_ADDED' || title.includes('note');
+                  });
+                  return (
+                    <div className="bg-white p-5 rounded-2xl border border-amber-200/90 shadow-2xs space-y-3 mt-4">
+                      <div className="flex items-center justify-between border-b border-amber-100 pb-2">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-2">
+                          <FileText className="w-3.5 h-3.5 text-amber-600" />
+                          Admin / Private Notes ({privateNotes.length + (lead?.notes ? 1 : 0)})
+                        </h4>
+                        <span className="text-[11px] text-slate-500">Separated from Call Logs</span>
+                      </div>
+                      {lead?.notes && (
+                        <div className="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80 text-xs text-slate-700">
+                          <div className="font-bold text-[#0B1F4D] mb-1">Lead Note</div>
+                          <div className="whitespace-pre-wrap">{lead.notes}</div>
+                        </div>
+                      )}
+                      {privateNotes.length === 0 && !lead?.notes ? (
+                        <p className="text-xs text-slate-400">No private admin notes recorded yet.</p>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {privateNotes.map((ev) => (
+                            <div key={ev.id} className="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80 text-xs text-slate-700">
+                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 mb-1">
+                                <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
+                                <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
+                              </div>
+                              <div className="whitespace-pre-wrap">{ev.summary || ev.description || ev.content || ''}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             )
           }
@@ -1497,6 +1538,47 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     ))}
                   </div>
                 )}
+
+                {/* Separated Admin / Private Notes Section */}
+                {(() => {
+                  const privateNotes = (apiTimeline || []).filter((ev) => {
+                    const t = String(ev?.type || '').toUpperCase();
+                    const title = String(ev?.title || '').toLowerCase();
+                    return t === 'INTERNAL_NOTE' || t === 'NOTE_ADDED' || title.includes('note');
+                  });
+                  return (
+                    <div className="bg-white p-5 rounded-2xl border border-amber-200/90 shadow-2xs space-y-3 mt-4">
+                      <div className="flex items-center justify-between border-b border-amber-100 pb-2">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-2">
+                          <FileText className="w-3.5 h-3.5 text-amber-600" />
+                          Admin / Private Notes ({privateNotes.length + (lead?.notes ? 1 : 0)})
+                        </h4>
+                        <span className="text-[11px] text-slate-500">Separated from Call Logs</span>
+                      </div>
+                      {lead?.notes && (
+                        <div className="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80 text-xs text-slate-700">
+                          <div className="font-bold text-[#0B1F4D] mb-1">Lead Note</div>
+                          <div className="whitespace-pre-wrap">{lead.notes}</div>
+                        </div>
+                      )}
+                      {privateNotes.length === 0 && !lead?.notes ? (
+                        <p className="text-xs text-slate-400">No private admin notes recorded yet.</p>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {privateNotes.map((ev) => (
+                            <div key={ev.id} className="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80 text-xs text-slate-700">
+                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 mb-1">
+                                <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
+                                <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
+                              </div>
+                              <div className="whitespace-pre-wrap">{ev.summary || ev.description || ev.content || ''}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             )
           }
