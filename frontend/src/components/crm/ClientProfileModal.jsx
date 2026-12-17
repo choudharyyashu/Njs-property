@@ -31,6 +31,7 @@ import {
   Building2,
   FileCheck2,
   CalendarClock,
+  Upload,
 } from 'lucide-react';
 import { useClientProfiles } from '../../data/clientProfiles';
 import { useToast } from '../ToastContext';
@@ -86,6 +87,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '' });
   const [isSavingDetails, setIsSavingDetails] = useState(false);
   const [previewEmail, setPreviewEmail] = useState(null);
+  const [profileDocType, setProfileDocType] = useState('REPORT_DRAFT');
+  const [profileDocFile, setProfileDocFile] = useState(null);
+  const [profileDocVisible, setProfileDocVisible] = useState(false);
+  const [uploadingProfileDoc, setUploadingProfileDoc] = useState(false);
 
   // Keep activeTab in sync when initialTab changes on open
   React.useEffect(() => {
@@ -2467,6 +2472,91 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   </div>
                 )}
               </div>
+
+              {/* Upload Document directly on Client Profile */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const targetJobId = apiJobs[0]?.id || jobId || '';
+                  if (!profileDocFile) {
+                    addToast({ type: 'error', title: 'File Required', message: 'Please choose a file to upload.' });
+                    return;
+                  }
+                  setUploadingProfileDoc(true);
+                  try {
+                    const fd = new FormData();
+                    fd.append('file', profileDocFile);
+                    if (targetJobId) fd.append('jobId', String(targetJobId));
+                    fd.append('type', profileDocType);
+                    fd.append('visibleToCustomer', String(profileDocVisible));
+                    await api.post('/documents/upload', fd);
+                    setProfileDocFile(null);
+                    setProfileDocVisible(false);
+                    e.target.reset();
+                    addToast({ type: 'success', title: 'Uploaded', message: 'Document uploaded to client profile.' });
+                    clientFileCache.clear();
+                    await fetchClientFile(true);
+                    triggerLiveRefresh();
+                  } catch (err) {
+                    addToast({
+                      type: 'error',
+                      title: 'Upload Failed',
+                      message: err?.response?.data?.message || err?.message || 'Failed to upload document.',
+                    });
+                  } finally {
+                    setUploadingProfileDoc(false);
+                  }
+                }}
+                className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-wrap items-end gap-3"
+              >
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Document Type</label>
+                  <select
+                    value={profileDocType}
+                    onChange={(e) => setProfileDocType(e.target.value)}
+                    className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 font-semibold text-slate-800"
+                  >
+                    {[
+                      'REPORT_DRAFT',
+                      'REPORT_FINAL',
+                      'INVOICE',
+                      'RECEIPT',
+                      'CREDIT_NOTE',
+                      'SIGNED_TERMS',
+                      'SITE_PHOTO',
+                      'PAYMENT_PROOF',
+                      'MESSAGE_ATTACHMENT',
+                    ].map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex-1 min-w-[200px]">
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">File</label>
+                  <input
+                    type="file"
+                    onChange={(e) => setProfileDocFile(e.target.files?.[0] || null)}
+                    className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200"
+                  />
+                </div>
+                <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 pb-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={profileDocVisible}
+                    onChange={(e) => setProfileDocVisible(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  Visible to customer
+                </label>
+                <button
+                  type="submit"
+                  disabled={uploadingProfileDoc}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-blue-900 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{uploadingProfileDoc ? 'Uploading...' : 'Upload Document'}</span>
+                </button>
+              </form>
 
               {/* Uploaded Documents */}
               <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5">

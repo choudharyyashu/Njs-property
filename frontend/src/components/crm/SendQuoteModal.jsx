@@ -34,15 +34,15 @@ import { formatLeadReference } from '../../data/leads';
 
 // Standard recommended RICS guide fees (ex. VAT)
 const STANDARD_FEES = {
-  'RICS Level 2 Home Survey (Homebuyer)': 550,
+  'RICS Level 2 Home Survey': 550,
   'RICS Level 2 Home Survey (with Valuation)': 650,
   'RICS Level 3 Building Survey': 850,
   'RICS Level 3 Building Survey (with Valuation)': 950,
-  'Residential Red Book Valuation (Matrimonial/Tax/Probate)': 450,
+  'RICS Red Book Valuation': 450,
   'Damp Survey': 395,
   'Defect Inspection': 395,
   'New Build Snagging Report': 350,
-  'Part 35 Civil Procedure Expert Witness Report': 950,
+  'Expert Witness (CPR Part 35)': 950,
 };
 
 export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
@@ -67,7 +67,7 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
       return 'RICS Level 2 Home Survey (with Valuation)';
     }
     if (raw.includes('valuation') || raw.includes('red book')) {
-      return 'Residential Red Book Valuation (Matrimonial/Tax/Probate)';
+      return 'RICS Red Book Valuation';
     }
     if (raw.includes('snag')) {
       return 'New Build Snagging Report';
@@ -79,9 +79,9 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
       return 'Defect Inspection';
     }
     if (raw.includes('expert') || raw.includes('witness')) {
-      return 'Part 35 Civil Procedure Expert Witness Report';
+      return 'Expert Witness (CPR Part 35)';
     }
-    return 'RICS Level 2 Home Survey (Homebuyer)';
+    return 'RICS Level 2 Home Survey';
   };
 
   // Helper to extract numeric fee from lead if already set (never treat property estimatedValue as survey fee)
@@ -486,32 +486,32 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
                   onChange={handleSurveyTypeChange}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-900 text-xs focus:ring-2 focus:ring-[#0B1F4D]/20 focus:outline-none cursor-pointer"
                 >
-                  <option value="RICS Level 2 Home Survey (Homebuyer)">
-                    RICS Level 2 Home Survey (Homebuyer) &mdash; Standard (£550 guide)
+                  <option value="RICS Level 2 Home Survey">
+                    RICS Level 2 Home Survey (£550 guide)
                   </option>
                   <option value="RICS Level 2 Home Survey (with Valuation)">
-                    RICS Level 2 Home Survey (with RICS Valuation) &mdash; Combined (£650 guide)
+                    RICS Level 2 Home Survey (with Valuation) (£650 guide)
                   </option>
                   <option value="RICS Level 3 Building Survey">
-                    RICS Level 3 Building Survey &mdash; Comprehensive (£850 guide)
+                    RICS Level 3 Building Survey (£850 guide)
                   </option>
                   <option value="RICS Level 3 Building Survey (with Valuation)">
-                    RICS Level 3 Building Survey (with RICS Valuation) &mdash; Combined (£950 guide)
+                    RICS Level 3 Building Survey (with Valuation) (£950 guide)
                   </option>
-                  <option value="Residential Red Book Valuation (Matrimonial/Tax/Probate)">
-                    Residential Red Book Valuation (Matrimonial / Tax / Probate) &mdash; (£450 guide)
+                  <option value="RICS Red Book Valuation">
+                    RICS Red Book Valuation (£450 guide)
                   </option>
                   <option value="Damp Survey">
-                    Damp Survey &mdash; Specialist Moisture Diagnostics (£395 guide)
+                    Damp Survey (£395 guide)
                   </option>
                   <option value="Defect Inspection">
-                    Defect Inspection &mdash; Specific Building Defect (£395 guide)
+                    Defect Inspection (£395 guide)
                   </option>
                   <option value="New Build Snagging Report">
-                    New Build Snagging Report &mdash; (£350 guide)
+                    New Build Snagging Report (£350 guide)
                   </option>
-                  <option value="Part 35 Civil Procedure Expert Witness Report">
-                    Part 35 Civil Procedure Expert Witness Report &mdash; (£950 guide)
+                  <option value="Expert Witness (CPR Part 35)">
+                    Expert Witness (CPR Part 35) (£950 guide)
                   </option>
                 </select>
               </div>
