@@ -272,6 +272,13 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     estateAgentName: apiClient?.estateAgentName || primaryJob?.estateAgentName || lead?.estateAgentName || '',
     estateAgentPhone: apiClient?.estateAgentPhone || primaryJob?.estateAgentPhone || lead?.estateAgentPhone || '',
     estateAgentEmail: apiClient?.estateAgentEmail || primaryJob?.estateAgentEmail || lead?.estateAgentEmail || '',
+    accessNotes:
+      apiClient?.accessNotes ||
+      apiClient?.accessInstructions ||
+      primaryJob?.accessInstructions ||
+      primaryJob?.keyCollectionDetails ||
+      primaryJob?.clientAccessNote ||
+      '',
     totalSpent:
       totalSettledAmount !== null
         ? formatQuoteMoney(totalSettledAmount)
@@ -613,6 +620,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         estateAgentName: client.estateAgentName || '',
                         estateAgentPhone: client.estateAgentPhone || '',
                         estateAgentEmail: client.estateAgentEmail || '',
+                        accessNotes: client.accessNotes || '',
                         additionalClients: Array.isArray(client.additionalClients) ? client.additionalClients : [],
                       });
                       setEditDetailsOpen(true);
@@ -1510,7 +1518,12 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
               const latestQuoteTotal = latestQuote?.totalAmount ?? null;
               const primarySurveyType = primaryJob?.serviceType || primaryLead?.serviceType || primaryLead?.enquiry || latestQuote?.serviceType || 'Survey Instruction';
               const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB') : '—');
-              const latestNoteText = primaryJob?.accessNotes || calls[0]?.notes || 'No booking notes recorded yet.';
+              const latestNoteText =
+                primaryJob?.accessInstructions ||
+                primaryJob?.keyCollectionDetails ||
+                primaryJob?.accessNotes ||
+                calls[0]?.notes ||
+                'No booking notes recorded yet.';
               return (
                 <div className="space-y-4">
                   {/* SurveyBooker-style Top Summary Banner */}
@@ -1689,6 +1702,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                               estateAgentName: client.estateAgentName || '',
                               estateAgentPhone: client.estateAgentPhone || '',
                               estateAgentEmail: client.estateAgentEmail || '',
+                              accessNotes: client.accessNotes || '',
                               additionalClients: Array.isArray(apiClient?.additionalClients) ? apiClient.additionalClients : [],
                             });
                             setEditDetailsOpen(true);
@@ -1832,6 +1846,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             estateAgentName: client.estateAgentName || '',
                             estateAgentPhone: client.estateAgentPhone || '',
                             estateAgentEmail: client.estateAgentEmail || '',
+                            accessNotes: client.accessNotes || '',
                             additionalClients: Array.isArray(apiClient?.additionalClients) ? apiClient.additionalClients : [],
                           });
                           setEditDetailsOpen(true);
@@ -1860,6 +1875,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         <div><span className="text-slate-500">Name:</span> <strong>{client.estateAgentName || '—'}</strong></div>
                         <div><span className="text-slate-500">Number:</span> <strong>{client.estateAgentPhone || '—'}</strong></div>
                         <div><span className="text-slate-500">Email:</span> <strong>{client.estateAgentEmail || '—'}</strong></div>
+                        <div>
+                          <span className="text-slate-500">Access Notes:</span>{' '}
+                          <strong className="whitespace-pre-wrap">{client.accessNotes || '—'}</strong>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2586,6 +2605,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     estateAgentName: editForm.estateAgentName || '',
                     estateAgentPhone: editForm.estateAgentPhone || '',
                     estateAgentEmail: editForm.estateAgentEmail || '',
+                    accessNotes: editForm.accessNotes || '',
                     additionalClients: (editForm.additionalClients || []).filter((a) => a?.name?.trim()),
                     leadId: lead?.dbId || lead?.id || undefined,
                     jobId: jobId || undefined,
@@ -2787,6 +2807,16 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Access Notes / Key Safe Instructions</label>
+                  <textarea
+                    rows={3}
+                    value={editForm.accessNotes || ''}
+                    onChange={(e) => setEditForm((p) => ({ ...p, accessNotes: e.target.value }))}
+                    placeholder="e.g. Immediately to the left of the front door is a shed and on the inside of that door is the key safe. The code is 5383."
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
                 </div>
               </div>
 

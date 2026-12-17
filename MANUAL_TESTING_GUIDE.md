@@ -414,3 +414,43 @@ This file tracks manual testing steps for recent fixes and features.
 1. Open Admin Portal in two separate browsers (or normal Chrome + Incognito).
 2. In Chrome, go to **Admin Settings / Security** and click **Sign Out Other Sessions**.
 3. Confirm your current Chrome session stays logged in across subsequent page loads/API requests, while the other browser/Incognito session is signed out on its next request.
+
+---
+
+## 26. Invoice Template Redesign for Every Survey
+
+### What Changed
+- **Navy Brand Logo (`frontend/src/utils/njsLogoBase64.js`):**
+  - Exported `NJS_NAVY_LOGO_BASE64` (from `frontend/public/images/njs-logo.png`, resized cleanly to `440x257`) for white-background invoice headers.
+- **Invoice PDF Template (`frontend/src/utils/pdfGenerator.js`):**
+  - Redesigned `downloadInvoicePDF` to match the client's reference invoice layout dynamically for every survey type:
+    - Top-left navy NJS Property Group logo with `Belmont House, Belmont Road, Uxbridge, UB8 1HE` and `0333 305 2777 | info@njspropertygroup.com`; top-right `INVOICE` heading.
+    - Two-column `BILL TO` (client/company name, optional `Attn:`, billing address lines) and `INVOICE DETAILS` (payment/invoice reference and long UK date e.g. `16 December 2026`).
+    - `PROPERTY` section with the subject property/postcode.
+    - Dark navy `DESCRIPTION | AMOUNT` table displaying the booked survey type and `"Site inspection and survey report"`, right-aligned `Subtotal`, `VAT (20%)`, and shaded `TOTAL DUE` box.
+    - `PAYMENT BY BANK TRANSFER` section (`Account name`, `Sort code`, `Account number`, `"Please quote <ref> as your payment reference."`) and `NJS Property Group Ltd` footer.
+- **Backend & Caller Data Wiring (`quotationsAndPaymentsController.js`, `customerInvoicesAndPaymentsController.js`, `dto.js`, `AdminQuotesPage.jsx`, `CustomerModules.jsx`, `RecordBacsPaymentModal.jsx`, `JobDetailsPage.jsx`):**
+  - Passed real `bacsReference`, `bankDetails`, company/billing address, and survey/property/fee data to `downloadInvoicePDF`.
+
+### Manual Test Steps
+1. **Customer Portal Invoice Download:**
+   - Log in as a Customer, open **Invoices & Payments** (`/customer/invoices-and-payments`), click **Download PDF** on a survey invoice, and verify the downloaded PDF matches the reference layout (navy logo on white background, `INVOICE`, `BILL TO`, `INVOICE DETAILS`, `PROPERTY`, `DESCRIPTION | AMOUNT` for that survey, `Subtotal`, `VAT (20%)`, `TOTAL DUE`, `PAYMENT BY BANK TRANSFER`, and `NJS Property Group Ltd` footer).
+2. **Admin Portal Invoice Download:**
+   - Log in as Admin, open **Admin → Quotations & Payments** (`/admin/quotes`), download an invoice/receipt PDF, and confirm all sections and amounts match the selected survey and company/client details.
+
+---
+
+## 27. Client Profile Access Notes / Key Safe Instructions
+
+### What Changed
+- **Backend (`backend/src/controllers/crmAndLeadsController.js`):**
+  - Updated `getClientFile` to return `client.accessNotes` from `Job.accessInstructions` / `keyCollectionDetails` / `clientAccessNote` (or `LeadSourceData.rawPayload.accessNotes` for lead-only clients).
+  - Updated `updateClientDetails` to accept `accessNotes` / `accessInstructions` and persist it onto `Job.accessInstructions` (and `LeadSourceData.rawPayload.accessNotes` on linked leads).
+- **Frontend (`frontend/src/components/crm/ClientProfileModal.jsx`):**
+  - Added an **Access Notes / Key Safe Instructions** textarea inside the **Edit Client, Company & Additional Clients** modal (`Edit property / Agent`).
+  - Displayed **Access Notes** inside the **Access / Estate Agent** section on the Client Profile view.
+
+### Manual Test Steps
+1. Open any Client Profile in Admin Portal, click **Edit property / Agent** (under **Property details**).
+2. Under **Estate Agent / Agency Details**, enter access/key safe instructions in **Access Notes / Key Safe Instructions** (for example: `"Immediately to the left of the front door is a shed and on the inside of that door is the key safe. The code is 5383."`) and click **Save Details**.
+3. Confirm the **Access Notes** appear under **Access / Estate Agent:** on the Client Profile, and persist after closing and reopening the Client Profile (and on refresh).

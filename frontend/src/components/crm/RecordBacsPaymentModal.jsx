@@ -44,18 +44,26 @@ export const RecordBacsPaymentModal = ({
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // 1. Generate real HMRC VAT Invoice PDF
+    // 1. Generate Invoice PDF
     const { downloadInvoicePDF } = await import('../../utils/pdfGenerator');
     downloadInvoicePDF({
       invoiceNo: invoiceNo,
+      paymentReference: record?.bacsReference || reference || invoiceNo,
       date: date,
       clientName: clientName,
+      companyName: record?.clientCompanyName || null,
+      attnName: record?.clientCompanyName ? clientName : null,
+      billingAddress: record?.billingAddress || null,
       property: property,
       surveyType: record?.surveyType || 'RICS Level 2 Home Survey',
       baseFee: baseFee,
       vatAmount: vatAmount,
       totalAmount: totalAmount,
-      paymentMethod: `BACS Faster Payments (${reference})`,
+      extras: record?.extras || [],
+      discount: record?.discount || 0,
+      bankAccountName: record?.bankDetails?.accountName,
+      bankSortCode: record?.bankDetails?.sortCode,
+      bankAccountNumber: record?.bankDetails?.accountNumber,
     });
 
     // 2. Call parent callback

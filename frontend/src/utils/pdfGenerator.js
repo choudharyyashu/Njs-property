@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { NJS_LOGO_BASE64 } from './njsLogoBase64';
+import { NJS_LOGO_BASE64, NJS_NAVY_LOGO_BASE64 } from './njsLogoBase64';
 import { siteConfig } from '../config/siteConfig';
 
 /**
@@ -504,311 +504,314 @@ export const downloadTermsPDF = ({
   return true;
 };
 
+const formatInvoiceLongDate = (raw) => {
+  const formatDate = (d) =>
+    d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  if (!raw) return formatDate(new Date());
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) return formatDate(raw);
+  const str = String(raw).trim();
+  const ukMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (ukMatch) {
+    const dd = parseInt(ukMatch[1], 10);
+    const mm = parseInt(ukMatch[2], 10);
+    const yyyy = parseInt(ukMatch[3], 10);
+    const parsed = new Date(Date.UTC(yyyy, mm - 1, dd));
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+    }
+  }
+  const iso = new Date(str);
+  if (!Number.isNaN(iso.getTime())) return formatDate(iso);
+  return str;
+};
+
+const formatInvoiceCurrency = (amount) => {
+  const num = Number(amount) || 0;
+  const absFormatted = Math.abs(num).toLocaleString('en-GB', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return num < 0 ? `-£${absFormatted}` : `£${absFormatted}`;
+};
+
 /**
- * 2. Generate & Download Official VAT Invoice PDF
+ * 2. Generate & Download Invoice PDF (Clean White NJS Layout)
  */
 export const downloadInvoicePDF = ({
   invoiceNo = 'INV-2026-9042',
+  paymentReference = null,
+  bacsReference = null,
   jobNo = 'JOB-2026-080',
-  clientName = 'Emma Watson',
-  property = '14 Mayfair Gate, London W1K 2PB',
+  clientName = '',
+  companyName = null,
+  attnName = null,
+  billingAddress = null,
+  property = 'Subject Property',
   surveyType = 'RICS Level 2 Home Survey',
   invoiceDate = null,
   date = null,
-  paymentDate = null,
-  paymentMethod = 'Direct Bank Transfer (BACS Faster Payments)',
-  baseFee = 770.0,
+  baseFee = 0,
   vatAmount = null,
   totalAmount = null,
   extras = [],
   discount = 0.0,
   vatRate = 0.2, // 20%
-  signatureValue = null,
-  signatureType = 'typed',
   bankAccountName = 'NJS PROPERTY GROUP LTD',
-  bankSortCode = null,
-  bankAccountNumber = null,
+  bankSortCode = '23-05-80',
+  bankAccountNumber = '46452283',
 }) => {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const leftX = 18;
+  const rightX = 192;
+  const contentW = rightX - leftX; // 174mm
 
-  const effectiveInvoiceDate = invoiceDate || date || new Date().toLocaleDateString('en-GB');
-  const effectivePaymentDate = paymentDate || `${effectiveInvoiceDate}, 11:20`;
-  const isPaid = !paymentMethod?.toLowerCase().includes('pending') && !paymentMethod?.toLowerCase().includes('unpaid');
+  const effectiveInvoiceDate = formatInvoiceLongDate(invoiceDate || date);
+  const displayRef = paymentReference || bacsReference || invoiceNo || jobNo;
 
-  drawNJSHeader(
-    doc,
-    'VAT INVOICE & RECEIPT',
-    `Invoice No: ${invoiceNo} • Status: ${isPaid ? 'PAID' : 'PAYMENT DUE'}`
-  );
+  // 1. White Header: Navy NJS Logo (top-left) + INVOICE title (top-right)
+  const logoW = 46;
+  const logoH = logoW * (257 / 440); // ~26.87mm
+  try {
+    if (NJS_NAVY_LOGO_BASE64) {
+      doc.addImage(NJS_NAVY_LOGO_BASE64, 'PNG', leftX, 13, logoW, logoH);
+    }
+  } catch (err) {
+    console.warn('Navy invoice logo render fallback:', err);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(11, 31, 77);
+    doc.text('NJS PROPERTY GROUP', leftX, 24);
+  }
 
-  // Invoice Meta
-  const metaBoxH = 34;
-  doc.setFillColor(248, 250, 252);
-  doc.rect(15, 50, 180, metaBoxH, 'F');
-  doc.setDrawColor(226, 232, 240);
-  doc.rect(15, 50, 180, metaBoxH, 'S');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(22);
+  doc.setTextColor(11, 31, 77);
+  doc.text('INVOICE', rightX, 24, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
-  doc.text('Billed To:', 20, 57);
+  doc.text('Belmont House, Belmont Road, Uxbridge, UB8 1HE', leftX, 45);
+  doc.text('0333 305 2777  |  info@njspropertygroup.com', leftX, 50);
+
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.35);
+  doc.line(leftX, 56, rightX, 56);
+
+  // 2. BILL TO (left) & INVOICE DETAILS (right)
+  let billY = 66;
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  doc.text(clientName, 42, 57);
-  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
-  const invProp = doc.splitTextToSize(property || 'Property address', 68);
-  doc.text(invProp, 42, 63);
+  doc.text('BILL TO', leftX, billY);
 
-  // Right column meta labels & values
-  doc.setTextColor(71, 85, 105);
-  doc.text('Invoice Date:', 116, 57);
+  billY += 5.5;
+  const primaryBillName = (companyName || clientName || 'Valued Client').trim();
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(effectiveInvoiceDate, 146, 57);
+  const nameLines = doc.splitTextToSize(primaryBillName, 96);
+  doc.text(nameLines, leftX, billY);
+  billY += nameLines.length * 5;
 
   doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
   doc.setTextColor(71, 85, 105);
-  doc.text('VAT Reg No:', 116, 63);
+  const resolvedAttn = (attnName || (companyName && clientName ? clientName : '') || '').trim();
+  if (resolvedAttn && resolvedAttn.toLowerCase() !== primaryBillName.toLowerCase()) {
+    doc.text(`Attn: ${resolvedAttn}`, leftX, billY);
+    billY += 4.8;
+  }
+
+  if (billingAddress) {
+    const rawAddrLines = Array.isArray(billingAddress)
+      ? billingAddress
+      : String(billingAddress)
+          .split(/\r?\n|,\s*/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+    rawAddrLines.forEach((line) => {
+      const wrapped = doc.splitTextToSize(line, 96);
+      doc.text(wrapped, leftX, billY);
+      billY += wrapped.length * 4.6;
+    });
+  }
+
+  let detailsY = 66;
+  const detailsX = 128;
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('INVOICE DETAILS', detailsX, detailsY);
+
+  detailsY += 5.5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('GB 384 9281 92', 146, 63);
+  doc.text(String(displayRef), detailsX, detailsY);
 
+  detailsY += 5;
   doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
   doc.setTextColor(71, 85, 105);
-  doc.text('Instruction Ref:', 116, 69);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(11, 31, 77);
-  doc.text(jobNo, 146, 69);
+  doc.text(effectiveInvoiceDate, detailsX, detailsY);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(71, 85, 105);
-  doc.text('Payment Method:', 116, 75);
+  // 3. PROPERTY
+  let curY = Math.max(billY, detailsY) + 8;
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(isPaid ? 22 : 180, isPaid ? 101 : 83, isPaid ? 52 : 9);
-  const pmLines = doc.splitTextToSize(paymentMethod || (isPaid ? 'BACS Faster Payments' : 'Pending Settlement'), 46);
-  doc.text(pmLines, 146, 75);
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('PROPERTY', leftX, curY);
 
-  // Line Items Table Header
-  const tableTopY = 90;
+  curY += 5.5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  const propLines = doc.splitTextToSize(property || 'Subject Property', contentW);
+  doc.text(propLines, leftX, curY);
+  curY += propLines.length * 5 + 6;
+
+  // 4. DESCRIPTION / AMOUNT Table
   doc.setFillColor(11, 31, 77);
-  doc.rect(15, tableTopY, 180, 8, 'F');
+  doc.rect(leftX, curY, contentW, 9.5, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(255, 255, 255);
-  doc.text('Description & Scope of Service', 20, tableTopY + 5.5);
-  doc.text('Rate', 130, tableTopY + 5.5);
-  doc.text('VAT (20%)', 158, tableTopY + 5.5);
-  doc.text('Amount (£)', 190, tableTopY + 5.5, { align: 'right' });
+  doc.text('DESCRIPTION', leftX + 4, curY + 6.2);
+  doc.text('AMOUNT', rightX - 4, curY + 6.2, { align: 'right' });
+  curY += 9.5;
 
-  // Calculate clean subtotal, VAT and total
-  const subtotal = totalAmount !== null
-    ? totalAmount / (1 + vatRate)
-    : (baseFee || 770.0) + (extras || []).reduce((sum, e) => sum + (e.amount || 0), 0) - (discount || 0);
-  const vatTotal = vatAmount !== null ? vatAmount : subtotal * vatRate;
-  const total = totalAmount !== null ? totalAmount : subtotal + vatTotal;
+  const hasExtras = Array.isArray(extras) && extras.length > 0;
+  const hasDiscount = Number(discount) > 0;
+  const parsedBase = Number(baseFee) || 0;
+  const parsedTotal = totalAmount !== null && totalAmount !== undefined ? Number(totalAmount) : null;
+  const parsedVat = vatAmount !== null && vatAmount !== undefined ? Number(vatAmount) : null;
 
-  // Prepare line items
+  let subtotal = 0;
+  if (hasExtras || hasDiscount) {
+    const extrasSum = (extras || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    const inferredBase = parsedBase > 0 ? parsedBase : (parsedTotal !== null ? Math.max(0, parsedTotal / (1 + vatRate) - extrasSum + (Number(discount) || 0)) : 0);
+    subtotal = inferredBase + extrasSum - (Number(discount) || 0);
+  } else {
+    subtotal = parsedBase > 0 ? parsedBase : (parsedTotal !== null ? parsedTotal / (1 + vatRate) : 0);
+  }
+  const vatTotal = parsedVat !== null ? parsedVat : Math.round(subtotal * vatRate * 100) / 100;
+  const total = parsedTotal !== null ? parsedTotal : subtotal + vatTotal;
+  const effectiveVatPct = subtotal > 0 && vatTotal > 0 ? Math.round((vatTotal / subtotal) * 100) : Math.round(vatRate * 100);
+
   const items = [];
-  if (extras && extras.length > 0) {
+  if (hasExtras) {
     items.push({
-      title: surveyType,
-      subtitle: 'Physical On-Site Inspection & Comprehensive RICS Report',
-      rate: 'Standard',
-      amount: baseFee
+      title: surveyType || 'Property Survey',
+      subtitle: 'Site inspection and survey report',
+      amount: parsedBase > 0 ? parsedBase : subtotal,
     });
     extras.forEach((ex) => {
       items.push({
-        title: ex.name,
-        subtitle: 'Optional Add-on Service',
-        rate: 'Add-on',
-        amount: ex.amount
+        title: ex.name || 'Additional Service',
+        subtitle: 'Additional survey item',
+        amount: Number(ex.amount) || 0,
       });
     });
   } else {
     items.push({
-      title: surveyType,
-      subtitle: 'Physical On-Site Inspection & Comprehensive RICS Report',
-      rate: 'Standard',
-      amount: subtotal
+      title: surveyType || 'Property Survey',
+      subtitle: 'Site inspection and survey report',
+      amount: subtotal,
     });
   }
-  if (discount > 0) {
+  if (hasDiscount) {
     items.push({
-      title: 'Promotional Welcome Discount',
-      subtitle: 'Applied at invoice checkout',
-      rate: 'Discount',
-      amount: -discount
+      title: 'Promotional Discount',
+      subtitle: 'Applied to instruction fee',
+      amount: -Number(discount),
     });
   }
 
-  // Render Rows
-  let curY = tableTopY + 8;
-  items.forEach((item, idx) => {
-    const rowH = 13;
-    if (idx % 2 === 1) {
-      doc.setFillColor(248, 250, 252);
-      doc.rect(15, curY, 180, rowH, 'F');
-    }
-    doc.setDrawColor(241, 245, 249);
-    doc.line(15, curY + rowH, 195, curY + rowH);
-
-    // Primary Service Title (Bold)
+  items.forEach((item) => {
+    const rowTop = curY;
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
+    doc.setFontSize(10.5);
     doc.setTextColor(15, 23, 42);
-    const titleLines = doc.splitTextToSize(item.title, 105);
-    doc.text(titleLines[0], 20, curY + 5);
+    const titleLines = doc.splitTextToSize(String(item.title), 124);
+    doc.text(titleLines, leftX + 4, rowTop + 7.5);
 
-    // Subtitle / Scope (Normal, Slate)
+    doc.text(formatInvoiceCurrency(item.amount), rightX - 4, rowTop + 7.5, { align: 'right' });
+
+    const subY = rowTop + 7.5 + titleLines.length * 4.8;
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
+    doc.setFontSize(8.5);
     doc.setTextColor(100, 116, 139);
-    const subLines = doc.splitTextToSize(item.subtitle, 105);
-    doc.text(subLines[0], 20, curY + 9.5);
+    doc.text(String(item.subtitle), leftX + 4, subY);
 
-    // Rate
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(71, 85, 105);
-    doc.text(item.rate, 130, curY + 6.5);
-
-    // VAT
-    const itemVat = item.amount >= 0 ? (item.amount * vatRate).toFixed(2) : '0.00';
-    doc.text(`£${itemVat}`, 158, curY + 6.5);
-
-    // Amount Net
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`£${item.amount.toFixed(2)}`, 190, curY + 6.5, { align: 'right' });
-
-    curY += rowH;
+    const rowBottom = subY + 5.5;
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.35);
+    doc.line(leftX, rowBottom, rightX, rowBottom);
+    curY = rowBottom;
   });
 
-  // Totals Box
-  curY += 5;
-  doc.setDrawColor(226, 232, 240);
-  doc.line(120, curY, 195, curY);
-  curY += 5;
+  // 5. Subtotal / VAT / TOTAL DUE
+  curY += 9;
+  const totalsLabelX = 119;
 
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  doc.text('Subtotal', totalsLabelX, curY);
+  doc.setTextColor(15, 23, 42);
+  doc.text(formatInvoiceCurrency(subtotal), rightX - 4, curY, { align: 'right' });
+
+  curY += 6.5;
+  doc.setTextColor(71, 85, 105);
+  doc.text(`VAT (${effectiveVatPct}%)`, totalsLabelX, curY);
+  doc.setTextColor(15, 23, 42);
+  doc.text(formatInvoiceCurrency(vatTotal), rightX - 4, curY, { align: 'right' });
+
+  curY += 5.5;
+  doc.setFillColor(241, 245, 249);
+  doc.rect(114, curY, rightX - 114, 11, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(11, 31, 77);
+  doc.text('TOTAL DUE', totalsLabelX, curY + 7);
+  doc.setFontSize(12);
+  doc.text(formatInvoiceCurrency(total), rightX - 4, curY + 7.2, { align: 'right' });
+
+  // 6. PAYMENT BY BANK TRANSFER
+  curY += 24;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('PAYMENT BY BANK TRANSFER', leftX, curY);
+
+  curY += 6;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(51, 65, 85);
+  doc.text(`Account name: ${bankAccountName || 'NJS PROPERTY GROUP LTD'}`, leftX, curY);
+  curY += 5.5;
+  doc.text(`Sort code: ${bankSortCode || '23-05-80'}`, leftX, curY);
+  curY += 5.5;
+  doc.text(`Account number: ${bankAccountNumber || '46452283'}`, leftX, curY);
+  curY += 7.5;
+  doc.text(`Please quote ${displayRef} as your payment reference.`, leftX, curY);
+
+  // 7. Footer
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.35);
+  doc.line(leftX, 276, rightX, 276);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
-  doc.text('Subtotal (Net ex. VAT):', 125, curY);
-  doc.text(`£${subtotal.toFixed(2)}`, 190, curY, { align: 'right' });
+  doc.text('NJS Property Group Ltd', leftX, 282);
 
-  curY += 6;
-  doc.text('UK VAT @ 20%:', 125, curY);
-  doc.text(`£${vatTotal.toFixed(2)}`, 190, curY, { align: 'right' });
-
-  curY += 7;
-  doc.setFillColor(11, 31, 77);
-  doc.rect(120, curY - 4, 75, 9, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(255, 255, 255);
-  doc.text(isPaid ? 'Total Settled:' : 'Total Amount Due:', 125, curY + 2);
-  doc.text(`£${total.toFixed(2)}`, 190, curY + 2, { align: 'right' });
-
-  // Paid Stamp / Settlement Advice
-  curY += 15;
-  const stampBoxW = 110;
-  if (isPaid) {
-    const settledLines = doc.splitTextToSize(`Settled via ${paymentMethod} on ${effectivePaymentDate}`, stampBoxW - 12);
-    const stampBoxH = Math.max(24, 18 + settledLines.length * 4);
-
-    doc.setDrawColor(22, 163, 74);
-    doc.setLineWidth(0.8);
-    doc.setFillColor(240, 253, 244);
-    doc.roundedRect(15, curY, stampBoxW, stampBoxH, 2, 2, 'FD');
-
-    // Vector checkmark circle badge (clean geometric checkmark)
-    doc.setFillColor(22, 163, 74);
-    doc.circle(22.5, curY + 6.5, 3.2, 'F');
-    doc.setDrawColor(255, 255, 255);
-    doc.setLineWidth(0.65);
-    doc.line(21.2, curY + 6.5, 22.3, curY + 7.8);
-    doc.line(22.3, curY + 7.8, 24.3, curY + 5.3);
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(22, 163, 74);
-    doc.text('PAID IN FULL — OFFICIAL VAT RECEIPT', 28, curY + 7.5);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(21, 128, 61);
-    doc.text(settledLines, 20, curY + 14);
-
-    const txnY = curY + 14 + (settledLines.length * 4);
-    doc.text(`Transaction Reference: TXN-NJS-${Date.now().toString(16).toUpperCase()}`, 20, txnY);
-  } else {
-    const bankLines = doc.splitTextToSize(
-      `Bank Transfer: Sort Code ${bankSortCode || 'See Portal'} • Account ${bankAccountNumber || 'See Portal'} • Beneficiary: ${bankAccountName || 'NJS PROPERTY GROUP LTD'}`,
-      stampBoxW - 10
-    );
-    const stampBoxH = Math.max(24, 18 + bankLines.length * 3.8);
-
-    doc.setDrawColor(234, 88, 12);
-    doc.setLineWidth(0.8);
-    doc.setFillColor(255, 247, 237);
-    doc.roundedRect(15, curY, stampBoxW, stampBoxH, 2, 2, 'FD');
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(194, 65, 12);
-    doc.text('PAYMENT ADVICE — AWAITING SETTLEMENT', 20, curY + 7.5);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(154, 52, 18);
-    doc.text(bankLines, 20, curY + 13.5);
-    const refY = curY + 13.5 + (bankLines.length * 3.8);
-    doc.text(`Payment Reference: ${invoiceNo} • Settlement due upon terms execution`, 20, refY);
-  }
-
-  // Client Execution / Signature Box on Official Receipt
-  if (signatureValue) {
-    const isDrawn = typeof signatureValue === 'string' && signatureValue.startsWith('data:image');
-    const sigBoxX = 132;
-    const sigBoxW = 63;
-    const sigBoxH = 26;
-
-    doc.setDrawColor(203, 213, 225);
-    doc.setFillColor(248, 250, 252);
-    doc.roundedRect(sigBoxX, curY, sigBoxW, sigBoxH, 2, 2, 'FD');
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(11, 31, 77);
-    doc.text('CLIENT DIGITAL EXECUTION', sigBoxX + 4, curY + 5.5);
-
-    if (isDrawn) {
-      try {
-        doc.addImage(signatureValue, 'PNG', sigBoxX + 5, curY + 7, 38, 13);
-      } catch {
-        doc.setFont('times', 'bolditalic');
-        doc.setFontSize(11);
-        doc.setTextColor(11, 31, 77);
-        doc.text(clientName, sigBoxX + 6, curY + 14);
-      }
-    } else {
-      doc.setFont('times', 'bolditalic');
-      doc.setFontSize(11);
-      doc.setTextColor(11, 31, 77);
-      doc.text(signatureValue || clientName, sigBoxX + 6, curY + 14);
-    }
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(6.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text('Digitally Verified • ECA 2000', sigBoxX + 4, curY + 22);
-  }
-
-  drawNJSFooter(doc, 1, 1);
-
-  doc.save(`NJS_VAT_Invoice_${invoiceNo}.pdf`);
+  doc.save(`NJS_Invoice_${String(displayRef).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
   return true;
 };
 

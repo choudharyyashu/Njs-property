@@ -143,6 +143,8 @@ export const JobDetailsPage = () => {
               discount: 0,
               totalAmount: bj.invoices?.[0]?.total || 660.0,
             },
+            invoiceNo: bj.invoices?.[0]?.invoiceNumber || null,
+            bacsReference: bj.invoices?.[0]?.bacsReference || bj.reference || null,
           });
           setDueDateInput(
             bj.reportDueDate
@@ -446,16 +448,17 @@ export const JobDetailsPage = () => {
     } else if (docNameLower.includes('invoice') || docNameLower.includes('vat') || docNameLower.includes('receipt') || docTypeLower.includes('invoice')) {
       const { downloadInvoicePDF } = await import('../../utils/pdfGenerator');
       const docBase = Number(job.quote?.baseFee || 0);
+      const invRef = job.invoiceNo || `INV-2026-${job.jobNo.replace(/[^0-9]/g, '') || '080'}`;
       downloadInvoicePDF({
-        invoiceNo: `INV-2026-${job.jobNo.replace(/[^0-9]/g, '') || '080'}`,
-        date: job.date || '26/10/2026',
+        invoiceNo: invRef,
+        paymentReference: job.bacsReference || invRef,
+        date: job.date || new Date().toLocaleDateString('en-GB'),
         clientName: job.customer,
-        property: `${job.property}, ${job.location}`,
+        property: `${job.property}${job.location ? `, ${job.location}` : ''}`,
         surveyType: job.surveyType,
         baseFee: docBase,
         vatAmount: docBase * vatRate,
         totalAmount: docBase * (1 + vatRate),
-        paymentMethod: job.paymentStatus === 'Paid' ? 'Online Card / BACS' : 'Pending Settlement',
       });
     } else {
       const blob = new Blob([`NJS Property Group Archive: ${doc.name}\nJob: ${job.jobNo}\nDate: ${doc.date}`], { type: 'text/plain' });

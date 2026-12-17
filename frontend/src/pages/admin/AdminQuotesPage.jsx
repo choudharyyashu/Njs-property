@@ -342,6 +342,10 @@ export const AdminQuotesPage = () => {
         invoicesRes.status === 'fulfilled'
           ? invoicesRes.value?.invoices || invoicesRes.value?.data?.invoices || []
           : [];
+      const bankDetails =
+        invoicesRes.status === 'fulfilled'
+          ? invoicesRes.value?.bankDetails || invoicesRes.value?.data?.bankDetails || null
+          : null;
 
       adminQuotationsAndPaymentsApi.getMetrics().catch((err) => {
         console.warn('Failed to load quotation metrics:', err);
@@ -400,12 +404,23 @@ export const AdminQuotesPage = () => {
 
           const createdDate = q.createdAt ? new Date(q.createdAt) : new Date();
 
+          const leadBilling = q.lead || q.job?.lead || {};
+          const isCompanyBilling =
+            String(leadBilling.clientType || '').toUpperCase() === 'COMPANY' &&
+            Boolean(leadBilling.clientCompanyName);
+          const billingAddress = isCompanyBilling
+            ? leadBilling.clientCompanyAddress || null
+            : [leadBilling.clientHomeAddress, leadBilling.clientHomePostcode].filter(Boolean).join(', ') || null;
+
           return {
             id: q.reference || `QUO-${q.id}`,
             dbId: q.id,
             refNo: q.reference || `QTE-2026-${String(q.id + 100).padStart(3, '0')}`,
             invoiceNo: inv?.invoiceNumber || `INV-2026-${String(q.id + 100).padStart(3, '0')}`,
+            bacsReference: inv?.bacsReference || q.job?.reference || q.reference || null,
             client: clientName,
+            clientCompanyName: isCompanyBilling ? leadBilling.clientCompanyName : null,
+            billingAddress,
             clientEmail: clientEmail,
             clientPhone: clientPhone,
             property: propertyAddress,
@@ -427,6 +442,7 @@ export const AdminQuotesPage = () => {
                 ? `BACS (${inv.bacsReference || 'Bank Transfer'})`
                 : inv?.paymentMethod || 'Direct Bank Transfer (BACS)',
             invoiceDbId: inv?.id,
+            bankDetails,
           };
         });
 
@@ -979,19 +995,27 @@ export const AdminQuotesPage = () => {
     const { downloadInvoicePDF } = await import('../../utils/pdfGenerator');
     downloadInvoicePDF({
       invoiceNo: quote.invoiceNo || 'INV-2026-101',
+      paymentReference: quote.bacsReference || quote.invoiceNo,
       date: quote.paidDate || quote.date || new Date().toLocaleDateString('en-GB'),
       clientName: quote.client || 'Client',
+      companyName: quote.clientCompanyName || null,
+      attnName: quote.clientCompanyName ? quote.client : null,
+      billingAddress: quote.billingAddress || null,
       property: quote.property || 'Property',
       surveyType: quote.surveyType || 'RICS Level 2 Home Survey',
-      baseFee: quote.baseFee || quote.amountExVat || 770.0,
-      vatAmount: quote.vatAmount || 154.0,
-      totalAmount: quote.totalAmount || 924.0,
-      paymentMethod: quote.paymentMethod || 'BACS Settlement',
+      baseFee: quote.baseFee || quote.amountExVat || 0,
+      vatAmount: quote.vatAmount ?? null,
+      totalAmount: quote.totalAmount ?? null,
+      extras: quote.extras || [],
+      discount: quote.discount || 0,
+      bankAccountName: quote.bankDetails?.accountName,
+      bankSortCode: quote.bankDetails?.sortCode,
+      bankAccountNumber: quote.bankDetails?.accountNumber,
     });
     addToast({
       type: 'success',
-      title: 'HMRC VAT Receipt Downloaded',
-      message: `Official invoice PDF saved for ${quote.refNo} (${quote.invoiceNo}).`,
+      title: 'Invoice Downloaded',
+      message: `Invoice PDF saved for ${quote.refNo} (${quote.invoiceNo}).`,
     });
   };
 
