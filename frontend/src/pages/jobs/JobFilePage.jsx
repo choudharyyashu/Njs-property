@@ -1148,7 +1148,7 @@ export const JobFilePage = () => {
                   onClick={() => handlePaymentEmail(false)}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#142e6e] cursor-pointer"
                 >
-                  <Send className="w-3.5 h-3.5" /> Send Payment Request
+                  <Send className="w-3.5 h-3.5" /> Send Invoice / Payment Request
                 </button>
                 <button
                   type="button"

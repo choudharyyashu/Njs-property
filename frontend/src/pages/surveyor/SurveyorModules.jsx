@@ -1003,6 +1003,31 @@ export const SurveyorJobsPage = () => {
               <p className="text-xs font-medium text-slate-800 leading-relaxed bg-white/80 p-3 rounded-xl border border-amber-200/60">
                 {viewingJob.accessInstructions || viewingJob.keyCollectionDetails || viewingJob.accessNotes || viewingJob.propertyDetails?.accessDetails || 'No access details recorded'}
               </p>
+              {(viewingJob.estateAgentCompanyName || viewingJob.estateAgentName || viewingJob.estateAgentPhone || viewingJob.estateAgentEmail || viewingJob.propertyLink) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
+                  {(viewingJob.estateAgentCompanyName || viewingJob.estateAgentName || viewingJob.estateAgentPhone || viewingJob.estateAgentEmail) && (
+                    <div className="bg-white/80 p-2.5 rounded-xl border border-amber-200/60">
+                      <span className="font-bold text-amber-900 block mb-0.5">Estate Agent Details</span>
+                      <span className="text-slate-700">
+                        {[viewingJob.estateAgentCompanyName, viewingJob.estateAgentName, viewingJob.estateAgentPhone, viewingJob.estateAgentEmail].filter(Boolean).join(' • ')}
+                      </span>
+                    </div>
+                  )}
+                  {viewingJob.propertyLink && (
+                    <div className="bg-white/80 p-2.5 rounded-xl border border-amber-200/60">
+                      <span className="font-bold text-amber-900 block mb-0.5">Property Listing Link</span>
+                      <a
+                        href={viewingJob.propertyLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#2563EB] font-bold hover:underline break-all"
+                      >
+                        {viewingJob.propertyLink}
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Client / Vendor On-Site Debrief Contact */}

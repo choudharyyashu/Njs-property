@@ -82,8 +82,11 @@ export const SurveyorDashboardPage = () => {
           countdown: '48h SLA Target',
           propertyDetails: {
             accessDetails: j.accessInstructions || j.keyCollectionDetails || 'No access details recorded',
+            estateAgentCompanyName: j.estateAgentCompanyName || null,
             estateAgentName: j.estateAgentName || null,
             estateAgentPhone: j.estateAgentPhone || null,
+            estateAgentEmail: j.estateAgentEmail || null,
+            propertyLink: j.propertyLink || null,
             vendorName: j.vendorName || null,
             vendorPhone: j.vendorPhone || null,
             propertyType: j.serviceType || 'Residential Property',
@@ -682,6 +685,23 @@ export const SurveyorDashboardPage = () => {
             <div className="text-slate-500 text-[11px] pt-1 border-t border-slate-200">
               Client Contact: {primaryJob.customer} ({primaryJob.customerPhone || '+44 7700 900147'})
             </div>
+            {(primaryJob.propertyDetails?.estateAgentCompanyName || primaryJob.propertyDetails?.estateAgentName || primaryJob.propertyDetails?.estateAgentPhone) && (
+              <div className="text-slate-600 text-[11px] pt-1 border-t border-slate-200">
+                Agent: <strong>{[primaryJob.propertyDetails.estateAgentCompanyName, primaryJob.propertyDetails.estateAgentName, primaryJob.propertyDetails.estateAgentPhone].filter(Boolean).join(' • ')}</strong>
+              </div>
+            )}
+            {primaryJob.propertyDetails?.propertyLink && (
+              <div className="pt-1">
+                <a
+                  href={primaryJob.propertyDetails.propertyLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-bold text-[#2563EB] hover:underline break-all"
+                >
+                  Open Property Listing Link →
+                </a>
+              </div>
+            )}
           </div>
 
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-1">

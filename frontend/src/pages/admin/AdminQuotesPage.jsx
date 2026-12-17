@@ -71,6 +71,7 @@ const QuoteRowActions = ({
   onRecordBacs,
   onDownloadReceipt,
   onResendQuote,
+  onSendInvoice,
   onOpenClientProfile,
   onDelete,
 }) => {
@@ -216,6 +217,19 @@ const QuoteRowActions = ({
             {/* Settle / Mark Paid */}
             {!isPaid ? (
               <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsOpen(false);
+                    if (onSendInvoice) onSendInvoice(quote);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-[#0B1F4D] bg-indigo-50/70 hover:bg-indigo-100/80 transition-colors cursor-pointer text-left"
+                >
+                  <FileText className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span>Send Invoice to Client</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={(e) => {
@@ -1201,6 +1215,19 @@ export const AdminQuotesPage = () => {
           onRecordBacs={handleOpenBacsModal}
           onDownloadReceipt={handleDownloadReceipt}
           onResendQuote={handleSendQuote}
+          onSendInvoice={async (q) => {
+            const targetJobId = q.jobId || q.dbJobId;
+            if (!targetJobId) {
+              addToast({ type: 'error', title: 'No Job Linked', message: 'Accept the quote or link a job before sending an invoice.' });
+              return;
+            }
+            try {
+              await api.post(`/survey-jobs/${targetJobId}/payments/request`);
+              addToast({ type: 'success', title: 'Invoice Sent', message: `Invoice & payment instructions emailed to ${q.clientEmail || q.clientName}.` });
+            } catch (err) {
+              addToast({ type: 'error', title: 'Send Failed', message: err?.message || 'Could not send invoice email.' });
+            }
+          }}
           onDelete={(q) => setQuoteToDelete(q)}
           onOpenClientProfile={(email, tab) => {
             const params = new URLSearchParams();

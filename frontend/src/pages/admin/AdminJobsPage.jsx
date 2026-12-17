@@ -31,6 +31,7 @@ import {
   UserX,
   UserCheck,
   Trash2,
+  Archive,
   X,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
@@ -117,6 +118,7 @@ const JobRowActions = ({
   onSendBookingReminder,
   onSendPostInspectionUpdate,
   onSendReportReadyEmail,
+  onArchiveJob,
   onDeleteJob,
 }) => {
   const navigate = useNavigate();
@@ -380,6 +382,20 @@ const JobRowActions = ({
             <span>Rearrange Inspection / Assign</span>
           </button>
 
+          {/* Archive Job Action */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsOpen(false);
+              if (onArchiveJob) onArchiveJob(job);
+            }}
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-50 transition-colors cursor-pointer text-left border-t border-slate-100 mt-1 pt-2"
+          >
+            <Archive className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>Archive Job</span>
+          </button>
+
           {/* Delete Survey Job Action */}
           <button
             type="button"
@@ -388,7 +404,7 @@ const JobRowActions = ({
               setIsOpen(false);
               if (onDeleteJob) onDeleteJob(job);
             }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer text-left border-t border-slate-100 mt-1 pt-2"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer text-left"
           >
             <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
             <span>Delete Survey Job</span>
@@ -1372,6 +1388,34 @@ export const AdminJobsPage = () => {
                             onSendBookingReminder={handleSendBookingReminder}
                             onSendPostInspectionUpdate={handleSendPostInspectionUpdate}
                             onSendReportReadyEmail={handleSendReportReadyEmail}
+                            onArchiveJob={async (targetJob) => {
+                              const jobLabel = targetJob.jobNo || targetJob.id;
+                              if (!window.confirm(`Archive survey job ${jobLabel} (${targetJob.customer})?`)) {
+                                return;
+                              }
+                              const apiId = targetJob.dbId || targetJob.jobNo || targetJob.id;
+                              try {
+                                await adminSurveyJobsApi.updateStage(apiId, 'CANCELLED', 'Archived by admin');
+                                setJobs((prev) =>
+                                  prev.map((j) =>
+                                    j.id === targetJob.id || (targetJob.dbId && j.dbId === targetJob.dbId)
+                                      ? { ...j, stage: 'CANCELLED', status: 'Archived' }
+                                      : j
+                                  )
+                                );
+                                addToast({
+                                  type: 'success',
+                                  title: 'Job Archived',
+                                  message: `Survey job ${jobLabel} has been archived.`,
+                                });
+                              } catch (err) {
+                                addToast({
+                                  type: 'error',
+                                  title: 'Archive Failed',
+                                  message: err?.message || `Could not archive job ${jobLabel}.`,
+                                });
+                              }
+                            }}
                             onDeleteJob={async (targetJob) => {
                               const jobLabel = targetJob.jobNo || targetJob.id;
                               if (!window.confirm(`Permanently delete survey job ${jobLabel} (${targetJob.customer}) from the database?`)) {
