@@ -993,7 +993,7 @@ export const JobFilePage = () => {
                   <div className="space-y-1">
                     <div><span className="text-slate-500">Property value:</span> <strong>{job.lead?.estimatedValue || '—'}</strong></div>
                     <div><span className="text-slate-500">Bedrooms:</span> <strong>{job.lead?.sourceData?.bedrooms || '—'}</strong></div>
-                    <div><span className="text-slate-500">Property Link:</span> <strong>{job.lead?.sourceData?.propertyLink || '—'}</strong></div>
+                    <div><span className="text-slate-500">Property Link:</span> <strong>{job.propertyLink || job.lead?.propertyLink || '—'}</strong></div>
                   </div>
                   <div className="space-y-1">
                     <div className="font-bold text-slate-900">Estate Agent / Access</div>

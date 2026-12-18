@@ -901,8 +901,8 @@ export const AdminJobsPage = () => {
       }
 
       // Search term
-      if (searchTerm.trim()) {
-        const query = searchTerm.toLowerCase();
+      if (debouncedSearch) {
+        const query = debouncedSearch.toLowerCase();
         const match =
           String(j?.jobNo || '').toLowerCase().includes(query) ||
           String(j?.customer || '').toLowerCase().includes(query) ||
@@ -915,7 +915,7 @@ export const AdminJobsPage = () => {
       }
       return true;
     });
-  }, [jobs, activeTab, surveyorFilter, searchTerm]);
+  }, [jobs, activeTab, surveyorFilter, debouncedSearch]);
 
   // Table state & helpers
   const [sortKey, setSortKey] = useState(null);
@@ -1039,8 +1039,8 @@ export const AdminJobsPage = () => {
       )}
 
       {/* Toolbar: Search & Surveyor Filter */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-lg">
+      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[260px] max-w-lg">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"

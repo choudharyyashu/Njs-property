@@ -84,7 +84,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
   const [isProcessingClientAction, setIsProcessingClientAction] = useState(false);
   const [editDetailsOpen, setEditDetailsOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '' });
+  const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '', propertyLink: '' });
   const [isSavingDetails, setIsSavingDetails] = useState(false);
   const [previewEmail, setPreviewEmail] = useState(null);
   const [profileDocType, setProfileDocType] = useState('REPORT_DRAFT');
@@ -266,6 +266,12 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     status: existingProfile?.status || 'Active Client',
     homeAddress: apiClient?.clientHomeAddress || primaryJob?.clientHomeAddress || primaryLead?.clientHomeAddress || '',
     homePostcode: apiClient?.clientHomePostcode || primaryJob?.clientHomePostcode || primaryLead?.clientHomePostcode || '',
+    propertyLink:
+      apiClient?.propertyLink ||
+      primaryJob?.propertyLink ||
+      primaryLead?.propertyLink ||
+      primaryJob?.terms?.[0]?.customerOrderFieldsJson?.propertyLink ||
+      '',
     agentCompanyName:
       apiClient?.estateAgentCompanyName ||
       apiClient?.agentCompanyName ||
@@ -619,6 +625,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         email: client.email || '',
                         propertyAddress: client.address || '',
                         postcode: client.postcode || '',
+                        propertyLink: client.propertyLink || '',
                         clientHomeAddress: client.homeAddress || '',
                         clientHomePostcode: client.homePostcode || '',
                         clientType: client.clientType || 'INDIVIDUAL',
@@ -1786,6 +1793,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                               email: client.email || '',
                               propertyAddress: client.address || '',
                               postcode: client.postcode || '',
+                              propertyLink: client.propertyLink || '',
                               clientType: apiClient?.clientType || 'INDIVIDUAL',
                               clientCompanyName: apiClient?.clientCompanyName || '',
                               clientCompanyNumber: apiClient?.clientCompanyNumber || '',
@@ -1930,6 +1938,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             email: client.email || '',
                             propertyAddress: client.address || '',
                             postcode: client.postcode || '',
+                            propertyLink: client.propertyLink || '',
                             clientType: apiClient?.clientType || 'INDIVIDUAL',
                             clientCompanyName: apiClient?.clientCompanyName || '',
                             clientCompanyNumber: apiClient?.clientCompanyNumber || '',
@@ -1959,7 +1968,21 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         <div><span className="text-slate-500">Bedrooms:</span> <strong>{primaryLead?.sourceData?.bedrooms || primaryJob?.bedrooms || '—'}</strong></div>
                         <div><span className="text-slate-500">Property Type:</span> <strong>{primaryLead?.sourceData?.propertyType || '—'}</strong></div>
                         <div><span className="text-slate-500">Tenure:</span> <strong>{primaryLead?.sourceData?.tenure || '—'}</strong></div>
-                        <div><span className="text-slate-500">Property Link:</span> <strong>{primaryLead?.sourceData?.propertyLink || '—'}</strong></div>
+                        <div>
+                          <span className="text-slate-500">Property Link:</span>{' '}
+                          {client.propertyLink ? (
+                            <a
+                              href={/^https?:\/\//i.test(client.propertyLink) ? client.propertyLink : `https://${client.propertyLink}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-bold text-blue-600 hover:underline break-all"
+                            >
+                              {client.propertyLink}
+                            </a>
+                          ) : (
+                            <strong>—</strong>
+                          )}
+                        </div>
                       </div>
                       <div className="space-y-1">
                         <div className="font-bold text-slate-900">Access / Estate Agent:</div>
@@ -2868,6 +2891,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     phone: editForm.phone.trim(),
                     propertyAddress: editForm.propertyAddress.trim(),
                     postcode: editForm.postcode.trim(),
+                    propertyLink: (editForm.propertyLink || '').trim(),
                     clientType: editForm.clientType || 'INDIVIDUAL',
                     clientCompanyName: editForm.clientCompanyName || '',
                     clientCompanyNumber: editForm.clientCompanyNumber || '',
@@ -3035,6 +3059,16 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Property Link (Rightmove / Zoopla / Listing URL)</label>
+                <input
+                  type="text"
+                  value={editForm.propertyLink || ''}
+                  onChange={(e) => setEditForm((p) => ({ ...p, propertyLink: e.target.value }))}
+                  placeholder="https://www.rightmove.co.uk/properties/..."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
               </div>
 
               {/* Estate Agent / Agency Details */}
