@@ -153,7 +153,7 @@ export const AuthProvider = ({ children }) => {
                 mappedRole === 'super_admin'
                   ? 'Admin'
                   : mappedRole === 'surveyor'
-                  ? (backendUser.surveyorProfile?.accreditation || 'Chartered Surveyor')
+                  ? (backendUser.surveyorProfile?.accreditation || 'Surveyor')
                   : 'Property Client',
               surveyorProfile: backendUser.surveyorProfile || null,
               company: 'NJS Property Group',
@@ -311,7 +311,7 @@ export const AuthProvider = ({ children }) => {
         mappedRole === 'super_admin'
           ? 'Admin'
           : mappedRole === 'surveyor'
-          ? (backendUser.surveyorProfile?.accreditation || 'Chartered Surveyor')
+          ? (backendUser.surveyorProfile?.accreditation || 'Surveyor')
           : 'Property Client',
       surveyorProfile: backendUser.surveyorProfile || null,
       company: 'NJS Property Group',

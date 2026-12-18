@@ -176,7 +176,7 @@ export const NewBookingModal = ({ isOpen, onClose, onSubmit, surveyors = [], ini
         dbId: s.id,
         name: s.name,
         email: s.email || 'surveyor@njspropertygroup.com',
-        credentials: s.surveyorProfile?.accreditation || 'MRICS Chartered Surveyor',
+        credentials: s.surveyorProfile?.accreditation || 'MRICS Surveyor',
         postcodes: s.surveyorProfile?.postcodesCovered || 'All London Zones',
         color: ['#2563EB', '#7C3AED', '#059669', '#D97706', '#E11D48'][idx % 5],
       }));
@@ -335,7 +335,7 @@ export const NewBookingModal = ({ isOpen, onClose, onSubmit, surveyors = [], ini
       surveyType: formData.surveyType,
       property: formData.property.trim(),
       location: formData.location.trim(),
-      surveyor: selectedSurveyor ? selectedSurveyor.name : (surveyorList[0]?.name || 'Chartered Surveyor'),
+      surveyor: selectedSurveyor ? selectedSurveyor.name : (surveyorList[0]?.name || 'Surveyor'),
       surveyorId: selectedSurveyor ? selectedSurveyor.id : (surveyorList[0]?.id || 'srv-1'),
       surveyorEmail: selectedSurveyor?.email || (surveyorList[0]?.email || 'surveyor@njspropertygroup.com'),
       date: cleanDate,
@@ -384,7 +384,7 @@ export const NewBookingModal = ({ isOpen, onClose, onSubmit, surveyors = [], ini
       isOpen={isOpen}
       onClose={onClose}
       title="Create Survey Booking Slot"
-      subtitle="Schedule an on-site property inspection with an accredited chartered surveyor."
+      subtitle="Schedule an on-site property inspection with an accredited surveyor."
       maxWidth="max-w-2xl"
       footer={
         <>

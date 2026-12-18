@@ -21,7 +21,7 @@ export function renderWelcomeHeaderHtml(companyName = 'NJS Property Group', head
         ${escapeHtml(companyName)}${heading ? ` &mdash; ${escapeHtml(heading)}` : ''}
       </div>
       <div style="color: #bfdbfe; font-size: 11px; font-weight: 600; margin-top: 2px;">
-        RICS Regulated Chartered Surveyors &bull; Independent Property Specialists
+        RICS Regulated Surveyors &bull; Independent Property Specialists
       </div>
     </div>
   `;

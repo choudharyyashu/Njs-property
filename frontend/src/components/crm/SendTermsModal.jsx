@@ -73,7 +73,7 @@ export const SendTermsModal = ({
         id: `srv-${s.id}`,
         dbId: s.id,
         name: s.name,
-        credentials: s.surveyorProfile?.accreditation || 'RICS Chartered Surveyor',
+        credentials: s.surveyorProfile?.accreditation || 'RICS Surveyor',
         postcodes: s.surveyorProfile?.postcodesCovered || 'All London Zones',
       }));
     }
@@ -594,7 +594,7 @@ export const SendTermsModal = ({
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Assigned Chartered Surveyor *
+                    Assigned Surveyor *
                   </label>
                   <select
                     value={selectedSurveyor}

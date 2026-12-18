@@ -24,7 +24,7 @@ import { useToast } from './ToastContext';
 // System Pages & Quick Navigation definitions
 const SYSTEM_PAGES = [
   { name: 'Settings & Configurations', path: '/admin/settings', keywords: ['setting', 'settings', 'config', 'vat', 'pricing'], role: 'ADMIN' },
-  { name: 'Chartered Surveyors Directory', path: '/admin/surveyors', keywords: ['surveyor', 'surveyors', 'chartered', 'rics', 'mrics'], role: 'ADMIN' },
+  { name: 'Surveyors Directory', path: '/admin/surveyors', keywords: ['surveyor', 'surveyors', 'rics', 'mrics'], role: 'ADMIN' },
   { name: 'Survey Jobs & Inspections', path: '/admin/jobs', keywords: ['job', 'jobs', 'survey', 'inspection'], role: 'ADMIN' },
   { name: 'CRM & Client Leads', path: '/admin/leads', keywords: ['lead', 'leads', 'crm', 'enquiry', 'prospect'], role: 'ADMIN' },
   { name: 'Quotations & Payments', path: '/admin/quotes', keywords: ['quote', 'quotes', 'quotation', 'payment', 'invoicing'], role: 'ADMIN' },

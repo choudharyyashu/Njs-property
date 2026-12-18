@@ -51,7 +51,7 @@ export function AboutPage() {
             </h1>
 
             <p className="text-base sm:text-lg text-slate-300 leading-relaxed font-normal">
-              An independent chartered building surveying and valuation practice dedicated to delivering objective defect diagnostics, clear technical insight, and uncompromising buyer protection across London and the Home Counties.
+              An independent building surveying and valuation practice dedicated to delivering objective defect diagnostics, clear technical insight, and uncompromising buyer protection across London and the Home Counties.
             </p>
           </div>
         </Container>

@@ -59,7 +59,7 @@ export const BookingCalendar = () => {
         id: `srv-${s.id}`,
         dbId: s.id,
         name: s.name,
-        credentials: s.surveyorProfile?.accreditation || 'MRICS Chartered Surveyor',
+        credentials: s.surveyorProfile?.accreditation || 'MRICS Surveyor',
         color: ['#2563EB', '#7C3AED', '#059669', '#D97706', '#E11D48'][idx % 5],
         bgLight: 'bg-blue-50 border-blue-200 text-blue-900',
         avatar: (s.avatar && !s.avatar.includes('unsplash.com')) ? s.avatar : null,
@@ -225,7 +225,7 @@ export const BookingCalendar = () => {
         s.name?.toLowerCase() === (newJob.surveyor || '').toLowerCase() ||
         String(s.dbId) === String(newJob.surveyorId).replace(/^srv-/, '')
     );
-    const assignedSurveyorName = srvMatch?.name || newJob.surveyor || 'Chartered Surveyor';
+    const assignedSurveyorName = srvMatch?.name || newJob.surveyor || 'Surveyor';
     const assignedSurveyorEmail = srvMatch?.email || newJob.surveyorEmail || 'surveyor@njspropertygroup.com';
     const assignedSurveyorId = srvMatch?.id || newJob.surveyorId || 'srv-1';
 

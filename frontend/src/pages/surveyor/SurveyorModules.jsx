@@ -87,7 +87,7 @@ export const SurveyorCalendarPage = () => {
     const targetEmail = (apt?.customerEmail || '').toLowerCase().trim();
     const customerName = apt?.customer || 'Valued Client';
     const propertyAddr = apt?.property || 'Subject Property, UK';
-    const currentSurveyor = user?.name || apt?.surveyor || 'Chartered Surveyor';
+    const currentSurveyor = user?.name || apt?.surveyor || 'Surveyor';
     const jobRef = apt?.jobNo || apt?.id || aptId;
 
     if (updateJob) {
@@ -100,7 +100,7 @@ export const SurveyorCalendarPage = () => {
           {
             id: Date.now(),
             time: `${new Date().toLocaleDateString('en-GB')}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
-            text: `Physical on-site inspection completed by Chartered Surveyor ${currentSurveyor}. Status moved to Inspected / Preparing Report.`,
+            text: `Physical on-site inspection completed by Surveyor ${currentSurveyor}. Status moved to Inspected / Preparing Report.`,
           },
           ...(apt?.activityLog || []),
         ],
@@ -989,6 +989,11 @@ export const SurveyorJobsPage = () => {
                 </span>
                 <p className="text-sm font-bold text-slate-900">{viewingJob.surveyor || user?.name || 'David Thorne MRICS'}</p>
                 <p className="text-xs text-slate-500">Accredited RICS Assessor on Record</p>
+                {viewingJob.quotedFee != null && (
+                  <p className="text-xs font-bold text-emerald-700 pt-0.5 font-mono">
+                    Base Fee (ex VAT): £{Number(viewingJob.quotedFee).toFixed(2)}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1204,7 +1209,7 @@ export const SurveyorSiteVisitsPage = () => {
   const handleFinished = () => {
     if (!primaryJob) return;
     setHasFinished(true);
-    const surveyorName = user?.name || primaryJob?.surveyor || 'Chartered Surveyor';
+    const surveyorName = user?.name || primaryJob?.surveyor || 'Surveyor';
     const jobRef = primaryJob?.jobNo || primaryJob?.id || 'JOB';
     const propertyAddr = primaryJob?.property || 'Subject Property';
 
@@ -1218,7 +1223,7 @@ export const SurveyorSiteVisitsPage = () => {
           {
             id: Date.now(),
             time: `${new Date().toLocaleDateString('en-GB')}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
-            text: `Physical on-site inspection completed by Chartered Surveyor ${surveyorName}. Status moved to Inspected / Preparing Report.`,
+            text: `Physical on-site inspection completed by Surveyor ${surveyorName}. Status moved to Inspected / Preparing Report.`,
           },
           ...(primaryJob?.activityLog || []),
         ],
@@ -1516,7 +1521,7 @@ export const SurveyorUploadReportsPage = () => {
     const targetEmail = (activeJobObj?.customerEmail || '').toLowerCase().trim();
     const customerName = activeJobObj?.customer || 'Valued Client';
     const propertyAddr = activeJobObj?.property || 'Subject Property, UK';
-    const currentSurveyor = user?.name || activeJobObj?.surveyor || 'Chartered Surveyor';
+    const currentSurveyor = user?.name || activeJobObj?.surveyor || 'Surveyor';
     const jobRef = activeJobObj?.jobNo || activeJobObj?.id || selectedJob;
 
     if (selectedJob && updateJob) {
@@ -1529,7 +1534,7 @@ export const SurveyorUploadReportsPage = () => {
           {
             id: Date.now(),
             time: `${new Date().toLocaleDateString('en-GB')}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
-            text: `Technical survey report drafting commenced by Chartered Surveyor ${currentSurveyor}. Observations and defect ratings compiling (Stage 8/10).`,
+            text: `Technical survey report drafting commenced by Surveyor ${currentSurveyor}. Observations and defect ratings compiling (Stage 8/10).`,
           },
           ...(activeJobObj?.activityLog || []),
         ],
@@ -1590,7 +1595,7 @@ export const SurveyorUploadReportsPage = () => {
     const targetEmail = rawEmail.toLowerCase().trim();
     const customerName = activeJobObj?.customer || activeJobObj?.client || 'Valued Client';
     const propertyAddr = activeJobObj?.property || 'Subject Property, UK';
-    const currentSurveyor = user?.name || activeJobObj?.surveyor || 'Chartered Surveyor';
+    const currentSurveyor = user?.name || activeJobObj?.surveyor || 'Surveyor';
     const jobRef = activeJobObj?.jobNo || activeJobObj?.id || selectedJob;
 
     if (selectedJob && updateJob) {
@@ -1603,7 +1608,7 @@ export const SurveyorUploadReportsPage = () => {
           {
             id: Date.now(),
             time: `${new Date().toLocaleDateString('en-GB')}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
-            text: `Draft condition report and photo evidence submitted to Quality Assurance (QA) Desk by Chartered Surveyor ${currentSurveyor}. Awaiting Admin sign-off (Stage 9/10).`,
+            text: `Draft condition report and photo evidence submitted to Quality Assurance (QA) Desk by Surveyor ${currentSurveyor}. Awaiting Admin sign-off (Stage 9/10).`,
           },
           ...(activeJobObj?.activityLog || []),
         ],

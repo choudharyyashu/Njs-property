@@ -48,7 +48,7 @@ const drawNJSHeader = (doc, title, subtitle) => {
   doc.setTextColor(210, 220, 240);
   doc.text('RICS Regulated Practice • Reg No: 849201', 195, 14.5, { align: 'right' });
   doc.text('Direct: 0333 305 2777 | info@njspropertygroup.com', 195, 19.5, { align: 'right' });
-  doc.text('Chartered Surveyors • Expert Witness Specialists', 195, 24, { align: 'right' });
+  doc.text('RICS Surveying • Expert Witness Specialists', 195, 24, { align: 'right' });
 
   // Document Title (Dynamic Font Sizing to ensure 0 clipping on right margin)
   doc.setTextColor(11, 31, 77);
@@ -104,7 +104,7 @@ export const downloadTermsPDF = ({
   signatureType = 'typed',
   signatureValue = 'Emma Watson',
   ipAddress = '86.142.19.104',
-  surveyorName = 'RICS Chartered Surveyor',
+  surveyorName = 'RICS Surveyor',
   instructingSolicitor = null,
   courtClaimNumber = null,
   courtForum = null,
@@ -823,7 +823,7 @@ export const downloadReportPDF = ({
   clientName = 'Emma Watson',
   property = '14 Mayfair Gate, London W1K 2PB',
   surveyType = 'RICS Level 2 Home Survey',
-  surveyorName = 'RICS Chartered Surveyor',
+  surveyorName = 'RICS Surveyor',
   surveyorReg = 'RICS Member #089421',
   inspectionDate = '27/10/2026',
   propertyType = 'Mansion Apartment (Victorian c. 1892)',
@@ -869,7 +869,7 @@ export const downloadReportPDF = ({
   doc.text(inspectionDate, 155, 63);
 
   doc.setFont('helvetica', 'normal');
-  doc.text('Chartered Surveyor:', 125, 70);
+  doc.text('Surveyor:', 125, 70);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(11, 31, 77);
   doc.text(surveyorName, 155, 70);

@@ -1217,6 +1217,7 @@ export const getClientFile = async (req, res, next) => {
         clientCompanyAddress: primaryJob?.clientCompanyAddress || primaryLead?.clientCompanyAddress || '',
         clientHomeAddress: primaryJob?.clientHomeAddress || primaryLead?.clientHomeAddress || '',
         clientHomePostcode: primaryJob?.clientHomePostcode || primaryLead?.clientHomePostcode || '',
+        propertyValue: primaryLead?.estimatedValue ?? (primaryLead?.sourceData?.estimatedPrice != null ? Number(primaryLead.sourceData.estimatedPrice) : null),
         propertyLink:
           primaryJob?.propertyLink ||
           primaryLead?.propertyLink ||
@@ -1553,6 +1554,8 @@ export const updateClientDetails = async (req, res, next) => {
       propertyAddress,
       postcode,
       propertyLink,
+      estimatedValue,
+      propertyValue,
       clientType,
       clientCompanyName,
       clientCompanyNumber,
@@ -1599,6 +1602,18 @@ export const updateClientDetails = async (req, res, next) => {
     if (trimmedAddress !== undefined) leadUpdate.propertyAddress = trimmedAddress;
     if (trimmedPostcode !== undefined) leadUpdate.postcode = trimmedPostcode || 'N/A';
     if (propertyLink !== undefined) leadUpdate.propertyLink = String(propertyLink).trim() || null;
+    const rawEstimatedValue = estimatedValue !== undefined ? estimatedValue : propertyValue;
+    if (rawEstimatedValue !== undefined) {
+      const cleanedVal = String(rawEstimatedValue ?? '').replace(/[£,\s]/g, '').trim();
+      if (!cleanedVal) {
+        leadUpdate.estimatedValue = null;
+      } else {
+        const parsedVal = Number(cleanedVal);
+        if (!Number.isNaN(parsedVal) && parsedVal >= 0) {
+          leadUpdate.estimatedValue = parsedVal;
+        }
+      }
+    }
     if (clientType !== undefined) leadUpdate.clientType = String(clientType).toUpperCase() === 'COMPANY' ? 'COMPANY' : 'INDIVIDUAL';
     if (clientCompanyName !== undefined) leadUpdate.clientCompanyName = String(clientCompanyName).trim() || null;
     if (clientCompanyNumber !== undefined) leadUpdate.clientCompanyNumber = String(clientCompanyNumber).trim() || null;

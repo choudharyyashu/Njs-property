@@ -50,7 +50,7 @@ export const ROLES_CONFIG = {
     subtitle: 'Site inspection logistics, access notes & report drafting',
     demoName: 'Surveyor Portal',
     buttonText: 'Sign In to Surveyor Portal',
-    rightBadge: 'RICS Chartered Surveyor Access',
+    rightBadge: 'RICS Surveyor Access',
     rightHeading: 'Field Inspection Logistics & Defect Diagnostics',
     rightDescription:
       'Assigned surveyor access for on-site property visits, digital defect logging, and automated Level 2 & Level 3 survey report compilation.',

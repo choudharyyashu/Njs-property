@@ -191,7 +191,7 @@ export const SurveyorDashboardPage = () => {
       userId: primaryJob?.clientId || primaryJob?.userId,
       recipientEmail: targetCustomerEmail,
       title: 'ðŸ“ Surveyor Arrived On-Site',
-      desc: `Chartered Surveyor ${surveyorName} has arrived at ${propertyAddr} and commenced physical site inspection.`,
+      desc: `Surveyor ${surveyorName} has arrived at ${propertyAddr} and commenced physical site inspection.`,
       type: 'booking',
       link: '/customer/track-my-survey',
     }).catch((err) => {
@@ -251,7 +251,7 @@ export const SurveyorDashboardPage = () => {
     setJobStage('completed');
     setCompleteTimestamp(`Today at ${timeStr}`);
 
-    const surveyorName = user?.name || primaryJob?.surveyor || 'Chartered Surveyor';
+    const surveyorName = user?.name || primaryJob?.surveyor || 'Surveyor';
     const jobRef = primaryJob?.jobNo || primaryJob?.id || 'JOB';
     const propertyAddr = primaryJob?.property || 'Subject Property';
 
@@ -265,7 +265,7 @@ export const SurveyorDashboardPage = () => {
           {
             id: Date.now(),
             time: `${new Date().toLocaleDateString('en-GB')}, ${timeStr}`,
-            text: `Physical on-site inspection completed by Chartered Surveyor ${surveyorName}. Status moved to Inspected / Preparing Report.`,
+            text: `Physical on-site inspection completed by Surveyor ${surveyorName}. Status moved to Inspected / Preparing Report.`,
           },
           ...(primaryJob?.activityLog || []),
         ],
@@ -334,7 +334,7 @@ export const SurveyorDashboardPage = () => {
       return;
     }
     const timeStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    const surveyorName = user?.name || primaryJob?.surveyor || 'Chartered Surveyor';
+    const surveyorName = user?.name || primaryJob?.surveyor || 'Surveyor';
     const jobRef = primaryJob?.jobNo || primaryJob?.id || 'JOB';
     const propertyAddr = primaryJob?.property || 'Subject Property';
 
@@ -682,6 +682,9 @@ export const SurveyorDashboardPage = () => {
             </span>
             <div className="font-bold text-slate-900 truncate">{primaryJob.propertyDetails?.accessDetails || 'Keys with estate agent'}</div>
             <div className="text-slate-600 text-[11px]">Property Type: <strong>{primaryJob.propertyDetails?.propertyType || 'Residential'}</strong></div>
+            {primaryJob.quotedFee != null && (
+              <div className="text-slate-600 text-[11px]">Base Fee (ex VAT): <strong className="text-emerald-700 font-mono">£{Number(primaryJob.quotedFee).toFixed(2)}</strong></div>
+            )}
             <div className="text-slate-500 text-[11px] pt-1 border-t border-slate-200">
               Client Contact: {primaryJob.customer} ({primaryJob.customerPhone || '+44 7700 900147'})
             </div>

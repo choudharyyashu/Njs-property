@@ -3683,7 +3683,7 @@ export const CustomerReportsPage = () => {
     property: `${j.property}, ${j.location}`,
     date: j.date || '27/10/2026',
     size: '14.2 MB',
-    surveyor: j.surveyor || 'Assigned Chartered Surveyor',
+    surveyor: j.surveyor || 'Assigned Surveyor',
     conditionRating: 'Condition 1 & 2 (Official RICS Traffic-Light Audit)',
     reportPdfUrl: j.reportPdfUrl || null,
   }));
@@ -3695,7 +3695,7 @@ export const CustomerReportsPage = () => {
     property: `${r.propertyAddress || 'Subject Property'}${r.postcode ? `, ${r.postcode}` : ''}`,
     date: r.inspectionDate ? new Date(r.inspectionDate).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB'),
     size: '14.2 MB',
-    surveyor: r.surveyor?.name || 'Assigned Chartered Surveyor',
+    surveyor: r.surveyor?.name || 'Assigned Surveyor',
     conditionRating: 'Condition 1 & 2 (Official RICS Traffic-Light Audit)',
     reportPdfUrl: r.reportPdfUrl || null,
   }));
@@ -3746,7 +3746,7 @@ export const CustomerReportsPage = () => {
       clientName: 'Sample Client (Anonymised)',
       property: level === 2 ? '14 Mayfair Gate, London W1K' : '24 Kensington Palace Gardens, London W8',
       surveyType: level === 2 ? 'RICS Level 2 Home Survey' : 'RICS Level 3 Building Survey',
-      surveyorName: 'NJS Lead Chartered Surveyor',
+      surveyorName: 'NJS Lead Surveyor',
     });
     addToast({
       type: 'success',
@@ -4629,8 +4629,8 @@ export const CustomerAssignedSurveyorPage = () => {
   const surveyor = SURVEYORS.find((s) => s.name === surveyorName) || {
     name: surveyorName,
     credentials: assignedSurveyor?.accreditation
-      ? `${assignedSurveyor.accreditation} Chartered Surveyor`
-      : 'RICS Chartered Surveyor',
+      ? `${assignedSurveyor.accreditation} Surveyor`
+      : 'RICS Surveyor',
     postcodes: assignedSurveyor?.postcodeCoverage || 'London & Home Counties',
     avatar: (assignedSurveyor?.avatar && !assignedSurveyor.avatar.includes('unsplash.com')) ? assignedSurveyor.avatar : null,
   };
@@ -4646,7 +4646,7 @@ export const CustomerAssignedSurveyorPage = () => {
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       <PageHeader
-        title="Assigned Chartered Surveyor"
+        title="Assigned Surveyor"
         subtitle="Meet the certified RICS professional conducting your inspection."
         breadcrumb={['Customer Portal', 'Assigned Surveyor']}
       />
@@ -4659,7 +4659,7 @@ export const CustomerAssignedSurveyorPage = () => {
             </div>
             <h3 className="text-lg font-black text-[#0B1F4D]">Surveyor Allocation in Progress</h3>
             <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-              Our operations dispatch desk is assigning an accredited local RICS chartered surveyor to your property.
+              Our operations dispatch desk is assigning an accredited local RICS surveyor to your property.
               As soon as your appointment is locked, their verified RICS credentials, direct contact, and profile will appear here.
             </p>
           </div>
@@ -5930,7 +5930,7 @@ export const CustomerPreviousSurveysPage = () => {
                 </span>
                 <h4 className="text-sm font-bold text-slate-900 mt-1">{s.propertyAddress || s.property}</h4>
                 <p className="text-xs text-slate-500">
-                  {s.serviceType || s.type} • Surveyor: {s.surveyor?.name || s.surveyor || 'Chartered Surveyor'} • Completed {s.inspectionDate ? new Date(s.inspectionDate).toLocaleDateString('en-GB') : s.date}
+                  {s.serviceType || s.type} • Surveyor: {s.surveyor?.name || s.surveyor || 'Surveyor'} • Completed {s.inspectionDate ? new Date(s.inspectionDate).toLocaleDateString('en-GB') : s.date}
                 </p>
               </div>
 
@@ -6180,7 +6180,7 @@ export const CustomerSupportPage = () => {
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       <PageHeader
         title="Customer Support & Survey Inquiries"
-        subtitle="Speak directly with our survey dispatch desk or message your assigned chartered surveyor."
+        subtitle="Speak directly with our survey dispatch desk or message your assigned surveyor."
         breadcrumb={['Customer Portal', 'Support']}
       />
 
@@ -6416,7 +6416,7 @@ export const CustomerSupportPage = () => {
               <div className="border-t border-slate-100 pt-2">
                 <p className="font-bold text-slate-800">Can I talk to my surveyor?</p>
                 <p className="mt-0.5 text-slate-500">
-                  Yes, every inspection includes a direct phone debrief with your assigned chartered surveyor once your report is ready.
+                  Yes, every inspection includes a direct phone debrief with your assigned surveyor once your report is ready.
                 </p>
               </div>
 
