@@ -137,22 +137,25 @@ const JobRowActions = ({
     if (buttonRef.current) {
       const rect = buttonRef.current.getBoundingClientRect();
       const menuWidth = 230;
-      const menuHeight = 280;
+      const menuHeight = 420;
       const spaceBelow = window.innerHeight - rect.bottom;
       const spaceAbove = rect.top;
-      const openUpward = spaceBelow < menuHeight && spaceAbove >= menuHeight;
+      const openUpward = spaceBelow < menuHeight && spaceAbove > spaceBelow;
 
       let top = null;
       let bottom = null;
+      let maxHeight = 'calc(100vh - 20px)';
       if (openUpward) {
         bottom = Math.max(8, Math.round(window.innerHeight - rect.top + 6));
+        maxHeight = `${Math.max(180, window.innerHeight - bottom - 12)}px`;
       } else {
         top = Math.max(8, Math.round(rect.bottom + 6));
+        maxHeight = `${Math.max(180, window.innerHeight - top - 12)}px`;
       }
 
       const left = Math.max(12, Math.min(Math.round(rect.right - menuWidth), window.innerWidth - menuWidth - 12));
 
-      setCoords({ top, bottom, left });
+      setCoords({ top, bottom, left, maxHeight });
       setIsOpen(true);
     }
   };
@@ -225,7 +228,7 @@ const JobRowActions = ({
               left: `${coords.left}px`,
               width: '230px',
               zIndex: 999999,
-              maxHeight: 'calc(100vh - 20px)',
+              maxHeight: coords.maxHeight || 'calc(100vh - 20px)',
             }}
             className="bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 animate-in fade-in zoom-in-95 duration-100 text-left overflow-y-auto"
           >
