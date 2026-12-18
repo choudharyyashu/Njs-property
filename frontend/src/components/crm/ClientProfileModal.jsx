@@ -32,12 +32,13 @@ import {
   FileCheck2,
   CalendarClock,
   Upload,
+  Ban,
 } from 'lucide-react';
 import { useClientProfiles } from '../../data/clientProfiles';
 import { useToast } from '../ToastContext';
 import { useAuth } from '../../auth/AuthContext';
 import { api } from '../../api/apiClient';
-import { adminCrmAndLeadsApi, adminSurveyJobsApi } from '../../api/adminApi';
+import { adminCrmAndLeadsApi, adminSurveyJobsApi, bookingChangesApi } from '../../api/adminApi';
 import { quoteServices } from '../../config/services';
 import {
   dispatchUnbookedBookingReminder,
@@ -78,6 +79,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [uploadReportJob, setUploadReportJob] = useState(null);
   const [showChangeSurveyType, setShowChangeSurveyType] = useState(false);
   const [nextSurveyType, setNextSurveyType] = useState('');
+  const [resendWelcomeOnSurveyChange, setResendWelcomeOnSurveyChange] = useState(true);
+  const [cancelJobTarget, setCancelJobTarget] = useState(null);
+  const [cancelJobReason, setCancelJobReason] = useState('');
+  const [isCancellingJob, setIsCancellingJob] = useState(false);
   const [clientFile, setClientFile] = useState(null);
   const [isLoadingFile, setIsLoadingFile] = useState(false);
   const [clientActionModal, setClientActionModal] = useState(null); // null | 'archive' | 'delete'
@@ -888,7 +893,12 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
         {/* Admin Progress Tracker (Quote Requested -> Proposal Issued -> Terms -> Paid -> Booked -> Released) */}
         <div className="px-5 sm:px-6 pt-4 bg-slate-50/40">
-          <AdminStageTracker clientFile={clientFile} title="Client Progress Tracker" />
+          <AdminStageTracker
+            clientFile={clientFile}
+            preferredJobId={jobId}
+            preferredLeadId={lead?.dbId || (typeof lead?.id === 'number' ? lead.id : null)}
+            title="Client Progress Tracker"
+          />
         </div>
 
         {/* ================= CONTENT BODY ================= */}
@@ -1679,7 +1689,91 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                           <span className="px-2 py-0.5 rounded bg-slate-100 font-semibold text-[#0B1F4D]">
                             {primaryJob?.stage || primaryLead?.status || 'Quote / Enquiry'}
                           </span>
+                          {primaryJob?.cancelled && (
+                            <span className="ml-2 px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[11px]">
+                              CANCELLED
+                            </span>
+                          )}
                         </div>
+                        {!primaryJob && primaryLead && (
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNextSurveyType(primaryLead.serviceType || quoteServices[0]?.name || '');
+                                setResendWelcomeOnSurveyChange(true);
+                                setShowChangeSurveyType((prev) => !prev);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-[11px] font-bold text-[#0B1F4D] cursor-pointer"
+                            >
+                              <FileCheck2 className="w-3.5 h-3.5 text-indigo-600" />
+                              <span>Change Lead Survey Type</span>
+                            </button>
+                            {showChangeSurveyType && (
+                              <div className="mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <select
+                                    value={nextSurveyType}
+                                    onChange={(e) => setNextSurveyType(e.target.value)}
+                                    className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800"
+                                  >
+                                    <option value="">Select survey type...</option>
+                                    {quoteServices.map((svc) => (
+                                      <option key={svc.id || svc.name} value={svc.name || svc.title}>
+                                        {svc.name || svc.title}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    disabled={!nextSurveyType || quickActionBusy === 'leadSurveyType'}
+                                    onClick={async () => {
+                                      setQuickActionBusy('leadSurveyType');
+                                      try {
+                                        const res = await adminCrmAndLeadsApi.updateLeadServiceType(primaryLead.id, {
+                                          serviceType: nextSurveyType,
+                                          sendWelcomeEmail: resendWelcomeOnSurveyChange,
+                                        });
+                                        const data = res?.data || res;
+                                        addToast({
+                                          type: 'success',
+                                          title: data?.welcomeEmailSent ? 'Survey Type Updated & Welcome Sent' : 'Survey Type Updated',
+                                          message: data?.welcomeEmailSent
+                                            ? `Updated to ${nextSurveyType} and resent Welcome Email.`
+                                            : `Updated to ${nextSurveyType}.`,
+                                        });
+                                        setShowChangeSurveyType(false);
+                                        clientFileCache.clear();
+                                        await fetchClientFile(true);
+                                        triggerLiveRefresh();
+                                      } catch (err) {
+                                        addToast({
+                                          type: 'error',
+                                          title: 'Update Failed',
+                                          message: err?.message || 'Could not update lead survey type.',
+                                        });
+                                      } finally {
+                                        setQuickActionBusy('');
+                                      }
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                                  >
+                                    Save
+                                  </button>
+                                </div>
+                                <label className="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={resendWelcomeOnSurveyChange}
+                                    onChange={(e) => setResendWelcomeOnSurveyChange(e.target.checked)}
+                                    className="rounded border-slate-300"
+                                  />
+                                  <span>Resend Welcome Email for updated service</span>
+                                </label>
+                              </div>
+                            )}
+                          </div>
+                        )}
                         <p className="text-slate-600 leading-relaxed">
                           Review client details, dispatch quotation or terms, record payment, and allocate an accredited surveyor to progress this instruction.
                         </p>
@@ -2257,6 +2351,20 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             <CalendarClock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                             <span>Rearrange Inspection / Assign</span>
                           </button>
+
+                          {!primaryJob.cancelled && String(primaryJob.stage || '').toUpperCase() !== 'COMPLETE' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCancelJobReason('');
+                                setCancelJobTarget(primaryJob);
+                              }}
+                              className="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-xs font-semibold text-amber-900 transition-colors cursor-pointer text-left"
+                            >
+                              <Ban className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                              <span>Cancel Job</span>
+                            </button>
+                          )}
 
                           <button
                             type="button"
@@ -3451,13 +3559,106 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
       {uploadReportJob && (
         <UploadSendReportModal
+          isOpen={Boolean(uploadReportJob)}
           job={uploadReportJob}
           onClose={() => setUploadReportJob(null)}
-          onSuccess={() => {
+          onSent={async () => {
             setUploadReportJob(null);
+            clientFileCache.clear();
+            await fetchClientFile(true);
             triggerLiveRefresh();
           }}
         />
+      )}
+
+      {cancelJobTarget && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          onClick={() => !isCancellingJob && setCancelJobTarget(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 bg-[#0B1F4D] text-white flex items-center justify-between">
+              <h4 className="text-sm font-bold">Cancel Survey Job</h4>
+              <button
+                type="button"
+                disabled={isCancellingJob}
+                onClick={() => setCancelJobTarget(null)}
+                className="p-1 rounded-lg hover:bg-white/15 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!cancelJobReason.trim()) return;
+                setIsCancellingJob(true);
+                try {
+                  const res = await bookingChangesApi.cancelJob(cancelJobTarget.id, {
+                    reason: cancelJobReason.trim(),
+                  });
+                  const data = res?.data || res;
+                  const refundCount = Array.isArray(data?.refundEligibleInvoices) ? data.refundEligibleInvoices.length : 0;
+                  addToast({
+                    type: 'success',
+                    title: 'Job Cancelled',
+                    message: refundCount > 0
+                      ? `Job cancelled and slot freed. ${refundCount} paid invoice(s) flagged for refund review.`
+                      : 'Job cancelled and appointment slot freed.',
+                  });
+                  setCancelJobTarget(null);
+                  clientFileCache.clear();
+                  await fetchClientFile(true);
+                  triggerLiveRefresh();
+                } catch (err) {
+                  addToast({
+                    type: 'error',
+                    title: 'Cancel Failed',
+                    message: err?.message || 'Could not cancel job.',
+                  });
+                } finally {
+                  setIsCancellingJob(false);
+                }
+              }}
+              className="p-5 space-y-3 text-xs"
+            >
+              <p className="text-slate-600">
+                Cancelling <strong>{cancelJobTarget.reference || `JOB-${cancelJobTarget.id}`}</strong> keeps the record and invoices intact while freeing the surveyor slot.
+              </p>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Cancellation Reason *</label>
+                <textarea
+                  rows={3}
+                  required
+                  value={cancelJobReason}
+                  onChange={(e) => setCancelJobReason(e.target.value)}
+                  placeholder="Enter reason for cancelling this job..."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={isCancellingJob}
+                  onClick={() => setCancelJobTarget(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold cursor-pointer"
+                >
+                  Keep Job
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCancellingJob || !cancelJobReason.trim()}
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+                >
+                  {isCancellingJob ? 'Cancelling...' : 'Confirm Cancel Job'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

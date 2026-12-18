@@ -867,6 +867,79 @@ export const importLsdAdmin = async (req, res, next) => {
   }
 };
 
+export const updateLeadSurveyType = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { serviceType, sendWelcomeEmail = false } = req.body || {};
+    const cleanServiceType = String(serviceType || '').trim();
+    if (!cleanServiceType) {
+      throw ApiError.badRequest('serviceType is required.');
+    }
+
+    const numId = parseInt(id, 10);
+    const where = !isNaN(numId) && String(numId) === String(id)
+      ? { OR: [{ id: numId }, { reference: String(id) }] }
+      : { reference: String(id) };
+
+    const targetLead = await prisma.lead.findFirst({ where });
+    if (!targetLead) {
+      throw ApiError.notFound(`Lead not found: ${id}`);
+    }
+
+    const updatedLead = await prisma.$transaction(async (tx) => {
+      const nextLead = await tx.lead.update({
+        where: { id: targetLead.id },
+        data: { serviceType: cleanServiceType },
+      });
+
+      await tx.job.updateMany({
+        where: {
+          leadId: targetLead.id,
+          stage: { not: 'COMPLETE' },
+        },
+        data: { serviceType: cleanServiceType },
+      });
+
+      return nextLead;
+    });
+
+    await logActivity({
+      leadId: updatedLead.id,
+      type: 'LEAD_SERVICE_UPDATED',
+      actorType: 'ADMIN',
+      actorId: req.user?.id || null,
+      summary: `Survey type updated from "${targetLead.serviceType}" to "${cleanServiceType}"`,
+      metadata: {
+        previousServiceType: targetLead.serviceType,
+        serviceType: cleanServiceType,
+        sendWelcomeEmail: Boolean(sendWelcomeEmail),
+      },
+    }).catch(() => {});
+
+    let welcomeEmailSent = false;
+    let welcomeEmailError = null;
+    if (sendWelcomeEmail === true) {
+      try {
+        const emailRes = await sendStage1WelcomeEmail({ lead: updatedLead, force: true });
+        welcomeEmailSent = Boolean(emailRes?.success);
+        welcomeEmailError = emailRes?.error || emailRes?.reason || null;
+      } catch (emailErr) {
+        welcomeEmailError = emailErr?.message || 'Failed to resend welcome email';
+      }
+    }
+
+    return ApiResponse.success(
+      res,
+      { lead: updatedLead, welcomeEmailSent, welcomeEmailError },
+      welcomeEmailSent
+        ? `Survey type updated to ${cleanServiceType} and Welcome Email resent.`
+        : `Survey type updated to ${cleanServiceType}.`
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const deleteLead = async (req, res, next) => {
   try {
     const { id } = req.params;

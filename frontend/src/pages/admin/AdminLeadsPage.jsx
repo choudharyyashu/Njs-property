@@ -46,6 +46,7 @@ import { useToast } from '../../components/ToastContext';
 import { adminCrmAndLeadsApi, adminDashboardApi, adminSettingsApi } from '../../api/adminApi';
 import { ClientProfileModal } from '../../components/crm/ClientProfileModal';
 import { LEAD_SOURCES, LEAD_STATUSES, useLeads, formatLeadReference } from '../../data/leads';
+import { quoteServices } from '../../config/services';
 import { dispatchAutoQuoteForLead } from '../../services/autoQuoteService';
 import {
   EMAIL_STATUS_OPTIONS,
@@ -956,6 +957,18 @@ export const AdminLeadsPage = () => {
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [viewingLead, setViewingLead] = useState(null);
+  const [leadSurveyDraft, setLeadSurveyDraft] = useState('');
+  const [resendWelcomeOnSurveyChange, setResendWelcomeOnSurveyChange] = useState(true);
+  const [savingLeadSurveyType, setSavingLeadSurveyType] = useState(false);
+
+  useEffect(() => {
+    if (viewingLead) {
+      setLeadSurveyDraft(
+        viewingLead.serviceType || viewingLead.surveyType || viewingLead.enquiry || quoteServices[0]?.name || ''
+      );
+      setResendWelcomeOnSurveyChange(true);
+    }
+  }, [viewingLead?.id]);
   const [isEditingLeadContact, setIsEditingLeadContact] = useState(false);
   const [isSavingLeadEdit, setIsSavingLeadEdit] = useState(false);
   const [leadEditForm, setLeadEditForm] = useState({
@@ -2665,6 +2678,81 @@ export const AdminLeadsPage = () => {
                   Property &amp; Scope
                 </span>
                 <div className="text-xs font-bold text-[#0B1F4D]">{viewingLead.enquiry || viewingLead.serviceType || viewingLead.surveyType || 'Homebuyer Survey — Level 2'}</div>
+                <div className="pt-2 border-t border-slate-100 space-y-2">
+                  <label className="block text-[11px] font-bold text-slate-600">Change Survey Type</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={leadSurveyDraft}
+                      onChange={(e) => setLeadSurveyDraft(e.target.value)}
+                      className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800"
+                    >
+                      {quoteServices.map((svc) => (
+                        <option key={svc.id || svc.name} value={svc.name || svc.title}>
+                          {svc.name || svc.title}
+                        </option>
+                      ))}
+                      {leadSurveyDraft && !quoteServices.some((s) => (s.name || s.title) === leadSurveyDraft) && (
+                        <option value={leadSurveyDraft}>{leadSurveyDraft}</option>
+                      )}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={savingLeadSurveyType || !leadSurveyDraft}
+                      onClick={async () => {
+                        const targetId = viewingLead.dbId || viewingLead.id;
+                        if (!targetId || !leadSurveyDraft) return;
+                        setSavingLeadSurveyType(true);
+                        try {
+                          const res = await adminCrmAndLeadsApi.updateLeadServiceType(targetId, {
+                            serviceType: leadSurveyDraft,
+                            sendWelcomeEmail: resendWelcomeOnSurveyChange,
+                          });
+                          const data = res?.data || res;
+                          setViewingLead((prev) =>
+                            prev ? { ...prev, enquiry: leadSurveyDraft, serviceType: leadSurveyDraft, surveyType: leadSurveyDraft } : prev
+                          );
+                          setLeads((prev) =>
+                            prev.map((l) =>
+                              l.id === viewingLead.id || l.dbId === targetId
+                                ? { ...l, enquiry: leadSurveyDraft, serviceType: leadSurveyDraft, surveyType: leadSurveyDraft }
+                                : l
+                            )
+                          );
+                          addToast({
+                            type: 'success',
+                            title: data?.welcomeEmailSent ? 'Survey Type Updated & Welcome Email Sent' : 'Survey Type Updated',
+                            message: data?.welcomeEmailSent
+                              ? `Updated to ${leadSurveyDraft} and resent Welcome Email.`
+                              : resendWelcomeOnSurveyChange && data?.welcomeEmailError
+                              ? `Updated to ${leadSurveyDraft} (Welcome Email skipped/failed: ${data.welcomeEmailError}).`
+                              : `Updated lead survey type to ${leadSurveyDraft}.`,
+                          });
+                          fetchBackendData();
+                        } catch (err) {
+                          addToast({
+                            type: 'error',
+                            title: 'Update Failed',
+                            message: err?.message || 'Could not update lead survey type.',
+                          });
+                        } finally {
+                          setSavingLeadSurveyType(false);
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#0B1F4D] hover:bg-[#162E6E] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                    >
+                      {savingLeadSurveyType ? 'Saving...' : 'Update'}
+                    </button>
+                  </div>
+                  <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={resendWelcomeOnSurveyChange}
+                      onChange={(e) => setResendWelcomeOnSurveyChange(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    <span>Resend Welcome Email for updated service</span>
+                  </label>
+                </div>
                 <div className="text-xs text-slate-700 flex items-start gap-1.5">
                   <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
                   {viewingLead.property}

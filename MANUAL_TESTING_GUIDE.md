@@ -454,3 +454,80 @@ This file tracks manual testing steps for recent fixes and features.
 1. Open any Client Profile in Admin Portal, click **Edit property / Agent** (under **Property details**).
 2. Under **Estate Agent / Agency Details**, enter access/key safe instructions in **Access Notes / Key Safe Instructions** (for example: `"Immediately to the left of the front door is a shed and on the inside of that door is the key safe. The code is 5383."`) and click **Save Details**.
 3. Confirm the **Access Notes** appear under **Access / Estate Agent:** on the Client Profile, and persist after closing and reopening the Client Profile (and on refresh).
+
+---
+
+## 28. Client & Survey Progress Tracker — 8-Step Flow (`Terms Signed → Payment Received → Booked`)
+
+### What Changed
+- **8-Step Progress Tracker (`frontend/src/components/crm/AdminStageTracker.jsx`):**
+  - Inserted **`Step 5: Payment received`** (`payment_received`) directly after **`Step 4: Terms signed by client`** (`terms_signed`) and before **`Step 6: Booked`** (`booked`).
+  - Updated `resolveProgress` to mark `payment_received` done when any linked invoice has `status === 'PAID'`, any quote has `status === 'PAID'`, the job stage is `PAID` or later (`PAID`, `BOOKED`, `INSPECTED`, `DRAFTING`, `IN_PROGRESS`, `QA_REVIEW`, `REPORT_READY`, `RELEASED`, `COMPLETE`, `COMPLETED`), or the inspection is already booked/completed.
+  - Updated `activeIdx` step indices (`booked = 5`, `preparing_report = 6`, `completed = 7`) and formatted the grid as `grid-cols-2 sm:grid-cols-4` (two balanced rows of 4 steps).
+
+### Step-by-Step Completion Logic & Manual Testing
+Test this end-to-end on a fresh test lead/job while checking **Admin → Client Profile (`Client Progress Tracker`)** and **Job File (`Survey Progress Tracker`)** after each step:
+
+1. **Step 1 — `Quote`:**
+   - **Logic:** Marked complete when a lead, job, or quote exists (or job stage is `QUOTE_ISSUED` / `QUOTED` or later).
+   - **Test:** Create/open a lead or issue a quote in Admin → verify **Step 1** turns green and **Step 2** shows pending (`Clock`).
+2. **Step 2 — `Quote accepted by client`:**
+   - **Logic:** Marked complete when a quote has `status === 'ACCEPTED'` or job stage is `QUOTE_ACCEPTED` or later.
+   - **Test:** Accept the quote in the Customer Portal (or via Admin lead/quote acceptance) → verify **Step 2** turns green and **Step 3** becomes active.
+3. **Step 3 — `Terms sent to client`:**
+   - **Logic:** Marked complete when at least one non-superseded `Term` exists (`activeTerms.length > 0`), `termsSigned` is true, or job stage is `TERMS_SENT`.
+   - **Test:** Dispatch Terms of Engagement from Admin → verify **Step 3** turns green and **Step 4** becomes active.
+4. **Step 4 — `Terms signed by client`:**
+   - **Logic:** Marked complete when an active `Term` has `signed: true` / `status === 'SIGNED'`, `job.termsSigned === true`, or job stage is `TERMS_SIGNED` or later.
+   - **Test:** Sign the Terms in Customer Portal → verify **Step 4** turns green and **Step 5 (`Payment received`)** becomes active (`Clock`, not `Booked`).
+5. **Step 5 — `Payment received` (New):**
+   - **Logic:** Marked complete when an invoice on the job/client has `status === 'PAID'`, a quote has `status === 'PAID'`, job stage is `PAID` or later, or the job is already booked/inspected/completed.
+   - **Test:** Before settling payment, confirm **Step 5 (`Payment received`)** is NOT checked green. Next, settle/verify BACS payment in **Admin → Quotations & Payments** or **Job File → Verify and Mark Paid** (setting `Invoice.status = PAID` / `Job.stage = PAID`) → verify **Step 5 (`Payment received`)** turns green while **Step 6 (`Booked`)** stays pending until an inspection date is booked.
+6. **Step 6 — `Booked`:**
+   - **Logic:** Marked complete when an `inspectionDate` / `scheduledDate` / `appointments` entry exists on the job, or job stage is `BOOKED` (or later). Stops at Step 6 (`activeIdx = 5`) until manual progression to Step 7.
+   - **Test:** Book/assign the surveyor & inspection date → verify **Step 6 (`Booked`)** turns green.
+7. **Step 7 — `Inspection complete and preparing report`:**
+   - **Logic:** Marked complete when job stage reaches `INSPECTED`, `DRAFTING`, `IN_PROGRESS`, `QA_REVIEW`, `REPORT_READY`, or completed.
+   - **Test:** Confirm inspection went ahead / move job to `INSPECTED` / `DRAFTING` → verify **Step 7** turns green.
+8. **Step 8 — `Report issued and completed`:**
+   - **Logic:** Marked complete when job stage is `RELEASED`, `COMPLETE`, or `COMPLETED`.
+   - **Test:** Release final report to customer / complete job → verify all 8 steps show green checkmarks and `Current Stage: Report issued and completed`.
+
+---
+
+## 29. Client Profile `Upload Report & Send PDF` Modal Fix
+
+### What Changed
+- **Frontend (`frontend/src/components/crm/ClientProfileModal.jsx`):**
+  - Passed `isOpen={Boolean(uploadReportJob)}` to `<UploadSendReportModal />` so clicking **Upload Report & Send PDF** under **Job Operations & Quick Actions** opens the modal instead of returning `null`.
+  - Replaced `onSuccess` with `onSent` and cleared `clientFileCache` + called `await fetchClientFile(true)` + `triggerLiveRefresh()` so the Progress Tracker immediately updates to **Step 8 (`Report issued and completed`)** after sending the PDF.
+
+### Manual Test Steps
+1. Open a Client Profile in Admin Portal, scroll to **Job Operations & Quick Actions**, and click the green **Upload Report & Send PDF** button.
+2. Confirm the **Upload & Send Report** modal opens cleanly.
+3. Upload/preview the PDF and click send; confirm the client receives the report email, `STORED DOCUMENTS` shows it as **Visible to Customer**, and the Progress Tracker advances to **Step 8 (`Report issued and completed`)**.
+
+---
+
+## 30. Repeat-Client Progress Tracker, Lead Survey Type Change + Welcome Resend, & Cancel Job
+
+### What Changed
+- **9. Per-Quote / Per-Job Progress Tracker (`frontend/src/components/crm/AdminStageTracker.jsx`, `ClientProfileModal.jsx`):**
+  - Scoped `AdminStageTracker` on Client Profile to each individual Job or unlinked Lead/Quote instead of aggregating `.some(...)` across all historical jobs.
+  - Added instruction selector pills when a repeat client has multiple quotes/jobs, defaulting to the newest active (non-completed/non-cancelled) instruction or the opened `preferredJobId`/`preferredLeadId`.
+- **10. Change Survey Type on Leads + Resend Welcome Email (`crmAndLeadsController.js`, `crmAndLeadsRoutes.js`, `adminApi.js`, `AdminLeadsPage.jsx`, `ClientProfileModal.jsx`):**
+  - Added `PATCH /api/v1/crm-and-leads/:id/service-type` (`updateLeadSurveyType`), updating `Lead.serviceType` (and any linked uncompleted `Job.serviceType`), logging `LEAD_SERVICE_UPDATED`, and optionally resending the Stage 1 Welcome Email (`sendStage1WelcomeEmail({ lead, force: true })`) for the updated service.
+  - Added the **Change Survey Type** selector + **Resend Welcome Email for updated service** checkbox inside **Admin → Leads → Lead Details** modal and lead-only **Client Profile**.
+- **11. Cancel Job for Paid / Active Jobs (`ClientProfileModal.jsx`, `JobFilePage.jsx`, `AdminJobsPage.jsx`):**
+  - Added **Cancel Job** button + reason modal (distinct from Archive and Delete) wired to `adminBookingChangesApi.cancelJob(jobId, { reason })` in **Client Profile → Job Operations & Quick Actions**, **Job File**, and **Admin → Jobs** row actions, plus `CANCELLED` badge/banner display.
+
+### Manual Test Steps
+1. **Repeat Client Progress Tracker (#9):**
+   - Open **Client Profile** for a client who has an older `COMPLETE` job and a newer `NEW` / `QUOTED` lead or job.
+   - Verify **Client Progress Tracker** defaults to the newer quote/job (showing Step 1/2 instead of all 8 steps green), and clicking the old job's pill switches the tracker to that job.
+2. **Change Lead Survey Type & Resend Welcome Email (#10):**
+   - Go to **Admin → Leads**, open a Lead's **View Details** modal (or open a lead-only **Client Profile**), change **Survey Type**, keep **Resend Welcome Email for updated service** ticked, and click **Update** / **Save**.
+   - Confirm the lead's survey type updates and a new Stage 1 Welcome Email for the updated service is dispatched and logged in **Emails**.
+3. **Cancel Job (#11):**
+   - Open an active/paid job in **Client Profile**, **Admin → Jobs** (`...` menu), or **Job File** (`/admin/jobs/:id`), click **Cancel Job**, enter a cancellation reason, and confirm.
+   - Confirm the job shows **CANCELLED**, scheduled appointments are freed, and invoices remain intact (with paid invoices flagged for refund review).

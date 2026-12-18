@@ -33,6 +33,7 @@ import {
   Trash2,
   Archive,
   X,
+  Ban,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { useLiveRefresh } from '../../hooks/useLiveRefresh';
@@ -49,7 +50,7 @@ import { UploadSendReportModal } from '../../components/crm/UploadSendReportModa
 import { Modal } from '../../components/common/Modal';
 import { useToast } from '../../components/ToastContext';
 import { api } from '../../api/apiClient';
-import { adminSurveyJobsApi, adminSurveyorsApi } from '../../api/adminApi';
+import { adminSurveyJobsApi, adminSurveyorsApi, bookingChangesApi } from '../../api/adminApi';
 import { quoteServices } from '../../config/services';
 import {
   dispatchUnbookedBookingReminder,
@@ -118,6 +119,7 @@ const JobRowActions = ({
   onSendBookingReminder,
   onSendPostInspectionUpdate,
   onSendReportReadyEmail,
+  onCancelJob,
   onArchiveJob,
   onDeleteJob,
 }) => {
@@ -384,6 +386,22 @@ const JobRowActions = ({
             <CalendarClock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
             <span>Rearrange Inspection / Assign</span>
           </button>
+
+          {/* Cancel Job Action */}
+          {!job?.cancelled && String(job?.stage || '').toUpperCase() !== 'COMPLETE' && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsOpen(false);
+                if (onCancelJob) onCancelJob(job);
+              }}
+              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-50 transition-colors cursor-pointer text-left"
+            >
+              <Ban className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>Cancel Job</span>
+            </button>
+          )}
 
           {/* Archive Job Action */}
           <button
@@ -674,6 +692,9 @@ export const AdminJobsPage = () => {
   const [isNewBookingModalOpen, setIsNewBookingModalOpen] = useState(false);
   const [selectedRescheduleJob, setSelectedRescheduleJob] = useState(null);
   const [selectedSurveyTypeJob, setSelectedSurveyTypeJob] = useState(null);
+  const [cancelJobTarget, setCancelJobTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancellingJob, setCancellingJob] = useState(false);
   const [nextSurveyType, setNextSurveyType] = useState('');
   const [savingSurveyType, setSavingSurveyType] = useState(false);
   const [selectedClientEmail, setSelectedClientEmail] = useState(null);
@@ -1357,6 +1378,10 @@ export const AdminJobsPage = () => {
                               navigate(`/admin/client-file?${params.toString()}`);
                             }}
                             onReschedule={(targetJob) => setSelectedRescheduleJob(targetJob)}
+                            onCancelJob={(targetJob) => {
+                              setCancelReason('');
+                              setCancelJobTarget(targetJob);
+                            }}
                             onChangeSurveyType={(targetJob) => {
                               setSelectedSurveyTypeJob(targetJob);
                               setNextSurveyType(
@@ -1604,6 +1629,79 @@ export const AdminJobsPage = () => {
                 <option value={nextSurveyType}>{nextSurveyType}</option>
               )}
             </select>
+          </div>
+        </Modal>
+      )}
+
+      {/* Cancel Survey Job Modal */}
+      {cancelJobTarget && (
+        <Modal
+          isOpen={!!cancelJobTarget}
+          onClose={() => !cancellingJob && setCancelJobTarget(null)}
+          title="Cancel Survey Job"
+          subtitle={`${cancelJobTarget.jobNo || `JOB-${cancelJobTarget.dbId || cancelJobTarget.id}`} • ${cancelJobTarget.customer || ''}`}
+          maxWidth="max-w-md"
+          footer={
+            <div className="flex justify-end gap-2 w-full">
+              <button
+                type="button"
+                disabled={cancellingJob}
+                onClick={() => setCancelJobTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Keep Job
+              </button>
+              <button
+                type="button"
+                disabled={cancellingJob || !cancelReason.trim()}
+                onClick={async () => {
+                  const targetId = cancelJobTarget?.dbId || cancelJobTarget?.id;
+                  if (!targetId || !cancelReason.trim()) return;
+                  setCancellingJob(true);
+                  try {
+                    const res = await bookingChangesApi.cancelJob(targetId, { reason: cancelReason.trim() });
+                    const data = res?.data || res;
+                    const refundCount = Array.isArray(data?.refundEligibleInvoices) ? data.refundEligibleInvoices.length : 0;
+                    addToast({
+                      type: 'success',
+                      title: 'Job Cancelled',
+                      message: refundCount > 0
+                        ? `Job cancelled and slot freed. ${refundCount} paid invoice(s) flagged for refund review.`
+                        : 'Job cancelled and appointment slot freed.',
+                    });
+                    setCancelJobTarget(null);
+                    fetchBackendJobs();
+                  } catch (err) {
+                    addToast({
+                      type: 'error',
+                      title: 'Cancel Failed',
+                      message: err?.message || 'Could not cancel survey job.',
+                    });
+                  } finally {
+                    setCancellingJob(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-xs font-bold text-white cursor-pointer"
+              >
+                {cancellingJob ? 'Cancelling...' : 'Confirm Cancel Job'}
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-3 text-xs">
+            <p className="text-slate-600">
+              Cancelling this job keeps the record and payment/invoice history intact while freeing the surveyor&apos;s scheduled slot.
+            </p>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Cancellation Reason *</label>
+              <textarea
+                rows={3}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Enter reason for cancelling this job..."
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
+              />
+            </div>
           </div>
         </Modal>
       )}

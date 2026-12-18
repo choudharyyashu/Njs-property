@@ -144,6 +144,12 @@ export const adminCrmAndLeadsApi = {
     statsCache.invalidate();
     return api.patch(`/crm-and-leads/${id}/status`, { status });
   },
+  updateLeadServiceType: (id, data) => {
+    leadsCache.invalidate();
+    bucketsCache.invalidate();
+    statsCache.invalidate();
+    return api.patch(`/crm-and-leads/${encodeURIComponent(id)}/service-type`, data);
+  },
   addCallLog: (callData) => {
     leadsCache.invalidate();
     return api.post('/crm-and-leads/call-logs', callData);
