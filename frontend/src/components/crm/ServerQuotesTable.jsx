@@ -357,7 +357,7 @@ export const ServerQuotesTable = ({ onAddQuote, onSoftDeleteQuote, onEditAndRese
                   onChange={(e) => setClientName(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && syncUrl(1)}
                   placeholder="Filter client..."
-                  className="w-full px-2 py-1 text-xs font-normal border rounded"
+                  className="w-full px-3 py-1.5 text-xs font-normal border border-slate-200 rounded-xl"
                 />
               </th>
               <th className="p-1.5">
@@ -367,7 +367,7 @@ export const ServerQuotesTable = ({ onAddQuote, onSoftDeleteQuote, onEditAndRese
                   onChange={(e) => setAddress(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && syncUrl(1)}
                   placeholder="Filter address..."
-                  className="w-full px-2 py-1 text-xs font-normal border rounded"
+                  className="w-full px-3 py-1.5 text-xs font-normal border border-slate-200 rounded-xl"
                 />
               </th>
               <th className="p-1.5">
@@ -377,7 +377,7 @@ export const ServerQuotesTable = ({ onAddQuote, onSoftDeleteQuote, onEditAndRese
                   onChange={(e) => setRefFilter(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && syncUrl(1)}
                   placeholder="NJS or SB ID..."
-                  className="w-full px-2 py-1 text-xs font-normal border rounded"
+                  className="w-full px-3 py-1.5 text-xs font-normal border border-slate-200 rounded-xl"
                 />
               </th>
               <th />
@@ -389,7 +389,7 @@ export const ServerQuotesTable = ({ onAddQuote, onSoftDeleteQuote, onEditAndRese
                   onChange={(e) => setPostcode(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && syncUrl(1)}
                   placeholder="Postcode..."
-                  className="w-full px-2 py-1 text-xs font-normal border rounded"
+                  className="w-full px-3 py-1.5 text-xs font-normal border border-slate-200 rounded-xl"
                 />
               </th>
               <th />

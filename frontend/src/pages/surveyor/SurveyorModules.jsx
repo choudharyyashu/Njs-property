@@ -1017,7 +1017,7 @@ export const SurveyorJobsPage = () => {
                     <div className="bg-white/80 p-2.5 rounded-xl border border-amber-200/60">
                       <span className="font-bold text-amber-900 block mb-0.5">Property Listing Link</span>
                       <a
-                        href={viewingJob.propertyLink}
+                        href={/^https?:\/\//i.test(viewingJob.propertyLink) ? viewingJob.propertyLink : `https://${viewingJob.propertyLink}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-[#2563EB] font-bold hover:underline break-all"

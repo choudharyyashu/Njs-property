@@ -693,7 +693,7 @@ export const SurveyorDashboardPage = () => {
             {primaryJob.propertyDetails?.propertyLink && (
               <div className="pt-1">
                 <a
-                  href={primaryJob.propertyDetails.propertyLink}
+                  href={/^https?:\/\//i.test(primaryJob.propertyDetails.propertyLink) ? primaryJob.propertyDetails.propertyLink : `https://${primaryJob.propertyDetails.propertyLink}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[11px] font-bold text-[#2563EB] hover:underline break-all"

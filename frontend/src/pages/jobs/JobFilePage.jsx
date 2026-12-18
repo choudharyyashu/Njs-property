@@ -348,7 +348,7 @@ export const JobFilePage = () => {
   }, [jobId]);
 
   const { updatedLabel, isRefreshing, refreshNow } = useLiveRefresh(loadJobFile, {
-    intervalMs: 20000,
+    intervalMs: 40000,
     enabled: Boolean(jobId),
   });
 
@@ -993,7 +993,21 @@ export const JobFilePage = () => {
                   <div className="space-y-1">
                     <div><span className="text-slate-500">Property value:</span> <strong>{job.lead?.estimatedValue || '—'}</strong></div>
                     <div><span className="text-slate-500">Bedrooms:</span> <strong>{job.lead?.sourceData?.bedrooms || '—'}</strong></div>
-                    <div><span className="text-slate-500">Property Link:</span> <strong>{job.propertyLink || job.lead?.propertyLink || '—'}</strong></div>
+                    <div>
+                      <span className="text-slate-500">Property Link:</span>{' '}
+                      {(job.propertyLink || job.lead?.propertyLink) ? (
+                        <a
+                          href={/^https?:\/\//i.test(job.propertyLink || job.lead?.propertyLink) ? (job.propertyLink || job.lead?.propertyLink) : `https://${job.propertyLink || job.lead?.propertyLink}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-bold text-blue-600 hover:underline break-all"
+                        >
+                          {job.propertyLink || job.lead?.propertyLink}
+                        </a>
+                      ) : (
+                        <strong>—</strong>
+                      )}
+                    </div>
                   </div>
                   <div className="space-y-1">
                     <div className="font-bold text-slate-900">Estate Agent / Access</div>
