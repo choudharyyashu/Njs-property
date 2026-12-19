@@ -403,16 +403,19 @@ export const updateLeadStatus = async (req, res, next) => {
 // Client Requirement #1: Call Notes
 export const addCallLog = async (req, res, next) => {
   try {
-    const { leadId, jobId, callerName, summary, durationMinutes } = req.body;
+    const { leadId, jobId, callerName, summary, durationMinutes, direction } = req.body;
 
     if (!summary || !callerName) {
       throw ApiError.badRequest('Caller name and call summary are required');
     }
 
+    const resolvedDirection = String(direction || '').trim().toLowerCase() === 'outbound' ? 'Outbound' : 'Inbound';
+
     const callLog = await prisma.callLog.create({
       data: {
         leadId: leadId ? parseInt(leadId) : null,
         jobId: jobId ? parseInt(jobId) : null,
+        direction: resolvedDirection,
         callerName,
         summary,
         durationMinutes: durationMinutes ? parseInt(durationMinutes) : null,
@@ -426,7 +429,7 @@ export const addCallLog = async (req, res, next) => {
       actorType: 'ADMIN',
       actorId: req.user?.id || null,
       type: 'CALL_LOGGED',
-      title: 'Telephone Call Logged',
+      title: `${resolvedDirection} Call Logged`,
       summary: `${summary} (by ${req.user?.name || 'Staff'})`,
     }).catch(() => { });
 
@@ -453,9 +456,14 @@ export const updateCallLog = async (req, res, next) => {
       throw ApiError.notFound(`Call log #${callId} not found`);
     }
 
+    const updatePayload = { summary };
+    if (req.body?.direction !== undefined) {
+      updatePayload.direction = String(req.body.direction || '').trim().toLowerCase() === 'outbound' ? 'Outbound' : 'Inbound';
+    }
+
     const callLog = await prisma.callLog.update({
       where: { id: callId },
-      data: { summary },
+      data: updatePayload,
     });
 
     return ApiResponse.success(res, { callLog }, 'Call log updated');
@@ -1294,7 +1302,9 @@ export const getClientFile = async (req, res, next) => {
         tenure: primaryJob?.tenure || primaryLead?.tenure || primaryLead?.sourceData?.freeholdLeasehold || '',
         listedBuilding: primaryJob?.listedBuilding || primaryLead?.listedBuilding || '',
         propertySize: primaryJob?.propertySize || primaryLead?.propertySize || '',
+        propertyType: primaryLead?.propertyType || '',
         bedrooms: primaryJob?.bedrooms ?? primaryLead?.bedrooms ?? primaryLead?.sourceData?.bedrooms ?? null,
+        serviceType: primaryJob?.serviceType || primaryLead?.serviceType || '',
         propertyLink:
           primaryJob?.propertyLink ||
           primaryLead?.propertyLink ||
@@ -1636,7 +1646,9 @@ export const updateClientDetails = async (req, res, next) => {
       tenure,
       listedBuilding,
       propertySize,
+      propertyType,
       bedrooms,
+      serviceType,
       clientType,
       clientCompanyName,
       clientCompanyNumber,
@@ -1686,6 +1698,13 @@ export const updateClientDetails = async (req, res, next) => {
     if (tenure !== undefined) leadUpdate.tenure = String(tenure).trim() || null;
     if (listedBuilding !== undefined) leadUpdate.listedBuilding = String(listedBuilding).trim() || null;
     if (propertySize !== undefined) leadUpdate.propertySize = String(propertySize).trim() || null;
+    if (propertyType !== undefined) leadUpdate.propertyType = String(propertyType).trim() || null;
+    if (serviceType !== undefined && String(serviceType).trim()) {
+      leadUpdate.serviceType = String(serviceType).trim();
+      if (!leadUpdate.serviceType.toLowerCase().includes('needs review')) {
+        leadUpdate.needsReview = false;
+      }
+    }
     if (bedrooms !== undefined) {
       const bStr = String(bedrooms ?? '').trim();
       if (!bStr) {
@@ -1730,6 +1749,9 @@ export const updateClientDetails = async (req, res, next) => {
     if (tenure !== undefined) jobUpdate.tenure = String(tenure).trim() || null;
     if (listedBuilding !== undefined) jobUpdate.listedBuilding = String(listedBuilding).trim() || null;
     if (propertySize !== undefined) jobUpdate.propertySize = String(propertySize).trim() || null;
+    if (serviceType !== undefined && String(serviceType).trim()) {
+      jobUpdate.serviceType = String(serviceType).trim();
+    }
     if (bedrooms !== undefined) {
       const bStr = String(bedrooms ?? '').trim();
       if (!bStr) {
@@ -1774,26 +1796,6 @@ export const updateClientDetails = async (req, res, next) => {
       }
       if (jobIds.length && Object.keys(jobUpdate).length > 0) {
         await tx.job.updateMany({ where: { id: { in: jobIds } }, data: jobUpdate });
-      }
-      if (resolvedAccessNotes !== undefined && leadIds.length > 0) {
-        const cleanAccessNote = String(resolvedAccessNotes).trim() || null;
-        for (const lId of leadIds) {
-          const existingSd = await tx.leadSourceData.findUnique({ where: { leadId: lId } });
-          const nextRaw = {
-            ...(existingSd?.rawPayload && typeof existingSd.rawPayload === 'object' ? existingSd.rawPayload : {}),
-            accessNotes: cleanAccessNote,
-          };
-          if (existingSd) {
-            await tx.leadSourceData.update({
-              where: { leadId: lId },
-              data: { rawPayload: nextRaw },
-            });
-          } else if (cleanAccessNote) {
-            await tx.leadSourceData.create({
-              data: { leadId: lId, rawPayload: nextRaw },
-            });
-          }
-        }
       }
       if ((contactIds.length || effectiveEmail) && Object.keys(contactUpdate).length > 0) {
         await tx.contact.updateMany({

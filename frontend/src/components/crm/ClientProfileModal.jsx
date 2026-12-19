@@ -33,6 +33,8 @@ import {
   CalendarClock,
   Upload,
   Ban,
+  ChevronDown,
+  Zap,
 } from 'lucide-react';
 import { useClientProfiles } from '../../data/clientProfiles';
 import { useToast } from '../ToastContext';
@@ -90,7 +92,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
   const [isProcessingClientAction, setIsProcessingClientAction] = useState(false);
   const [editDetailsOpen, setEditDetailsOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '', propertyLink: '', propertyValue: '', tenure: '', listedBuilding: '', propertySize: '', bedrooms: '' });
+  const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '', propertyLink: '', propertyValue: '', tenure: '', listedBuilding: '', propertySize: '', propertyType: '', bedrooms: '', serviceType: '' });
   const [surveyLookupLoading, setSurveyLookupLoading] = useState(false);
   const [surveyAddresses, setSurveyAddresses] = useState([]);
   const [surveyLookupMsg, setSurveyLookupMsg] = useState('');
@@ -98,6 +100,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [homeAddresses, setHomeAddresses] = useState([]);
   const [homeLookupMsg, setHomeLookupMsg] = useState('');
   const [isSavingDetails, setIsSavingDetails] = useState(false);
+  const [topQuickActionsOpen, setTopQuickActionsOpen] = useState(false);
 
   const handleEditAddressLookup = async (target) => {
     const isHome = target === 'home';
@@ -153,6 +156,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     }
   };
   const [previewEmail, setPreviewEmail] = useState(null);
+  const [expandedQuoteId, setExpandedQuoteId] = useState(null);
   const [profileDocType, setProfileDocType] = useState('REPORT_DRAFT');
   const [profileDocFile, setProfileDocFile] = useState(null);
   const [profileDocVisible, setProfileDocVisible] = useState(false);
@@ -336,6 +340,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     tenure: apiClient?.tenure || primaryJob?.tenure || primaryLead?.tenure || primaryLead?.sourceData?.freeholdLeasehold || '',
     listedBuilding: apiClient?.listedBuilding || primaryJob?.listedBuilding || primaryLead?.listedBuilding || '',
     propertySize: apiClient?.propertySize || primaryJob?.propertySize || primaryLead?.propertySize || '',
+    propertyType: apiClient?.propertyType || primaryLead?.propertyType || '',
     bedrooms: apiClient?.bedrooms ?? primaryJob?.bedrooms ?? primaryLead?.bedrooms ?? primaryLead?.sourceData?.bedrooms ?? '',
     propertyLink:
       apiClient?.propertyLink ||
@@ -373,7 +378,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const mappedDbCalls = apiCallLogs.map((c) => ({
     id: `db-call-${c.id}`,
     dbId: c.id,
-    direction: 'Inbound',
+    direction: c.direction === 'Outbound' ? 'Outbound' : 'Inbound',
     staff: c.handlerName || 'Admin',
     duration: c.durationMinutes ? `${c.durationMinutes} mins` : '—',
     subject: c.callerName ? `Call with ${c.callerName}` : 'Telephone Call',
@@ -422,6 +427,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
         leadId: primaryLeadId,
         jobId: primaryJobId,
         callerName: client.name || client.email || 'Client',
+        direction: callForm.direction || 'Inbound',
         summary: callForm.subject.trim()
           ? `${callForm.subject.trim()}: ${callForm.notes.trim()}`
           : callForm.notes.trim(),
@@ -701,7 +707,9 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         tenure: client.tenure || '',
                         listedBuilding: client.listedBuilding || '',
                         propertySize: client.propertySize || '',
+                        propertyType: client.propertyType || '',
                         bedrooms: client.bedrooms != null && client.bedrooms !== '' ? String(client.bedrooms) : '',
+                        serviceType: apiClient?.serviceType || primaryJob?.serviceType || primaryLead?.serviceType || '',
                         clientHomeAddress: client.homeAddress || '',
                         clientHomePostcode: client.homePostcode || '',
                         clientType: client.clientType || 'INDIVIDUAL',
@@ -723,6 +731,274 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     <Pencil className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Edit Details</span>
                   </button>
+                  {primaryJob && (() => {
+                    const topJobRef = primaryJob.reference || `JOB-${primaryJob.id}`;
+                    const topJobAddr = primaryJob.propertyAddress || client.address || '';
+                    const topMappedJob = {
+                      id: primaryJob.id,
+                      dbId: primaryJob.id,
+                      jobNo: topJobRef,
+                      customer: primaryJob.clientName || client.name,
+                      customerEmail: primaryJob.clientEmail || client.email,
+                      property: topJobAddr,
+                      surveyType: primaryJob.serviceType,
+                    };
+                    return (
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setTopQuickActionsOpen((prev) => !prev)}
+                          title="Job Operations & Quick Actions"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-500/25 hover:bg-blue-500/35 border border-blue-300/40 text-blue-50 text-[11px] font-bold transition-all cursor-pointer"
+                        >
+                          <Zap className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Quick Actions</span>
+                          <ChevronDown className="w-3 h-3" />
+                        </button>
+                        {topQuickActionsOpen && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => setTopQuickActionsOpen(false)} />
+                            <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 text-left max-h-[75vh] overflow-y-auto">
+                              <div className="px-3.5 py-1.5 border-b border-slate-100 flex items-center justify-between">
+                                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                                  Job Actions ({topJobRef})
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTopQuickActionsOpen(false);
+                                  navigate(`/admin/jobs/${primaryJob.id}`);
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-[#0B1F4D] hover:bg-blue-50 transition-colors cursor-pointer text-left"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                <span>Open Job Workspace</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTopQuickActionsOpen(false);
+                                  setActiveTab('calls');
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-[#0B1F4D] hover:bg-blue-50 transition-colors cursor-pointer text-left"
+                              >
+                                <PhoneCall className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                <span>Call Notes &amp; Complaints</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTopQuickActionsOpen(false);
+                                  navigator.clipboard?.writeText(topJobRef);
+                                  addToast({ type: 'success', title: 'Copied', message: `${topJobRef} copied to clipboard.` });
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer text-left"
+                              >
+                                <Copy className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                <span>Copy Job Reference</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTopQuickActionsOpen(false);
+                                  if (!topJobAddr) return;
+                                  navigator.clipboard?.writeText(topJobAddr);
+                                  addToast({ type: 'success', title: 'Copied', message: 'Property address copied.' });
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer text-left"
+                              >
+                                <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                                <span>Copy Property Address</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTopQuickActionsOpen(false);
+                                  navigate(`/admin/jobs/${primaryJob.id}?tab=access`);
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-amber-50 transition-colors cursor-pointer text-left"
+                              >
+                                <Building2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                <span>View Access &amp; Keys</span>
+                              </button>
+                              <div className="my-1 border-t border-slate-100" />
+                              <button
+                                type="button"
+                                disabled={quickActionBusy === 'chase'}
+                                onClick={async () => {
+                                  setTopQuickActionsOpen(false);
+                                  setQuickActionBusy('chase');
+                                  try {
+                                    await dispatchUnbookedBookingReminder(topMappedJob);
+                                    addToast({
+                                      type: 'success',
+                                      title: 'Booking Chase Sent',
+                                      message: `Booking reminder sent to ${topMappedJob.customerEmail || 'client'}.`,
+                                    });
+                                    triggerLiveRefresh();
+                                  } catch (err) {
+                                    addToast({
+                                      type: 'error',
+                                      title: 'Chase Failed',
+                                      message: err?.message || 'Could not send booking chase.',
+                                    });
+                                  } finally {
+                                    setQuickActionBusy('');
+                                  }
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50 transition-colors cursor-pointer text-left disabled:opacity-50"
+                              >
+                                <Mail className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                <span>Send Booking Chase ({primaryJob.bookingReminderCount || 0}/2)</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={quickActionBusy === 'post'}
+                                onClick={async () => {
+                                  setTopQuickActionsOpen(false);
+                                  setQuickActionBusy('post');
+                                  try {
+                                    await dispatchPostInspectionUpdate(topMappedJob);
+                                    addToast({
+                                      type: 'success',
+                                      title: 'Post-Survey Update Sent',
+                                      message: `Update email sent to ${topMappedJob.customerEmail || 'client'}.`,
+                                    });
+                                    triggerLiveRefresh();
+                                  } catch (err) {
+                                    addToast({
+                                      type: 'error',
+                                      title: 'Dispatch Failed',
+                                      message: err?.message || 'Could not send post-survey update.',
+                                    });
+                                  } finally {
+                                    setQuickActionBusy('');
+                                  }
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50 transition-colors cursor-pointer text-left disabled:opacity-50"
+                              >
+                                <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                <span>Send Post-Survey Update</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTopQuickActionsOpen(false);
+                                  setUploadReportJob(topMappedJob);
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 transition-colors cursor-pointer text-left"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                <span>Upload Report &amp; Send PDF</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={quickActionBusy === 'wentAhead'}
+                                onClick={async () => {
+                                  setTopQuickActionsOpen(false);
+                                  setQuickActionBusy('wentAhead');
+                                  try {
+                                    await adminSurveyJobsApi.confirmInspectionWentAhead(primaryJob.id);
+                                    addToast({
+                                      type: 'success',
+                                      title: 'Inspection Confirmed',
+                                      message: `Inspection went ahead confirmed for ${topJobRef}.`,
+                                    });
+                                    triggerLiveRefresh();
+                                  } catch (err) {
+                                    addToast({
+                                      type: 'error',
+                                      title: 'Action Failed',
+                                      message: err?.message || 'Could not confirm inspection went ahead.',
+                                    });
+                                  } finally {
+                                    setQuickActionBusy('');
+                                  }
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 transition-colors cursor-pointer text-left disabled:opacity-50"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                <span>Confirm Inspection Went Ahead</span>
+                              </button>
+                              <div className="my-1 border-t border-slate-100" />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTopQuickActionsOpen(false);
+                                  setActiveTab('overview');
+                                  setNextSurveyType(primaryJob.serviceType || '');
+                                  setShowChangeSurveyType(true);
+                                  setTimeout(() => {
+                                    document.getElementById('sb-quick-actions')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                  }, 80);
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-[#0B1F4D] hover:bg-indigo-50 transition-colors cursor-pointer text-left"
+                              >
+                                <FileCheck2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                                <span>Change Survey Type</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTopQuickActionsOpen(false);
+                                  navigate(`/admin/jobs/${primaryJob.id}`);
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                              >
+                                <CalendarClock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                                <span>Rearrange Inspection / Assign</span>
+                              </button>
+                              {!primaryJob.cancelled && String(primaryJob.stage || '').toUpperCase() !== 'COMPLETE' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTopQuickActionsOpen(false);
+                                    setCancelJobReason('');
+                                    setCancelJobTarget(primaryJob);
+                                  }}
+                                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-50 transition-colors cursor-pointer text-left"
+                                >
+                                  <Ban className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                                  <span>Cancel Job</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={quickActionBusy === 'deleteJob'}
+                                onClick={async () => {
+                                  setTopQuickActionsOpen(false);
+                                  if (!window.confirm(`Permanently delete survey job ${topJobRef}?`)) return;
+                                  setQuickActionBusy('deleteJob');
+                                  try {
+                                    await adminSurveyJobsApi.deleteJob(primaryJob.id);
+                                    addToast({
+                                      type: 'success',
+                                      title: 'Job Deleted',
+                                      message: `${topJobRef} has been deleted.`,
+                                    });
+                                    triggerLiveRefresh();
+                                  } catch (err) {
+                                    addToast({
+                                      type: 'error',
+                                      title: 'Delete Failed',
+                                      message: err?.message || 'Could not delete survey job.',
+                                    });
+                                  } finally {
+                                    setQuickActionBusy('');
+                                  }
+                                }}
+                                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer text-left disabled:opacity-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                                <span>Delete Survey Job</span>
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
                   {lead?.isHistorical || clientFile?.leads?.some((l) => l.isHistorical) ? (
                     <button
                       type="button"
@@ -1738,7 +2014,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   {/* Row 1: What's Next? + Key statuses */}
                   <div id="sb-whats-next" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                     <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 overflow-hidden">
-                      <div className="bg-[#EEF2F9] border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between gap-2">
+                      <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between gap-2">
                         <span className="text-xs font-bold tracking-wide">What&apos;s Next?</span>
                         <div className="flex items-center gap-1.5">
                           {primaryJob && (
@@ -1880,7 +2156,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     </div>
 
                     <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 overflow-hidden">
-                      <div className="bg-[#EEF2F9] border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">
+                      <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">
                         Key statuses
                       </div>
                       <div className="p-4 space-y-2 text-xs">
@@ -1963,7 +2239,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   {/* Row 2: Contacts + Quote Side-by-Side */}
                   <div id="sb-contacts" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                     <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
-                      <div className="bg-[#EEF2F9] border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                      <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
                         <span className="text-xs font-bold tracking-wide">Contacts</span>
                         <button
                           type="button"
@@ -1979,7 +2255,9 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         tenure: client.tenure || '',
                         listedBuilding: client.listedBuilding || '',
                         propertySize: client.propertySize || '',
+                        propertyType: client.propertyType || '',
                         bedrooms: client.bedrooms != null && client.bedrooms !== '' ? String(client.bedrooms) : '',
+                        serviceType: apiClient?.serviceType || primaryJob?.serviceType || primaryLead?.serviceType || '',
                               clientType: apiClient?.clientType || 'INDIVIDUAL',
                               clientCompanyName: apiClient?.clientCompanyName || '',
                               clientCompanyNumber: apiClient?.clientCompanyNumber || '',
@@ -2032,7 +2310,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     </div>
 
                     <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
-                      <div className="bg-[#EEF2F9] border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                      <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
                         <span className="text-xs font-bold tracking-wide">Quote</span>
                         <button
                           type="button"
@@ -2085,7 +2363,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
                   {/* Row 3: General information (3 columns) */}
                   <div id="sb-general" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                    <div className="bg-[#EEF2F9] border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">
+                    <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">
                       General information
                     </div>
                     <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
@@ -2127,7 +2405,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
                   {/* Row 4: Property details + Estate Agent / Access */}
                   <div id="sb-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                    <div className="bg-[#EEF2F9] border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                    <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
                       <span className="text-xs font-bold tracking-wide">Property details</span>
                       <button
                         type="button"
@@ -2143,7 +2421,9 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         tenure: client.tenure || '',
                         listedBuilding: client.listedBuilding || '',
                         propertySize: client.propertySize || '',
+                        propertyType: client.propertyType || '',
                         bedrooms: client.bedrooms != null && client.bedrooms !== '' ? String(client.bedrooms) : '',
+                        serviceType: apiClient?.serviceType || primaryJob?.serviceType || primaryLead?.serviceType || '',
                             clientType: apiClient?.clientType || 'INDIVIDUAL',
                             clientCompanyName: apiClient?.clientCompanyName || '',
                             clientCompanyNumber: apiClient?.clientCompanyNumber || '',
@@ -2172,7 +2452,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         <div><span className="text-slate-500">Property value:</span> <strong>{(client.propertyValue ?? primaryLead?.estimatedValue) != null && (client.propertyValue ?? primaryLead?.estimatedValue) !== '' ? `£${Number(client.propertyValue ?? primaryLead?.estimatedValue).toLocaleString('en-GB')}` : '—'}</strong></div>
                         <div><span className="text-slate-500">Bedrooms (optional):</span> <strong>{client.bedrooms !== '' && client.bedrooms != null ? client.bedrooms : (primaryLead?.sourceData?.bedrooms || primaryJob?.bedrooms || '—')}</strong></div>
                         <div><span className="text-slate-500">Property Size:</span> <strong>{client.propertySize || '—'}</strong></div>
-                        <div><span className="text-slate-500">Property Type:</span> <strong>{primaryLead?.sourceData?.propertyType || '—'}</strong></div>
+                        <div><span className="text-slate-500">Property Type:</span> <strong>{client.propertyType || primaryLead?.propertyType || primaryLead?.sourceData?.propertyType || '—'}</strong></div>
                         <div><span className="text-slate-500">Tenure:</span> <strong>{client.tenure || primaryLead?.sourceData?.freeholdLeasehold || primaryLead?.sourceData?.tenure || '—'}</strong></div>
                         <div><span className="text-slate-500">Listed Building:</span> <strong>{client.listedBuilding || '—'}</strong></div>
                         <div>
@@ -2207,7 +2487,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
                   {/* Row 5: Booking Notes */}
                   <div id="sb-booking-notes" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                    <div className="bg-[#EEF2F9] border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                    <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
                       <span className="text-xs font-bold tracking-wide">Booking Notes</span>
                       <button
                         type="button"
@@ -2228,7 +2508,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     const concernsText = termConcerns || jobConcerns || 'No property concerns recorded yet.';
                     return (
                       <div id="sb-concerns-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                        <div className="bg-[#EEF2F9] border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                        <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
                           <span className="text-xs font-bold tracking-wide">Concerns with Property</span>
                         </div>
                         <div className="p-4 text-xs text-slate-700 whitespace-pre-line">{concernsText}</div>
@@ -2251,9 +2531,9 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                       surveyType: primaryJob.serviceType,
                     };
                     return (
-                      <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+                      <div id="sb-quick-actions" className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                          <h4 className="text-xs font-extrabold text-[#0B1F4D] uppercase tracking-wider border-l-4 border-[#2563EB] pl-2.5">
                             Job Operations &amp; Quick Actions ({jobRefLabel})
                           </h4>
                           <span className="text-[11px] font-semibold text-slate-500">
@@ -2622,47 +2902,80 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 apiQuotes.map((q) => {
                   const quoteTotal = parseQuoteAmount(q);
                   const targetJobId = q.jobId || q.job?.id || null;
+                  const isExpanded = expandedQuoteId === q.id;
+                  const linkedLead = q.leadId ? apiLeads.find((l) => l.id === q.leadId) : null;
+                  const quoteSurvey = q.serviceType || q.surveyType || linkedLead?.serviceType || q.job?.serviceType || q.job?.surveyType || 'Survey';
+                  const quoteAddr = q.propertyAddress || linkedLead?.propertyAddress || q.job?.propertyAddress || client.address || '—';
                   const openQuoteTarget = () => {
                     if (targetJobId) {
                       navigate(`/admin/jobs/${targetJobId}`);
                     } else {
-                      const qRef = q.reference || q.quoteRef || client.email || '';
-                      navigate(qRef ? `/admin/quotes?search=${encodeURIComponent(qRef)}` : '/admin/quotes');
+                      setExpandedQuoteId((prev) => (prev === q.id ? null : q.id));
                     }
                   };
                   return (
-                    <div
-                      key={q.id}
-                      onClick={openQuoteTarget}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') openQuoteTarget();
-                      }}
-                      className="p-4 bg-white rounded-2xl border border-slate-200/90 hover:border-indigo-300 hover:shadow-sm shadow-2xs flex items-center justify-between gap-4 flex-wrap cursor-pointer transition-all"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-[#0B1F4D]">{q.reference || q.quoteRef || `QT-${q.id}`}</span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                            {q.status}
+                    <div key={q.id} className="space-y-2">
+                      <div
+                        onClick={openQuoteTarget}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') openQuoteTarget();
+                        }}
+                        className={`p-4 bg-white rounded-2xl border shadow-2xs flex items-center justify-between gap-4 flex-wrap cursor-pointer transition-all ${
+                          isExpanded ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-slate-200/90 hover:border-indigo-300 hover:shadow-sm'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-[#0B1F4D]">{q.reference || q.quoteRef || `QT-${q.id}`}</span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                              {q.status}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600 mt-1">
+                            {quoteSurvey} • {quoteAddr}
+                          </p>
+                          <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                            Issued: {q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-GB') : '—'}
+                          </p>
+                        </div>
+                        <div className="text-right flex items-center gap-3">
+                          <div className="text-sm font-extrabold font-mono text-emerald-700">
+                            {formatQuoteMoney(quoteTotal)}
+                          </div>
+                          <span className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-[11px] font-bold text-[#0B1F4D]">
+                            {targetJobId ? 'Open →' : isExpanded ? 'Hide ↑' : 'Open →'}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-600 mt-1">
-                          {q.serviceType || q.surveyType || q.job?.serviceType || q.job?.surveyType || 'Survey'} • {q.propertyAddress || q.job?.propertyAddress || client.address || '—'}
-                        </p>
-                        <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-                          Issued: {q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-GB') : '—'}
-                        </p>
                       </div>
-                      <div className="text-right flex items-center gap-3">
-                        <div className="text-sm font-extrabold font-mono text-emerald-700">
-                          {formatQuoteMoney(quoteTotal)}
+
+                      {isExpanded && !targetJobId && (
+                        <div className="p-4 bg-slate-50/90 rounded-2xl border border-indigo-200 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-[#0B1F4D]">Status:</span>
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                                {q.status === 'SENT' ? 'Quote Sent — Awaiting Client Acceptance' : q.status}
+                              </span>
+                              {linkedLead?.reference && (
+                                <span className="font-mono text-[11px] text-slate-500">Lead: {linkedLead.reference}</span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-slate-600 font-mono">
+                              Base: £{Number(q.baseFee || 0).toFixed(2)} + VAT: £{Number(q.vatAmount || 0).toFixed(2)} = <strong>{formatQuoteMoney(quoteTotal)}</strong>
+                            </span>
+                          </div>
+                          <AdminStageTracker
+                            title={`Quote Progress — ${q.reference || q.quoteRef || `QT-${q.id}`}`}
+                            clientFile={{
+                              leads: linkedLead ? [linkedLead] : [],
+                              jobs: [],
+                              quotes: [q],
+                            }}
+                          />
                         </div>
-                        <span className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-[11px] font-bold text-[#0B1F4D]">
-                          Open →
-                        </span>
-                      </div>
+                      )}
                     </div>
                   );
                 })
@@ -2677,7 +2990,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
             <div className="space-y-4">
               {/* Jobs Terms & Invoices Status */}
               <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5">
-                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                <h4 className="text-xs font-extrabold text-[#0B1F4D] uppercase tracking-wider border-l-4 border-[#2563EB] pl-2.5">
                   Terms &amp; Invoice Status by Job
                 </h4>
                 {apiJobs.length === 0 ? (
@@ -2804,7 +3117,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
               {/* Uploaded Documents */}
               <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5">
-                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                <h4 className="text-xs font-extrabold text-[#0B1F4D] uppercase tracking-wider border-l-4 border-[#2563EB] pl-2.5">
                   Stored Documents ({apiDocuments.length})
                 </h4>
                 {apiDocuments.length === 0 ? (
@@ -2854,7 +3167,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
               {/* Messages preview if any */}
               {apiMessages.length > 0 && (
                 <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
-                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <h4 className="text-xs font-extrabold text-[#0B1F4D] uppercase tracking-wider border-l-4 border-[#2563EB] pl-2.5 flex items-center gap-1.5">
                     <MessageSquare className="w-3.5 h-3.5 text-blue-600" />
                     Recent Portal Messages ({apiMessages.length})
                   </h4>
@@ -3117,7 +3430,9 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     tenure: editForm.tenure || '',
                     listedBuilding: editForm.listedBuilding || '',
                     propertySize: (editForm.propertySize || '').trim(),
+                    propertyType: (editForm.propertyType || '').trim(),
                     bedrooms: editForm.bedrooms,
+                    serviceType: editForm.serviceType || undefined,
                     clientType: editForm.clientType || 'INDIVIDUAL',
                     clientCompanyName: editForm.clientCompanyName || '',
                     clientCompanyNumber: editForm.clientCompanyNumber || '',
@@ -3425,7 +3740,35 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 </div>
               </div>
 
-              {/* Estate Agent / Agency Details */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Property Type</label>
+                <input
+                  type="text"
+                  value={editForm.propertyType || ''}
+                  onChange={(e) => setEditForm((p) => ({ ...p, propertyType: e.target.value }))}
+                  placeholder="e.g. Detached House, Flat, Terraced"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Enquired Survey Service</label>
+                <select
+                  value={editForm.serviceType || ''}
+                  onChange={(e) => setEditForm((p) => ({ ...p, serviceType: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">Select Survey Service...</option>
+                  {quoteServices.map((s) => (
+                    <option key={s.id || s.name} value={s.name}>
+                      {s.name}
+                    </option>
+                  ))}
+                  {editForm.serviceType && !quoteServices.some((s) => s.name === editForm.serviceType) && (
+                    <option value={editForm.serviceType}>{editForm.serviceType}</option>
+                  )}
+                </select>
+              </div>
               <div className="pt-2 border-t border-slate-200 space-y-2">
                 <span className="block font-bold text-slate-800">Estate Agent / Agency Details</span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -3682,73 +4025,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   className={`px-4 py-2 rounded-xl font-black text-white disabled:opacity-50 cursor-pointer ${clientActionModal === 'delete' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
                     }`}
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Confirm Inspection Went Ahead</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNextSurveyType(primaryJob.serviceType || '');
-                    setShowChangeSurveyType((prev) => !prev);
-                  }}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-[#0B1F4D] transition-colors cursor-pointer text-left"
-                >
-                  <FileCheck2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                  <span>Change Survey Type</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-xs font-semibold text-rose-800 transition-colors cursor-pointer text-left"
-                >
-                  <CalendarClock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                  <span>Rearrange Inspection / Assign</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={quickActionBusy === 'deleteJob'}
-                  onClick={async () => {
-                    if (!window.confirm(`Permanently delete survey job ${jobRefLabel}?`)) return;
-                    setQuickActionBusy('deleteJob');
-                    try {
-                      await adminSurveyJobsApi.deleteJob(primaryJob.id);
-                      clientFileCache.clear();
-                      addToast({
-                        type: 'success',
-                        title: 'Job Deleted',
-                        message: `${jobRefLabel} has been deleted.`,
-                      });
-                      triggerLiveRefresh();
-                      const hasOtherLookup = Boolean(
-                        clientEmail ||
-                        lead?.customerEmail ||
-                        lead?.email ||
-                        lead?.dbId ||
-                        (typeof lead?.id === 'number' ? lead.id : null) ||
-                        contactId
-                      );
-                      if (jobId && Number(jobId) === Number(primaryJob.id) && !hasOtherLookup) {
-                        onClose?.();
-                      } else {
-                        await fetchClientFile(true);
-                      }
-                    } catch (err) {
-                      addToast({
-                        type: 'error',
-                        title: 'Delete Failed',
-                        message: err?.response?.data?.message || err?.message || 'Could not delete survey job.',
-                      });
-                    } finally {
-                      setQuickActionBusy('');
-                    }
-                  }}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition-colors cursor-pointer text-left disabled:opacity-50"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                  <span>Delete Survey Job</span>
+                  {isProcessingClientAction ? 'Processing...' : clientActionModal === 'delete' ? 'Permanently Delete' : 'Archive Client'}
                 </button>
               </div>
             </div>

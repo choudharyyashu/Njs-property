@@ -265,23 +265,31 @@ export const issueQuote = async ({
       },
     });
 
-    // Update lead status and estimated value
+    // Update lead status, estimated value, and selected serviceType
     if (parsedLeadId) {
       await tx.lead.update({
         where: { id: parsedLeadId },
         data: {
           status: 'QUOTE_SENT',
           estimatedValue: totalAmount,
+          ...(targetSurveyType ? { serviceType: targetSurveyType } : {}),
         },
       });
     }
 
-    // Ensure Job stage reflects quotation if currently pre-quote
-    if (parsedJobId && job && (!job.stage || job.stage === 'QUOTE')) {
-      await tx.job.update({
-        where: { id: parsedJobId },
-        data: { stage: 'QUOTE' },
-      });
+    // Ensure Job stage & serviceType reflect quotation if currently active
+    if (parsedJobId && job) {
+      const jobData = {};
+      if (!job.stage || job.stage === 'QUOTE') jobData.stage = 'QUOTE';
+      if (targetSurveyType && job.stage !== 'COMPLETE' && !job.cancelled) {
+        jobData.serviceType = targetSurveyType;
+      }
+      if (Object.keys(jobData).length > 0) {
+        await tx.job.update({
+          where: { id: parsedJobId },
+          data: jobData,
+        });
+      }
     }
 
     return createdQuote;

@@ -233,6 +233,7 @@ model CallLog {
   id              Int      @id @default(autoincrement())
   leadId          Int?
   jobId           Int?
+  direction       String   @default("Inbound") @db.VarChar(16)
   callerName      String
   callTime        DateTime @default(now())
   durationMinutes Int?

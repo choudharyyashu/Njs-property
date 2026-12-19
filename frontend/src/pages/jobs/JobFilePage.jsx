@@ -134,7 +134,7 @@ function InlineEditField({
   return (
     <div className={`group ${className}`}>
       {label && (
-        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center justify-between gap-2">
+        <div className="text-xs font-medium text-slate-500 mb-0.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <span>{label}</span>
             {saving && <span className="text-[#2563EB] lowercase font-normal">saving...</span>}
@@ -200,7 +200,7 @@ function InlineEditField({
           className="w-full text-left px-2 py-1 -mx-2 rounded-lg hover:bg-blue-50/70 transition-colors flex items-center justify-between gap-2 cursor-pointer"
           title="Click to edit inline"
         >
-          <span className={`text-sm ${(saving ? draft : value) ? 'text-[#0B1F4D] font-semibold' : 'text-slate-400 italic'}`}>
+          <span className={`text-sm ${(saving ? draft : value) ? 'text-slate-900 font-semibold' : 'text-slate-400 italic'}`}>
             {options
               ? options.find((o) => String(o.value) === String((saving ? draft : value) ?? ''))?.label || (saving ? draft : value) || placeholder
               : (saving ? draft : value) || placeholder}
@@ -735,6 +735,43 @@ export const JobFilePage = () => {
         </div>
       </div>
 
+      {/* Navy Theme Header Banner (matching Client Profile) */}
+      <div className="bg-[#0B1F4D] text-white rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center font-black text-sm shrink-0">
+            {(job.clientName || 'C')
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((w) => w[0]?.toUpperCase())
+              .join('') || 'C'}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-extrabold truncate">{job.clientName || 'Client'}</h2>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-blue-100 border border-white/20 font-mono">
+                {job.reference || `JOB-${job.id}`}
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+                {job.serviceType || 'Survey'}
+              </span>
+            </div>
+            <div className="text-xs text-slate-300 truncate mt-0.5">
+              {job.clientEmail || '—'} • {job.propertyAddress || 'No address'}{job.postcode && job.postcode !== 'N/A' ? ` (${job.postcode})` : ''}
+            </div>
+          </div>
+        </div>
+        {job.clientEmail && (
+          <button
+            type="button"
+            onClick={() => navigate(`/admin/client-file?email=${encodeURIComponent(job.clientEmail)}${job.leadId ? `&leadId=${job.leadId}` : ''}&jobId=${job.id}`)}
+            className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20 cursor-pointer shrink-0"
+          >
+            View Client Profile →
+          </button>
+        )}
+      </div>
+
       {/* Clear Admin Progress Tracker */}
       <AdminStageTracker job={job} title="Survey Progress Tracker" />
 
@@ -913,7 +950,7 @@ export const JobFilePage = () => {
               {/* What's Next? + Key statuses */}
               <div id="jf-whats-next" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 overflow-hidden">
-                  <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">What&apos;s Next?</div>
+                  <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">What&apos;s Next?</div>
                   <div className="p-4 space-y-2.5 text-xs text-slate-700">
                     <div><span className="font-bold text-slate-900">Survey stage:</span> <span className="px-2 py-0.5 rounded bg-slate-100 font-semibold text-[#0B1F4D]">{job.stage || '—'}</span></div>
                     <p className="text-slate-600">Manage quote, terms, payment, surveyor allocation, and report delivery from the quick tabs.</p>
@@ -927,7 +964,7 @@ export const JobFilePage = () => {
                 </div>
 
                 <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 overflow-hidden">
-                  <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">Key statuses</div>
+                  <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">Key statuses</div>
                   <div className="p-4 space-y-1.5 text-xs text-slate-700">
                     <div className="flex justify-between"><span className="text-slate-500">Latest Quote:</span><strong>{latestQuote ? `${latestQuote.reference} (£${Number(latestQuote.totalAmount).toFixed(2)})` : 'No quote yet'}</strong></div>
                     <div className="flex justify-between"><span className="text-slate-500">Terms:</span><strong>{latestTerm ? (latestTerm.signed ? 'Signed' : 'Sent / Pending') : 'Not Sent'}</strong></div>
@@ -940,7 +977,7 @@ export const JobFilePage = () => {
               {/* Contacts + Quote */}
               <div id="jf-contacts" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
-                  <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                  <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
                     <span className="text-xs font-bold tracking-wide">Contacts</span>
                     <button type="button" onClick={() => setActiveTab('contacts')} className="text-[11px] font-bold underline cursor-pointer">All contacts</button>
                   </div>
@@ -952,7 +989,7 @@ export const JobFilePage = () => {
                 </div>
 
                 <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 overflow-hidden">
-                  <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                  <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
                     <span className="text-xs font-bold tracking-wide">Quote</span>
                     <button type="button" onClick={() => setActiveTab('quote')} className="text-[11px] font-bold underline cursor-pointer">Revisions ({(job.quotes || []).length})</button>
                   </div>
@@ -987,7 +1024,7 @@ export const JobFilePage = () => {
 
               {/* General information */}
               <div id="jf-general" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">General information</div>
+                <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">General information</div>
                 <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
                   <div className="space-y-1">
                     <div className="font-bold text-slate-900 mb-1">Key dates</div>
@@ -1011,7 +1048,7 @@ export const JobFilePage = () => {
 
               {/* Property details & Access */}
               <div id="jf-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
                   <span className="text-xs font-bold tracking-wide">Property details</span>
                   <button type="button" onClick={() => setActiveTab('access')} className="text-[11px] font-bold underline cursor-pointer">Edit access</button>
                 </div>
@@ -1055,7 +1092,7 @@ export const JobFilePage = () => {
 
               {/* Booking Notes */}
               <div id="jf-booking-notes" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
                   <span className="text-xs font-bold tracking-wide">Booking Notes</span>
                   <button type="button" onClick={() => setActiveTab('notes')} className="text-[11px] font-bold underline cursor-pointer">+ Add Note</button>
                 </div>
@@ -1066,7 +1103,7 @@ export const JobFilePage = () => {
 
               {/* Concerns with Property */}
               <div id="jf-concerns-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="bg-slate-50 border-b border-slate-200 text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
                   <span className="text-xs font-bold tracking-wide">Concerns with Property</span>
                 </div>
                 <div className="p-4 text-xs text-slate-700 whitespace-pre-line">
@@ -1168,12 +1205,23 @@ export const JobFilePage = () => {
                     {t.signed && (
                       <button
                         type="button"
-                        onClick={() => {
-                          const signedDoc = (job.documents || []).find((d) => d.type === 'SIGNED_TERMS');
-                          if (signedDoc) {
-                            downloadProtectedFile(`/documents/${signedDoc.id}/download`, signedDoc.originalName);
-                          } else {
-                            addToast({ type: 'info', title: 'Terms PDF', message: 'Signed terms PDF is available via Documents once generated' });
+                        onClick={async () => {
+                          try {
+                            if (t.id) {
+                              await downloadProtectedFile(
+                                `/customer/terms-to-sign/${t.id}/pdf`,
+                                `Signed_Terms_${job.reference || t.reference || t.id}.pdf`
+                              );
+                              return;
+                            }
+                            const signedDoc = (job.documents || []).find((d) => d.type === 'SIGNED_TERMS');
+                            if (signedDoc) {
+                              await downloadProtectedFile(`/documents/${signedDoc.id}/download`, signedDoc.originalName);
+                            } else {
+                              addToast({ type: 'info', title: 'Terms PDF', message: 'Signed terms PDF is not available yet.' });
+                            }
+                          } catch (err) {
+                            addToast({ type: 'error', title: 'Download Failed', message: err?.message || 'Could not download signed Terms PDF.' });
                           }
                         }}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-[#0B1F4D] hover:bg-slate-50 cursor-pointer"
@@ -1209,7 +1257,7 @@ export const JobFilePage = () => {
 
               {/* Invoices List */}
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Invoices</h4>
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D] border-l-4 border-[#2563EB] pl-2.5">Invoices</h4>
                 {(job.invoices || []).length === 0 ? (
                   <p className="text-sm text-slate-500">No invoices created yet.</p>
                 ) : (
@@ -1307,7 +1355,7 @@ export const JobFilePage = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <div className="p-4 rounded-xl border border-slate-200 space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Inspection Schedule</h4>
+                  <h4 className="-mx-4 -mt-4 mb-3 px-4 py-2.5 bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-xs font-bold tracking-wide text-[#0B1F4D] rounded-t-xl">Inspection Schedule</h4>
                   <InlineEditField
                     label="Inspection Date"
                     field="inspectionDate"
@@ -1332,7 +1380,7 @@ export const JobFilePage = () => {
                 </div>
 
                 <div className="p-4 rounded-xl border border-slate-200 space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Keyholder & Access</h4>
+                  <h4 className="-mx-4 -mt-4 mb-3 px-4 py-2.5 bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-xs font-bold tracking-wide text-[#0B1F4D] rounded-t-xl">Keyholder & Access</h4>
                   <InlineEditField
                     label="Access Arrangement"
                     field="accessArrangement"
@@ -1346,7 +1394,7 @@ export const JobFilePage = () => {
                 </div>
 
                 <div className="p-4 rounded-xl border border-slate-200 space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <h4 className="-mx-4 -mt-4 mb-3 px-4 py-2.5 bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-xs font-bold tracking-wide text-[#0B1F4D] rounded-t-xl flex items-center gap-1.5">
                     <Building2 className="w-3.5 h-3.5" /> Agency & Parking
                   </h4>
                   <InlineEditField
@@ -1390,7 +1438,7 @@ export const JobFilePage = () => {
           {activeTab === 'contacts' && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div className="p-4 rounded-xl border border-slate-200 space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Client</h4>
+                <h4 className="-mx-4 -mt-4 mb-3 px-4 py-2.5 bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-xs font-bold tracking-wide text-[#0B1F4D] rounded-t-xl">Client</h4>
                 <InlineEditField
                   label="Linked CRM Contact"
                   field="contactId"
@@ -1407,7 +1455,7 @@ export const JobFilePage = () => {
               </div>
 
               <div className="p-4 rounded-xl border border-slate-200 space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Estate Agent / Agency</h4>
+                <h4 className="-mx-4 -mt-4 mb-3 px-4 py-2.5 bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-xs font-bold tracking-wide text-[#0B1F4D] rounded-t-xl">Estate Agent / Agency</h4>
                 <InlineEditField
                   label="Agent Company Name"
                   field="estateAgentCompanyName"
@@ -1432,7 +1480,7 @@ export const JobFilePage = () => {
               </div>
 
               <div className="p-4 rounded-xl border border-slate-200 space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Vendor / Keyholder</h4>
+                <h4 className="-mx-4 -mt-4 mb-3 px-4 py-2.5 bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-xs font-bold tracking-wide text-[#0B1F4D] rounded-t-xl">Vendor / Keyholder</h4>
                 <InlineEditField label="Vendor Name" field="vendorName" value={job.vendorName} onSave={handleInlineSave} />
                 <InlineEditField label="Vendor Phone" field="vendorPhone" value={job.vendorPhone} onSave={handleInlineSave} />
                 <InlineEditField label="Keyholder Name" field="keyholderName" value={job.keyholderName} onSave={handleInlineSave} />
@@ -1475,7 +1523,7 @@ export const JobFilePage = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Internal Notes ({internalNotes.length})</h4>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D] border-l-4 border-[#2563EB] pl-2.5">Internal Notes ({internalNotes.length})</h4>
                   {internalNotes.length === 0 ? (
                     <p className="text-sm text-slate-400">No internal notes yet.</p>
                   ) : (
@@ -1535,7 +1583,7 @@ export const JobFilePage = () => {
                 </div>
 
                 <div className="space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Client Keys / Access Notes ({accessNotes.length})</h4>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D] border-l-4 border-[#2563EB] pl-2.5">Client Keys / Access Notes ({accessNotes.length})</h4>
                   <InlineEditField
                     label="Primary Keys / Access Summary"
                     field="clientAccessNote"
@@ -1609,7 +1657,7 @@ export const JobFilePage = () => {
                     });
                     return (
                       <>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D] border-l-4 border-[#2563EB] pl-2.5">
                           Client / Private Notes ({clientNotes.length + (job.lead?.notes ? 1 : 0)})
                         </h4>
                         {job.lead?.notes && (
@@ -1637,7 +1685,7 @@ export const JobFilePage = () => {
                 </div>
 
                 <div className="space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D] border-l-4 border-[#2563EB] pl-2.5">
                     Call Logs ({(job.callLogs || []).length})
                   </h4>
                   {(job.callLogs || []).length === 0 ? (
@@ -1825,7 +1873,7 @@ export const JobFilePage = () => {
           {activeTab === 'messages' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D] border-l-4 border-[#2563EB] pl-2.5 flex items-center gap-1.5">
                   <MessageSquare className="w-4 h-4" /> Portal Messages ({allMessages.length})
                 </h4>
                 <button
@@ -1882,7 +1930,7 @@ export const JobFilePage = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Call Logs ({job.callLogs?.length || 0})</h4>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D] border-l-4 border-[#2563EB] pl-2.5">Call Logs ({job.callLogs?.length || 0})</h4>
                   {(job.callLogs || []).map((c) => (
                     <div key={c.id} className="p-3 rounded-xl border border-slate-200 text-xs">
                       <div className="font-bold text-[#0B1F4D]">
@@ -1894,7 +1942,7 @@ export const JobFilePage = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Complaints ({job.complaints?.length || 0})</h4>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D] border-l-4 border-[#2563EB] pl-2.5">Complaints ({job.complaints?.length || 0})</h4>
                   {(job.complaints || []).map((cmp) => (
                     <div key={cmp.id} className="p-3 rounded-xl border border-rose-200 bg-rose-50/30 text-xs">
                       <div className="flex justify-between font-bold text-rose-900">
@@ -1918,7 +1966,7 @@ export const JobFilePage = () => {
                     });
                     return (
                       <>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D] border-l-4 border-[#2563EB] pl-2.5">
                           Client / Private Notes ({clientNotes.length + (job.lead?.notes ? 1 : 0)})
                         </h4>
                         {job.lead?.notes && (
@@ -1946,7 +1994,7 @@ export const JobFilePage = () => {
                 </div>
 
                 <div className="space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D] border-l-4 border-[#2563EB] pl-2.5">
                     Call Logs ({(job.callLogs || []).length})
                   </h4>
                   {(job.callLogs || []).length === 0 ? (
@@ -1971,7 +2019,7 @@ export const JobFilePage = () => {
           {activeTab === 'timeline' && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F4D] border-l-4 border-[#2563EB] pl-2.5 flex items-center gap-1.5">
                   <History className="w-4 h-4" /> Activity Timeline ({activityTimeline.length}) — UK Time (Europe/London)
                 </h4>
                 <div className="flex flex-wrap gap-1.5">
