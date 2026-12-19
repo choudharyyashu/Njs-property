@@ -228,7 +228,7 @@ export const AdminStageTracker = ({
           {title}
         </span>
         <span className="text-[11px] font-semibold text-slate-500">
-          Current Stage: <strong className="text-[#2563EB]">{STEPS[activeIdx]?.label}</strong>
+          Current Stage: <strong className="text-amber-600">{STEPS[activeIdx]?.label}</strong>
         </span>
       </div>
       {instructions.length > 1 && (
@@ -263,7 +263,7 @@ export const AdminStageTracker = ({
                 isDone
                   ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
                   : isCurrent
-                  ? 'bg-blue-50 border-blue-300 text-[#0B1F4D]'
+                  ? 'bg-amber-50 border-amber-300 text-amber-950'
                   : 'bg-slate-50/70 border-slate-200 text-slate-500'
               }`}
             >
@@ -271,7 +271,7 @@ export const AdminStageTracker = ({
                 {isDone ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 ) : isCurrent ? (
-                  <Clock className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 ) : (
                   <Circle className="w-3.5 h-3.5 text-slate-300 shrink-0" />
                 )}
