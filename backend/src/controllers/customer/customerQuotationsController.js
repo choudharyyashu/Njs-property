@@ -25,11 +25,24 @@ export const getCustomerQuotations = async (req, res, next) => {
         status: { in: ['SENT', 'ACCEPTED'] },
         OR: [
           ...(userId ? [{ job: { clientId: userId } }] : []),
-          ...(isVerifiedCustomer ? [{ jobId: null, lead: { clientEmail: userEmail } }] : []),
+          ...(isVerifiedCustomer
+            ? [
+                { job: { clientId: null, clientEmail: userEmail } },
+                { job: { clientId: null }, lead: { clientEmail: userEmail } },
+                { jobId: null, lead: { clientEmail: userEmail } },
+              ]
+            : []),
         ],
       },
       include: {
-        job: { select: CUSTOMER_JOB_SELECT },
+        job: {
+          select: {
+            ...CUSTOMER_JOB_SELECT,
+            terms: {
+              select: { id: true, signed: true, documentTitle: true },
+            },
+          },
+        },
         lead: {
           select: {
             id: true,
@@ -105,6 +118,15 @@ export const getCustomerQuotations = async (req, res, next) => {
       const vatAmount = hasFee ? (q.vatAmount ? Number(q.vatAmount) : Math.round(((rawTotal || (baseFee * 1.2)) - baseFee) * 100) / 100) : null;
       const totalAmount = hasFee ? (rawTotal || Math.round((baseFee + vatAmount) * 100) / 100) : null;
 
+      const jobStageUpper = String(q.job?.stage || '').toUpperCase();
+      const hasSignedTerms =
+        Boolean(
+          q.job?.terms?.some(
+            (t) => t.signed && !String(t.documentTitle || '').toUpperCase().startsWith('[SUPERSEDED]')
+          )
+        ) ||
+        ['TERMS_SIGNED', 'PAID', 'BOOKED', 'INSPECTED', 'DRAFTING', 'IN_PROGRESS', 'QA_REVIEW', 'REPORT_READY', 'RELEASED', 'COMPLETE', 'COMPLETED'].includes(jobStageUpper);
+
       return {
         id: q.id,
         numericId: q.id,
@@ -123,6 +145,7 @@ export const getCustomerQuotations = async (req, res, next) => {
         total: hasFee ? `£${totalAmount.toFixed(2)}` : 'Pending Quotation',
         status: q.status === 'ACCEPTED' ? 'Quotation Accepted' : hasFee ? 'Open Proposal' : 'Under Review by NJS Practice',
         isAccepted: q.status === 'ACCEPTED',
+        termsStatus: hasSignedTerms ? 'Signed' : 'Pending',
         date: q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB'),
         validUntil: q.validUntil ? `Valid until ${new Date(q.validUntil).toLocaleDateString('en-GB')}` : hasFee ? '14 Days Remaining' : 'Pending Fee Review',
         rawQuote: toCustomerQuoteDTO(q),

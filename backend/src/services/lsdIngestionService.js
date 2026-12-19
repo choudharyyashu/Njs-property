@@ -338,7 +338,7 @@ export const ingestNormalizedLsdLead = async (rawPayload, { ingestionChannel = '
     source: `Local Surveyors Direct (${ingestionChannel})`,
     jobReference: reference,
     summary: `New Local Surveyors Direct (${ingestionChannel}) enquiry for ${normalized.propertyAddress} (${normalized.postcode}) — ${normalized.serviceType}.`,
-    link: `/admin/leads?highlight=${encodeURIComponent(reference)}`,
+    link: `/admin/client-file?${new URLSearchParams({ ...(normalized.clientEmail ? { email: normalized.clientEmail } : {}), ...(lead?.id ? { leadId: String(lead.id) } : {}), tab: 'overview' }).toString()}`,
   }).catch((err) => ({ notified: false, emailSent: false, error: err.message }));
 
   return {
@@ -580,7 +580,7 @@ export const ingestLsdWebhookV02 = async (rawPayload = {}) => {
         source: 'Local Surveyors Direct (Webhook)',
         jobReference: reference,
         summary: `New Local Surveyors Direct enquiry (${postcode}) — ${mappedService.serviceType}${needsReview ? ' [Needs Review]' : ''}.`,
-        link: `/admin/leads?highlight=${encodeURIComponent(reference)}`,
+        link: `/admin/client-file?${new URLSearchParams({ ...(validEmail && lead?.clientEmail ? { email: lead.clientEmail } : {}), ...(lead?.id ? { leadId: String(lead.id) } : {}), tab: 'overview' }).toString()}`,
       }).catch(() => ({ notified: false }));
       adminNotified = Boolean(notifRes?.notified);
 

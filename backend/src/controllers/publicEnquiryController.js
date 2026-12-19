@@ -139,7 +139,7 @@ export const submitPublicEnquiry = async (req, res, next) => {
         source: '/request-quote',
         jobReference: referenceId,
         summary: `New enquiry for ${serviceName} at ${propertyAddress || propertyPostcode || 'UK'}. Ref: ${referenceId}`,
-        link: '/admin/leads/enquiries',
+        link: `/admin/client-file?${new URLSearchParams({ ...(customerEmail ? { email: customerEmail } : {}), ...(createdLead?.id ? { leadId: String(createdLead.id) } : {}), tab: 'overview' }).toString()}`,
       });
     } catch (notifErr) {
       console.error('[publicEnquiry] In-app notification creation failed:', notifErr.message);

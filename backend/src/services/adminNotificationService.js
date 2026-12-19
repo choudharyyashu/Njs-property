@@ -160,19 +160,23 @@ export const notifyAdmins = async (event, payload = {}, options = {}) => {
   const subject = config.buildSubject({ customerName, jobReference, amount });
 
   let notification = null;
-  try {
-    notification = await prisma.notification.create({
-      data: {
-        role: 'ADMIN',
-        title,
-        desc,
-        type: config.notifType,
-        amount,
-        link: relativeLink,
-      },
-    });
-  } catch (err) {
-    console.error('[notifyAdmins] Notification DB error:', err.message);
+  // Skip creating duplicate in-app notification for QUOTE_REQUEST since notificationController
+  // already surfaces "New Enquiry" for every lead linking directly to the client's profile.
+  if (event !== 'QUOTE_REQUEST') {
+    try {
+      notification = await prisma.notification.create({
+        data: {
+          role: 'ADMIN',
+          title,
+          desc,
+          type: config.notifType,
+          amount,
+          link: relativeLink,
+        },
+      });
+    } catch (err) {
+      console.error('[notifyAdmins] Notification DB error:', err.message);
+    }
   }
 
   const recipient = await getAdminOperationsEmail();
