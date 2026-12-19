@@ -154,6 +154,7 @@ model Lead {
   listedBuilding         String?   @db.VarChar(16)
   propertySize           String?   @db.VarChar(64)
   bedrooms               Int?
+  uprn                   String?   @db.VarChar(64)
   additionalClients    Json?
   status          LeadStatus     @default(NEW)
   companyId       Int?
@@ -331,6 +332,7 @@ model Job {
   listedBuilding          String?          @db.VarChar(16)
   propertySize            String?          @db.VarChar(64)
   bedrooms                Int?
+  uprn                    String?          @db.VarChar(64)
   additionalClients       Json?
   createdAt               DateTime         @default(now())
   updatedAt               DateTime         @updatedAt

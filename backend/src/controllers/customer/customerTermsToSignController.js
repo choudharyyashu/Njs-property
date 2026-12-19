@@ -237,6 +237,10 @@ export const executeDigitalSignature = async (req, res, next) => {
       throw ApiError.forbidden('You do not have permission to sign this agreement.');
     }
 
+    if (term.job?.cancelled) {
+      throw ApiError.badRequest('This survey job has been cancelled and terms cannot be signed.');
+    }
+
     const resolvedConcerns = String(
       clientConcerns ??
         customerOrderFields?.clientConcerns ??

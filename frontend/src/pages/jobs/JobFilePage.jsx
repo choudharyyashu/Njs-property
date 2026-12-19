@@ -26,6 +26,7 @@ import {
   Ban,
 } from 'lucide-react';
 import { api, downloadProtectedFile } from '../../api/apiClient';
+import { publicApi } from '../../api/publicApi';
 import { adminSurveyJobsApi, bookingChangesApi } from '../../api/adminApi';
 import { useToast } from '../../components/ToastContext';
 import { Modal } from '../../components/common/Modal';
@@ -284,6 +285,9 @@ export const JobFilePage = () => {
   const [emailTrackingInfo, setEmailTrackingInfo] = useState({ provider: 'resend', openTrackingAvailable: true });
   const [previewEmail, setPreviewEmail] = useState(null);
   const [liveFeeDraft, setLiveFeeDraft] = useState(null);
+  const [postcodeLookupLoading, setPostcodeLookupLoading] = useState(false);
+  const [postcodeSuggestions, setPostcodeSuggestions] = useState([]);
+  const [postcodeLookupMsg, setPostcodeLookupMsg] = useState('');
 
   // Modals
   const [sendTermsOpen, setSendTermsOpen] = useState(false);
@@ -801,7 +805,71 @@ export const JobFilePage = () => {
               value={job.postcode}
               onSave={handleInlineSave}
               className="mt-2"
+              labelRight={(
+                <button
+                  type="button"
+                  disabled={postcodeLookupLoading || !String(job.postcode || '').trim()}
+                  onClick={async (e) => {
+                    e.stopPropagation();
+                    const raw = String(job.postcode || '').trim();
+                    if (!raw) {
+                      setPostcodeLookupMsg('Enter a postcode first.');
+                      return;
+                    }
+                    setPostcodeLookupLoading(true);
+                    setPostcodeLookupMsg('');
+                    setPostcodeSuggestions([]);
+                    try {
+                      const res = await publicApi.lookupPostcode(raw);
+                      const data = res?.data || res;
+                      if (data?.success && Array.isArray(data.addresses) && data.addresses.length > 0) {
+                        setPostcodeSuggestions(data.addresses);
+                        setPostcodeLookupMsg(`${data.addresses.length} addresses found — select below.`);
+                      } else if (data?.success) {
+                        const formatted = [data.ward, data.district, data.postcode].filter(Boolean).join(', ');
+                        if (formatted) {
+                          await handleInlineSave('propertyAddress', formatted);
+                        }
+                        if (data.postcode && data.postcode !== job.postcode) {
+                          await handleInlineSave('postcode', data.postcode);
+                        }
+                        setPostcodeLookupMsg(data.district ? `Verified: ${data.district}${data.region ? `, ${data.region}` : ''}` : 'Postcode verified.');
+                      } else {
+                        setPostcodeLookupMsg('Postcode not found.');
+                      }
+                    } catch {
+                      setPostcodeLookupMsg('Lookup failed.');
+                    } finally {
+                      setPostcodeLookupLoading(false);
+                    }
+                  }}
+                  className="px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-[#0B1F4D] border border-blue-200 text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {postcodeLookupLoading ? 'Looking up...' : 'Lookup'}
+                </button>
+              )}
             />
+            {postcodeLookupMsg && (
+              <p className="text-[11px] font-medium text-blue-700 mt-1">{postcodeLookupMsg}</p>
+            )}
+            {postcodeSuggestions.length > 0 && (
+              <select
+                value=""
+                onChange={async (e) => {
+                  const chosen = e.target.value;
+                  if (!chosen) return;
+                  await handleInlineSave('propertyAddress', chosen);
+                  setPostcodeSuggestions([]);
+                  setPostcodeLookupMsg('Address updated.');
+                }}
+                className="w-full mt-1.5 px-2.5 py-1.5 rounded-lg border border-blue-300 bg-blue-50/70 text-xs font-medium text-[#0B1F4D] focus:outline-none"
+              >
+                <option value="">Select suggested address...</option>
+                {postcodeSuggestions.map((addr, i) => (
+                  <option key={i} value={addr}>{addr}</option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div>
@@ -889,15 +957,15 @@ export const JobFilePage = () => {
 
       {/* 12-Tab Workspace (Clean Horizontal Tabs + Quick-Jump Overview) */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-4 pt-3 border-b border-slate-200 bg-slate-50/80 flex items-center gap-1 overflow-x-auto">
+        <div className="px-4 py-3 border-b border-blue-200/80 bg-[#EEF3FB] flex items-center flex-wrap gap-2">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-3.5 py-2.5 text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap -mb-px transition-colors cursor-pointer ${activeTab === t.id
-                ? 'border-[#2563EB] text-[#0B1F4D] bg-white rounded-t-lg'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+              className={`px-3 py-1.5 rounded-xl border text-xs sm:text-[13px] whitespace-nowrap transition-all cursor-pointer ${activeTab === t.id
+                ? 'bg-[#0B1F4D] text-white border-[#0B1F4D] font-bold shadow-sm'
+                : 'bg-white text-[#0B1F4D] border-slate-200/90 hover:bg-blue-50 hover:border-blue-300 font-semibold'
                 }`}
             >
               {t.id === 'summary' ? 'Overview' : t.label}
@@ -1059,9 +1127,11 @@ export const JobFilePage = () => {
                     <div><span className="font-semibold text-slate-900">Postcode:</span> <span className="font-mono">{job.postcode || '—'}</span></div>
                   </div>
                   <div className="space-y-1.5">
+                    <div><span className="font-semibold text-slate-900">UPRN:</span> <span className="font-mono">{job.uprn || job.lead?.uprn || '—'}</span></div>
                     <div><span className="font-semibold text-slate-900">Property value:</span> {job.lead?.estimatedValue ? `£${Number(job.lead.estimatedValue).toLocaleString('en-GB')}` : '—'}</div>
                     <div><span className="font-semibold text-slate-900">Bedrooms (optional):</span> {job.bedrooms ?? job.lead?.bedrooms ?? job.lead?.sourceData?.bedrooms ?? '—'}</div>
                     <div><span className="font-semibold text-slate-900">Property Size:</span> {job.propertySize || job.lead?.propertySize || '—'}</div>
+                    <div><span className="font-semibold text-slate-900">Property Type:</span> {job.lead?.propertyType || job.lead?.sourceData?.propertyType || '—'}</div>
                     <div><span className="font-semibold text-slate-900">Tenure:</span> {job.tenure || job.lead?.tenure || job.lead?.sourceData?.freeholdLeasehold || '—'}</div>
                     <div><span className="font-semibold text-slate-900">Listed Building:</span> {job.listedBuilding || job.lead?.listedBuilding || '—'}</div>
                     <div>
@@ -1398,35 +1468,33 @@ export const JobFilePage = () => {
                     <Building2 className="w-4 h-4" /> Agency & Parking
                   </h4>
                   <InlineEditField
-                    label="Agent Company Name"
-                    field="estateAgentCompanyName"
-                    value={
-                      job.estateAgentCompanyName ||
-                      (job.company?.branchName ? `${job.company.name} (${job.company.branchName})` : (job.company?.name || ''))
-                    }
-                    listId="job-agency-company-suggestions"
-                    placeholder="Enter agent company name..."
+                    label="Name"
+                    field="estateAgentName"
+                    value={job.estateAgentName}
+                    placeholder="Enter agent name..."
                     onSave={handleInlineSave}
                   />
                   <InlineEditField
-                    label="Parking Details"
-                    field="parkingDetails"
-                    type="textarea"
-                    value={job.parkingDetails}
+                    label="Number"
+                    field="estateAgentPhone"
+                    value={job.estateAgentPhone}
+                    placeholder="Enter agent phone..."
                     onSave={handleInlineSave}
                   />
                   <InlineEditField
-                    label="Key Collection / Lockbox Details"
+                    label="Address"
                     field="keyCollectionDetails"
                     type="textarea"
                     value={job.keyCollectionDetails}
+                    placeholder="Enter address..."
                     onSave={handleInlineSave}
                   />
                   <InlineEditField
-                    label="Special Access Instructions"
+                    label="Additional Notes"
                     field="accessInstructions"
                     type="textarea"
                     value={job.accessInstructions}
+                    placeholder="Enter additional notes..."
                     onSave={handleInlineSave}
                   />
                 </div>

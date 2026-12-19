@@ -119,6 +119,10 @@ export const payInvoiceWithCard = async (req, res, next) => {
       throw ApiError.forbidden('You do not have permission to pay or modify this invoice.');
     }
 
+    if (invoice.job?.cancelled) {
+      throw ApiError.badRequest('This survey job has been cancelled and payment cannot be submitted.');
+    }
+
     const termsSigned = Boolean(invoice.job?.terms?.some((t) => t.signed));
     if (!termsSigned) {
       throw ApiError.badRequest('Terms of Engagement must be digitally signed before submitting a bank transfer.');

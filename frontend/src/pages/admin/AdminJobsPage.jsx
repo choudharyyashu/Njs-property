@@ -50,7 +50,7 @@ import { UploadSendReportModal } from '../../components/crm/UploadSendReportModa
 import { Modal } from '../../components/common/Modal';
 import { useToast } from '../../components/ToastContext';
 import { api } from '../../api/apiClient';
-import { adminSurveyJobsApi, adminSurveyorsApi, bookingChangesApi } from '../../api/adminApi';
+import { adminCrmAndLeadsApi, adminSurveyJobsApi, adminSurveyorsApi, bookingChangesApi } from '../../api/adminApi';
 import { quoteServices } from '../../config/services';
 import {
   dispatchUnbookedBookingReminder,
@@ -1423,7 +1423,10 @@ export const AdminJobsPage = () => {
                               }
                               const apiId = targetJob.dbId || targetJob.jobNo || targetJob.id;
                               try {
-                                await adminSurveyJobsApi.updateStage(apiId, 'CANCELLED', 'Archived by admin');
+                                await adminCrmAndLeadsApi.archiveClientFile({
+                                  jobId: apiId,
+                                  email: targetJob.customerEmail || targetJob.email || undefined,
+                                });
                                 setJobs((prev) =>
                                   prev.map((j) =>
                                     j.id === targetJob.id || (targetJob.dbId && j.dbId === targetJob.dbId)

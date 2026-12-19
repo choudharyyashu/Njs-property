@@ -38,6 +38,8 @@ export const getCustomerQuotations = async (req, res, next) => {
         job: {
           select: {
             ...CUSTOMER_JOB_SELECT,
+            cancelled: true,
+            cancellationReason: true,
             terms: {
               select: { id: true, signed: true, documentTitle: true },
             },
@@ -143,8 +145,10 @@ export const getCustomerQuotations = async (req, res, next) => {
         net: hasFee ? `£${baseFee.toFixed(2)}` : 'Pending Estimation',
         vat: hasFee ? `£${vatAmount.toFixed(2)}` : '—',
         total: hasFee ? `£${totalAmount.toFixed(2)}` : 'Pending Quotation',
-        status: q.status === 'ACCEPTED' ? 'Quotation Accepted' : hasFee ? 'Open Proposal' : 'Under Review by NJS Practice',
+        status: q.job?.cancelled ? 'Cancelled' : q.status === 'ACCEPTED' ? 'Quotation Accepted' : hasFee ? 'Open Proposal' : 'Under Review by NJS Practice',
         isAccepted: q.status === 'ACCEPTED',
+        cancelled: Boolean(q.job?.cancelled),
+        cancellationReason: q.job?.cancellationReason || null,
         termsStatus: hasSignedTerms ? 'Signed' : 'Pending',
         date: q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB'),
         validUntil: q.validUntil ? `Valid until ${new Date(q.validUntil).toLocaleDateString('en-GB')}` : hasFee ? '14 Days Remaining' : 'Pending Fee Review',
@@ -224,6 +228,10 @@ export const acceptCustomerQuotation = async (req, res, next) => {
 
     if (!quote || quote.deletedAt || !isOwner) {
       throw ApiError.notFound('Quotation not found.');
+    }
+
+    if (quote.job?.cancelled) {
+      throw ApiError.badRequest('This survey job has been cancelled and cannot be progressed.');
     }
 
     // 3. Status validity & idempotency
@@ -432,7 +440,7 @@ export const acceptCustomerQuotation = async (req, res, next) => {
       }
 
       return { jobId: activeJobId, quote: updatedQuote };
-    }, { maxWait: 10000, timeout: 25000 });
+    }, { maxWait: 15000, timeout: 60000 });
 
     const activeJobId = transactionResult.jobId;
 

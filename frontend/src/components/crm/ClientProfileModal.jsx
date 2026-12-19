@@ -92,7 +92,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
   const [isProcessingClientAction, setIsProcessingClientAction] = useState(false);
   const [editDetailsOpen, setEditDetailsOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '', propertyLink: '', propertyValue: '', tenure: '', listedBuilding: '', propertySize: '', propertyType: '', bedrooms: '', serviceType: '' });
+  const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '', propertyLink: '', propertyValue: '', tenure: '', listedBuilding: '', propertySize: '', propertyType: '', uprn: '', bedrooms: '', serviceType: '' });
   const [surveyLookupLoading, setSurveyLookupLoading] = useState(false);
   const [surveyAddresses, setSurveyAddresses] = useState([]);
   const [surveyLookupMsg, setSurveyLookupMsg] = useState('');
@@ -341,6 +341,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     listedBuilding: apiClient?.listedBuilding || primaryJob?.listedBuilding || primaryLead?.listedBuilding || '',
     propertySize: apiClient?.propertySize || primaryJob?.propertySize || primaryLead?.propertySize || '',
     propertyType: apiClient?.propertyType || primaryLead?.propertyType || '',
+    uprn: apiClient?.uprn || primaryJob?.uprn || primaryLead?.uprn || '',
     bedrooms: apiClient?.bedrooms ?? primaryJob?.bedrooms ?? primaryLead?.bedrooms ?? primaryLead?.sourceData?.bedrooms ?? '',
     propertyLink:
       apiClient?.propertyLink ||
@@ -710,6 +711,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         listedBuilding: client.listedBuilding || '',
                         propertySize: client.propertySize || '',
                         propertyType: client.propertyType || '',
+                        uprn: client.uprn || '',
                         bedrooms: client.bedrooms != null && client.bedrooms !== '' ? String(client.bedrooms) : '',
                         serviceType: apiClient?.serviceType || primaryJob?.serviceType || primaryLead?.serviceType || '',
                         clientHomeAddress: client.homeAddress || '',
@@ -1608,27 +1610,27 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     return t === 'INTERNAL_NOTE' || t === 'NOTE_ADDED' || title.includes('note');
                   });
                   return (
-                    <div className="bg-white p-5 rounded-2xl border border-amber-200/90 shadow-2xs space-y-3 mt-4">
-                      <div className="flex items-center justify-between border-b border-amber-100 pb-2">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-2">
-                          <FileText className="w-3.5 h-3.5 text-amber-600" />
+                    <div className="bg-amber-50/80 p-5 rounded-2xl border-2 border-amber-400/80 shadow-sm space-y-3 mt-4 overflow-hidden">
+                      <div className="-mx-5 -mt-5 px-5 py-3 mb-3 bg-amber-100/90 border-b border-amber-300 flex items-center justify-between">
+                        <h4 className="text-sm font-extrabold uppercase tracking-wider text-amber-950 flex items-center gap-2">
+                          <FileText className="w-4 h-4 text-amber-700" />
                           Admin / Private Notes ({privateNotes.length + (lead?.notes ? 1 : 0)})
                         </h4>
-                        <span className="text-[11px] text-slate-500">Separated from Call Logs</span>
+                        <span className="text-[11px] font-semibold text-amber-900">Separated from Call Logs</span>
                       </div>
                       {lead?.notes && (
-                        <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/90 text-xs text-slate-700">
+                        <div className="p-3.5 rounded-xl bg-white border border-amber-300 shadow-2xs text-xs text-slate-800">
                           <div className="font-bold text-[#0B1F4D] mb-1">Lead Note</div>
                           <div className="whitespace-pre-wrap">{lead.notes}</div>
                         </div>
                       )}
                       {privateNotes.length === 0 && !lead?.notes ? (
-                        <p className="text-xs text-slate-400">No private admin notes recorded yet.</p>
+                        <p className="text-xs font-medium text-amber-900/70">No private admin notes recorded yet.</p>
                       ) : (
                         <div className="space-y-2.5">
                           {privateNotes.map((ev) => (
-                            <div key={ev.id} className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/90 text-xs text-slate-700">
-                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 mb-1">
+                            <div key={ev.id} className="p-3.5 rounded-xl bg-white border border-amber-300 shadow-2xs text-xs text-slate-800">
+                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 mb-1">
                                 <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
                                 <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
                               </div>
@@ -1931,27 +1933,27 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     return t === 'INTERNAL_NOTE' || t === 'NOTE_ADDED' || title.includes('note');
                   });
                   return (
-                    <div className="bg-white p-5 rounded-2xl border border-amber-200/90 shadow-2xs space-y-3 mt-4">
-                      <div className="flex items-center justify-between border-b border-amber-100 pb-2">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-2">
-                          <FileText className="w-3.5 h-3.5 text-amber-600" />
+                    <div className="bg-amber-50/80 p-5 rounded-2xl border-2 border-amber-400/80 shadow-sm space-y-3 mt-4 overflow-hidden">
+                      <div className="-mx-5 -mt-5 px-5 py-3 mb-3 bg-amber-100/90 border-b border-amber-300 flex items-center justify-between">
+                        <h4 className="text-sm font-extrabold uppercase tracking-wider text-amber-950 flex items-center gap-2">
+                          <FileText className="w-4 h-4 text-amber-700" />
                           Admin / Private Notes ({privateNotes.length + (lead?.notes ? 1 : 0)})
                         </h4>
-                        <span className="text-[11px] text-slate-500">Separated from Call Logs</span>
+                        <span className="text-[11px] font-semibold text-amber-900">Separated from Call Logs</span>
                       </div>
                       {lead?.notes && (
-                        <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/90 text-xs text-slate-700">
+                        <div className="p-3.5 rounded-xl bg-white border border-amber-300 shadow-2xs text-xs text-slate-800">
                           <div className="font-bold text-[#0B1F4D] mb-1">Lead Note</div>
                           <div className="whitespace-pre-wrap">{lead.notes}</div>
                         </div>
                       )}
                       {privateNotes.length === 0 && !lead?.notes ? (
-                        <p className="text-xs text-slate-400">No private admin notes recorded yet.</p>
+                        <p className="text-xs font-medium text-amber-900/70">No private admin notes recorded yet.</p>
                       ) : (
                         <div className="space-y-2.5">
                           {privateNotes.map((ev) => (
-                            <div key={ev.id} className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/90 text-xs text-slate-700">
-                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 mb-1">
+                            <div key={ev.id} className="p-3.5 rounded-xl bg-white border border-amber-300 shadow-2xs text-xs text-slate-800">
+                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 mb-1">
                                 <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
                                 <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
                               </div>
@@ -2253,13 +2255,14 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                               propertyAddress: client.address || '',
                               postcode: client.postcode || '',
                               propertyLink: client.propertyLink || '',
-                        propertyValue: client.propertyValue != null ? String(client.propertyValue) : '',
-                        tenure: client.tenure || '',
-                        listedBuilding: client.listedBuilding || '',
-                        propertySize: client.propertySize || '',
-                        propertyType: client.propertyType || '',
-                        bedrooms: client.bedrooms != null && client.bedrooms !== '' ? String(client.bedrooms) : '',
-                        serviceType: apiClient?.serviceType || primaryJob?.serviceType || primaryLead?.serviceType || '',
+                              propertyValue: client.propertyValue != null ? String(client.propertyValue) : '',
+                              tenure: client.tenure || '',
+                              listedBuilding: client.listedBuilding || '',
+                              propertySize: client.propertySize || '',
+                              propertyType: client.propertyType || '',
+                              uprn: client.uprn || '',
+                              bedrooms: client.bedrooms != null && client.bedrooms !== '' ? String(client.bedrooms) : '',
+                              serviceType: apiClient?.serviceType || primaryJob?.serviceType || primaryLead?.serviceType || '',
                               clientType: apiClient?.clientType || 'INDIVIDUAL',
                               clientCompanyName: apiClient?.clientCompanyName || '',
                               clientCompanyNumber: apiClient?.clientCompanyNumber || '',
@@ -2419,13 +2422,14 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             propertyAddress: client.address || '',
                             postcode: client.postcode || '',
                             propertyLink: client.propertyLink || '',
-                        propertyValue: client.propertyValue != null ? String(client.propertyValue) : '',
-                        tenure: client.tenure || '',
-                        listedBuilding: client.listedBuilding || '',
-                        propertySize: client.propertySize || '',
-                        propertyType: client.propertyType || '',
-                        bedrooms: client.bedrooms != null && client.bedrooms !== '' ? String(client.bedrooms) : '',
-                        serviceType: apiClient?.serviceType || primaryJob?.serviceType || primaryLead?.serviceType || '',
+                            propertyValue: client.propertyValue != null ? String(client.propertyValue) : '',
+                            tenure: client.tenure || '',
+                            listedBuilding: client.listedBuilding || '',
+                            propertySize: client.propertySize || '',
+                            propertyType: client.propertyType || '',
+                            uprn: client.uprn || '',
+                            bedrooms: client.bedrooms != null && client.bedrooms !== '' ? String(client.bedrooms) : '',
+                            serviceType: apiClient?.serviceType || primaryJob?.serviceType || primaryLead?.serviceType || '',
                             clientType: apiClient?.clientType || 'INDIVIDUAL',
                             clientCompanyName: apiClient?.clientCompanyName || '',
                             clientCompanyNumber: apiClient?.clientCompanyNumber || '',
@@ -2451,6 +2455,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         <div><span className="font-semibold text-slate-900">Postcode:</span> <span className="font-mono">{client.postcode || primaryLead?.postcode || primaryJob?.postcode || '—'}</span></div>
                       </div>
                       <div className="space-y-1.5">
+                        <div><span className="font-semibold text-slate-900">UPRN:</span> <span className="font-mono">{client.uprn || '—'}</span></div>
                         <div><span className="font-semibold text-slate-900">Property value:</span> {(client.propertyValue ?? primaryLead?.estimatedValue) != null && (client.propertyValue ?? primaryLead?.estimatedValue) !== '' ? `£${Number(client.propertyValue ?? primaryLead?.estimatedValue).toLocaleString('en-GB')}` : '—'}</div>
                         <div><span className="font-semibold text-slate-900">Bedrooms (optional):</span> {client.bedrooms !== '' && client.bedrooms != null ? client.bedrooms : (primaryLead?.sourceData?.bedrooms || primaryJob?.bedrooms || '—')}</div>
                         <div><span className="font-semibold text-slate-900">Property Size:</span> {client.propertySize || '—'}</div>
@@ -2924,9 +2929,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') openQuoteTarget();
                         }}
-                        className={`p-4 bg-white rounded-2xl border shadow-2xs flex items-center justify-between gap-4 flex-wrap cursor-pointer transition-all ${
-                          isExpanded ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-slate-200/90 hover:border-indigo-300 hover:shadow-sm'
-                        }`}
+                        className={`p-4 bg-white rounded-2xl border shadow-2xs flex items-center justify-between gap-4 flex-wrap cursor-pointer transition-all ${isExpanded ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-slate-200/90 hover:border-indigo-300 hover:shadow-sm'
+                          }`}
                       >
                         <div>
                           <div className="flex items-center gap-2">
@@ -3428,6 +3432,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     listedBuilding: editForm.listedBuilding || '',
                     propertySize: (editForm.propertySize || '').trim(),
                     propertyType: (editForm.propertyType || '').trim(),
+                    uprn: (editForm.uprn || '').trim(),
                     bedrooms: editForm.bedrooms,
                     serviceType: editForm.serviceType || undefined,
                     clientType: editForm.clientType || 'INDIVIDUAL',
@@ -3737,15 +3742,27 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Property Type</label>
-                <input
-                  type="text"
-                  value={editForm.propertyType || ''}
-                  onChange={(e) => setEditForm((p) => ({ ...p, propertyType: e.target.value }))}
-                  placeholder="e.g. Detached House, Flat, Terraced"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Property Type</label>
+                  <input
+                    type="text"
+                    value={editForm.propertyType || ''}
+                    onChange={(e) => setEditForm((p) => ({ ...p, propertyType: e.target.value }))}
+                    placeholder="e.g. Detached House, Flat, Terraced"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">UPRN</label>
+                  <input
+                    type="text"
+                    value={editForm.uprn || ''}
+                    onChange={(e) => setEditForm((p) => ({ ...p, uprn: e.target.value }))}
+                    placeholder="e.g. 10094831880"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
               </div>
 
               <div>

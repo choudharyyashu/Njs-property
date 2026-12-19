@@ -1303,6 +1303,7 @@ export const getClientFile = async (req, res, next) => {
         listedBuilding: primaryJob?.listedBuilding || primaryLead?.listedBuilding || '',
         propertySize: primaryJob?.propertySize || primaryLead?.propertySize || '',
         propertyType: primaryLead?.propertyType || '',
+        uprn: primaryJob?.uprn || primaryLead?.uprn || '',
         bedrooms: primaryJob?.bedrooms ?? primaryLead?.bedrooms ?? primaryLead?.sourceData?.bedrooms ?? null,
         serviceType: primaryJob?.serviceType || primaryLead?.serviceType || '',
         propertyLink:
@@ -1647,6 +1648,7 @@ export const updateClientDetails = async (req, res, next) => {
       listedBuilding,
       propertySize,
       propertyType,
+      uprn,
       bedrooms,
       serviceType,
       clientType,
@@ -1699,6 +1701,7 @@ export const updateClientDetails = async (req, res, next) => {
     if (listedBuilding !== undefined) leadUpdate.listedBuilding = String(listedBuilding).trim() || null;
     if (propertySize !== undefined) leadUpdate.propertySize = String(propertySize).trim() || null;
     if (propertyType !== undefined) leadUpdate.propertyType = String(propertyType).trim() || null;
+    if (uprn !== undefined) leadUpdate.uprn = String(uprn).trim() || null;
     if (serviceType !== undefined && String(serviceType).trim()) {
       leadUpdate.serviceType = String(serviceType).trim();
       if (!leadUpdate.serviceType.toLowerCase().includes('needs review')) {
@@ -1749,6 +1752,7 @@ export const updateClientDetails = async (req, res, next) => {
     if (tenure !== undefined) jobUpdate.tenure = String(tenure).trim() || null;
     if (listedBuilding !== undefined) jobUpdate.listedBuilding = String(listedBuilding).trim() || null;
     if (propertySize !== undefined) jobUpdate.propertySize = String(propertySize).trim() || null;
+    if (uprn !== undefined) jobUpdate.uprn = String(uprn).trim() || null;
     if (serviceType !== undefined && String(serviceType).trim()) {
       jobUpdate.serviceType = String(serviceType).trim();
     }

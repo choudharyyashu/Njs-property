@@ -2325,6 +2325,8 @@ export const CustomerQuotationsPage = () => {
       date: q.date || (q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB')),
       status: q.termsStatus === 'Signed' ? 'Terms Signed & Active' : isAccepted ? 'Quotation Accepted' : hasFee ? 'Open Proposal' : 'Under Review by NJS Practice',
       isAccepted,
+      cancelled: Boolean(q.cancelled),
+      cancellationReason: q.cancellationReason || null,
       termsStatus: q.termsStatus || (isAccepted ? 'Terms Pending' : 'Pending'),
       validUntil: q.validUntil || (hasFee ? '14 Days Remaining' : 'Pending Fee Review'),
       rawQuote: q,
@@ -2530,6 +2532,7 @@ export const CustomerQuotationsPage = () => {
 
       <div className="space-y-4">
         {quotes.map((q) => {
+          const isCancelled = Boolean(q.cancelled || q.rawQuote?.cancelled || q.rawJob?.cancelled);
           const isAccepted = q.isAccepted || q.status === 'Quotation Accepted' || q.status === 'Accepted' || q.termsStatus === 'Signed';
           const isSigned = q.termsStatus === 'Signed';
 
@@ -2537,7 +2540,7 @@ export const CustomerQuotationsPage = () => {
             <div
               key={q.id}
               className={`bg-white p-6 rounded-3xl border transition-all shadow-xs flex flex-col gap-5 ${
-                isAccepted ? 'border-emerald-200/90' : 'border-slate-200/90 hover:border-blue-200'
+                isCancelled ? 'border-rose-200/90 opacity-90' : isAccepted ? 'border-emerald-200/90' : 'border-slate-200/90 hover:border-blue-200'
               }`}
             >
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
@@ -2545,7 +2548,9 @@ export const CustomerQuotationsPage = () => {
                   <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                     <span
                       className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
-                        isSigned
+                        isCancelled
+                          ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                          : isSigned
                           ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                           : isAccepted
                           ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
@@ -2554,7 +2559,9 @@ export const CustomerQuotationsPage = () => {
                           : 'bg-amber-50 text-amber-800 border border-amber-200'
                       }`}
                     >
-                      {isSigned ? (
+                      {isCancelled ? (
+                        <span>Cancelled</span>
+                      ) : isSigned ? (
                         <>
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                           <span>Terms Signed &amp; Active</span>
@@ -2603,7 +2610,11 @@ export const CustomerQuotationsPage = () => {
                     )}
                   </div>
 
-                  {isSigned ? (
+                  {isCancelled ? (
+                    <div className="px-4 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-xs">
+                      Survey Cancelled{q.cancellationReason ? `: ${q.cancellationReason}` : ''}
+                    </div>
+                  ) : isSigned ? (
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => navigate('/customer/terms-to-sign')}
