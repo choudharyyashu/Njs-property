@@ -39,7 +39,7 @@ import {
 import { useClientProfiles } from '../../data/clientProfiles';
 import { useToast } from '../ToastContext';
 import { useAuth } from '../../auth/AuthContext';
-import { api } from '../../api/apiClient';
+import { api, downloadProtectedFile } from '../../api/apiClient';
 import { publicApi } from '../../api/publicApi';
 import { adminCrmAndLeadsApi, adminSurveyJobsApi, bookingChangesApi } from '../../api/adminApi';
 import { quoteServices } from '../../config/services';
@@ -608,7 +608,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       <div className={asPage ? 'bg-white rounded-3xl shadow-sm border border-slate-200/80 w-full overflow-hidden flex flex-col' : 'bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-4xl overflow-hidden flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-200'}>
 
         {/* ================= HEADER SECTION ================= */}
-        <div className="bg-[#0B1F4D] text-white p-5 sm:p-6 shrink-0 relative z-30">
+        <div className="bg-[#0B1F4D] text-white p-5 sm:p-6 shrink-0 relative z-10">
           {/* Subtle background glow */}
           <div className="absolute inset-0 overflow-hidden pointer-events-none">
             <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl" />
@@ -3142,17 +3142,12 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             type="button"
                             onClick={async () => {
                               try {
-                                const res = await api.get(`/documents/${doc.id}/download`, { responseType: 'blob' });
-                                const blobUrl = URL.createObjectURL(res.data);
-                                const a = document.createElement('a');
-                                a.href = blobUrl;
-                                a.download = doc.originalName || `document-${doc.id}.pdf`;
-                                document.body.appendChild(a);
-                                a.click();
-                                a.remove();
-                                setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
-                              } catch {
-                                alert('Unable to download document.');
+                                await downloadProtectedFile(
+                                  `/documents/${doc.id}/download`,
+                                  doc.originalName || `document-${doc.id}.pdf`
+                                );
+                              } catch (err) {
+                                alert(err?.message || 'Unable to download document.');
                               }
                             }}
                             className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"

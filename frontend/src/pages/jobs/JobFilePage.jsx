@@ -1026,22 +1026,22 @@ export const JobFilePage = () => {
               <div id="jf-general" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                 <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">General information</div>
                 <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="font-bold text-slate-900 mb-1">Key dates</div>
-                    <div><span className="text-slate-500">Created:</span> <strong>{new Date(job.createdAt).toLocaleDateString('en-GB')}</strong></div>
-                    <div><span className="text-slate-500">Inspection:</span> <strong>{job.inspectionDate ? new Date(job.inspectionDate).toLocaleDateString('en-GB') : 'Not booked'} {job.inspectionTime ? `(${job.inspectionTime})` : ''}</strong></div>
-                    <div><span className="text-slate-500">Report Due:</span> <strong>{job.reportDueDate ? new Date(job.reportDueDate).toLocaleDateString('en-GB') : '—'}</strong></div>
-                    <div><span className="text-slate-500">QA Approved:</span> <strong>{job.qaApprovedAt ? new Date(job.qaApprovedAt).toLocaleDateString('en-GB') : 'Pending'}</strong></div>
+                    <div><span className="font-semibold text-slate-900">Created:</span> {new Date(job.createdAt).toLocaleDateString('en-GB')}</div>
+                    <div><span className="font-semibold text-slate-900">Inspection:</span> {job.inspectionDate ? new Date(job.inspectionDate).toLocaleDateString('en-GB') : 'Not booked'} {job.inspectionTime ? `(${job.inspectionTime})` : ''}</div>
+                    <div><span className="font-semibold text-slate-900">Report Due:</span> {job.reportDueDate ? new Date(job.reportDueDate).toLocaleDateString('en-GB') : '—'}</div>
+                    <div><span className="font-semibold text-slate-900">QA Approved:</span> {job.qaApprovedAt ? new Date(job.qaApprovedAt).toLocaleDateString('en-GB') : 'Pending'}</div>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="font-bold text-slate-900 mb-1">Lead source</div>
-                    <div><span className="text-slate-500">Source:</span> <strong>{job.lead?.source || 'DIRECT'}</strong></div>
-                    <div><span className="text-slate-500">Lead Ref:</span> <strong className="font-mono">{job.lead?.reference || '—'}</strong></div>
+                    <div><span className="font-semibold text-slate-900">Source:</span> {job.lead?.source || 'DIRECT'}</div>
+                    <div><span className="font-semibold text-slate-900">Lead Ref:</span> <span className="font-mono">{job.lead?.reference || '—'}</span></div>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="font-bold text-slate-900 mb-1">Other details</div>
-                    <div><span className="text-slate-500">Assigned Surveyor:</span> <strong>{job.surveyor?.name || 'Unassigned'}</strong></div>
-                    <div><span className="text-slate-500">Client Type:</span> <strong>{job.clientType || 'INDIVIDUAL'}</strong></div>
+                    <div><span className="font-semibold text-slate-900">Assigned Surveyor:</span> {job.surveyor?.name || 'Unassigned'}</div>
+                    <div><span className="font-semibold text-slate-900">Client Type:</span> {job.clientType || 'INDIVIDUAL'}</div>
                   </div>
                 </div>
               </div>
@@ -1053,39 +1053,39 @@ export const JobFilePage = () => {
                   <button type="button" onClick={() => setActiveTab('access')} className="text-[11px] font-bold underline cursor-pointer">Edit access</button>
                 </div>
                 <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="font-bold text-slate-900">Address</div>
                     <div>{job.propertyAddress || '—'}</div>
-                    <div className="font-mono text-slate-500">{job.postcode || '—'}</div>
+                    <div><span className="font-semibold text-slate-900">Postcode:</span> <span className="font-mono">{job.postcode || '—'}</span></div>
                   </div>
-                  <div className="space-y-1">
-                    <div><span className="text-slate-500">Property value:</span> <strong>{job.lead?.estimatedValue ? `£${Number(job.lead.estimatedValue).toLocaleString('en-GB')}` : '—'}</strong></div>
-                    <div><span className="text-slate-500">Bedrooms (optional):</span> <strong>{job.bedrooms ?? job.lead?.bedrooms ?? job.lead?.sourceData?.bedrooms ?? '—'}</strong></div>
-                    <div><span className="text-slate-500">Property Size:</span> <strong>{job.propertySize || job.lead?.propertySize || '—'}</strong></div>
-                    <div><span className="text-slate-500">Tenure:</span> <strong>{job.tenure || job.lead?.tenure || job.lead?.sourceData?.freeholdLeasehold || '—'}</strong></div>
-                    <div><span className="text-slate-500">Listed Building:</span> <strong>{job.listedBuilding || job.lead?.listedBuilding || '—'}</strong></div>
+                  <div className="space-y-1.5">
+                    <div><span className="font-semibold text-slate-900">Property value:</span> {job.lead?.estimatedValue ? `£${Number(job.lead.estimatedValue).toLocaleString('en-GB')}` : '—'}</div>
+                    <div><span className="font-semibold text-slate-900">Bedrooms (optional):</span> {job.bedrooms ?? job.lead?.bedrooms ?? job.lead?.sourceData?.bedrooms ?? '—'}</div>
+                    <div><span className="font-semibold text-slate-900">Property Size:</span> {job.propertySize || job.lead?.propertySize || '—'}</div>
+                    <div><span className="font-semibold text-slate-900">Tenure:</span> {job.tenure || job.lead?.tenure || job.lead?.sourceData?.freeholdLeasehold || '—'}</div>
+                    <div><span className="font-semibold text-slate-900">Listed Building:</span> {job.listedBuilding || job.lead?.listedBuilding || '—'}</div>
                     <div>
-                      <span className="text-slate-500">Property Link:</span>{' '}
+                      <span className="font-semibold text-slate-900">Property Link:</span>{' '}
                       {(job.propertyLink || job.lead?.propertyLink) ? (
                         <a
                           href={/^https?:\/\//i.test(job.propertyLink || job.lead?.propertyLink) ? (job.propertyLink || job.lead?.propertyLink) : `https://${job.propertyLink || job.lead?.propertyLink}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="font-bold text-blue-600 hover:underline break-all"
+                          className="font-semibold text-sky-700 hover:underline break-all"
                         >
                           {job.propertyLink || job.lead?.propertyLink}
                         </a>
                       ) : (
-                        <strong>—</strong>
+                        <span>—</span>
                       )}
                     </div>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="font-bold text-slate-900">Estate Agent / Access</div>
-                    <div><span className="text-slate-500">Agency:</span> <strong>{job.estateAgentCompanyName || '—'}</strong></div>
-                    <div><span className="text-slate-500">Name:</span> <strong>{job.estateAgentName || '—'}</strong></div>
-                    <div><span className="text-slate-500">Phone:</span> <strong>{job.estateAgentPhone || '—'}</strong></div>
-                    <div><span className="text-slate-500">Email:</span> <strong>{job.estateAgentEmail || '—'}</strong></div>
+                    <div><span className="font-semibold text-slate-900">Agency:</span> {job.estateAgentCompanyName || '—'}</div>
+                    <div><span className="font-semibold text-slate-900">Name:</span> {job.estateAgentName || '—'}</div>
+                    <div><span className="font-semibold text-slate-900">Phone:</span> {job.estateAgentPhone || '—'}</div>
+                    <div><span className="font-semibold text-slate-900">Email:</span> {job.estateAgentEmail || '—'}</div>
                   </div>
                 </div>
               </div>

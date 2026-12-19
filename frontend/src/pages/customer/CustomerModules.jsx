@@ -2323,9 +2323,9 @@ export const CustomerQuotationsPage = () => {
       vat: hasFee ? `£${vat.toFixed(2)}` : '—',
       total: hasFee ? `£${total.toFixed(2)}` : 'Pending Quotation',
       date: q.date || (q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB')),
-      status: isAccepted ? 'Quotation Accepted' : hasFee ? 'Open Proposal' : 'Under Review by NJS Practice',
+      status: q.termsStatus === 'Signed' ? 'Terms Signed & Active' : isAccepted ? 'Quotation Accepted' : hasFee ? 'Open Proposal' : 'Under Review by NJS Practice',
       isAccepted,
-      termsStatus: isAccepted ? 'Terms Pending' : 'Pending',
+      termsStatus: q.termsStatus || (isAccepted ? 'Terms Pending' : 'Pending'),
       validUntil: q.validUntil || (hasFee ? '14 Days Remaining' : 'Pending Fee Review'),
       rawQuote: q,
     };
@@ -2378,9 +2378,24 @@ export const CustomerQuotationsPage = () => {
 
   const deduplicatedQuotes = [];
   const seenProperties = new Map();
+  const apiQuoteRefs = new Set(
+    apiMappedQuotes.map((aq) => String(aq.reference || aq.id || '').toUpperCase()).filter(Boolean)
+  );
+  const apiQuoteProps = new Set(
+    apiMappedQuotes.map((aq) => normalizeAddress(aq.property)).filter(Boolean)
+  );
 
   for (const candidate of cleanCandidates) {
-    const key = normalizeAddress(candidate.property) || candidate.id;
+    const candRef = String(candidate.reference || candidate.id || '').toUpperCase();
+    const isApiQuote = Boolean(candidate.rawQuote && !candidate.rawLead && !candidate.rawJob && candRef);
+    const propKey = normalizeAddress(candidate.property);
+
+    // If backend API already returned quotes for this property/ref, skip stale local fallback duplicates
+    if (!isApiQuote && (apiQuoteRefs.has(candRef) || (propKey && apiQuoteProps.has(propKey)))) {
+      continue;
+    }
+
+    const key = isApiQuote ? `api:${candRef}` : (propKey || candRef);
     if (!seenProperties.has(key)) {
       seenProperties.set(key, candidate);
       deduplicatedQuotes.push(candidate);
