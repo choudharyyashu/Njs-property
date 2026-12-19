@@ -38,6 +38,7 @@ import { useClientProfiles } from '../../data/clientProfiles';
 import { useToast } from '../ToastContext';
 import { useAuth } from '../../auth/AuthContext';
 import { api } from '../../api/apiClient';
+import { publicApi } from '../../api/publicApi';
 import { adminCrmAndLeadsApi, adminSurveyJobsApi, bookingChangesApi } from '../../api/adminApi';
 import { quoteServices } from '../../config/services';
 import {
@@ -89,8 +90,68 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
   const [isProcessingClientAction, setIsProcessingClientAction] = useState(false);
   const [editDetailsOpen, setEditDetailsOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '', propertyLink: '', propertyValue: '' });
+  const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '', propertyLink: '', propertyValue: '', tenure: '', listedBuilding: '', propertySize: '', bedrooms: '' });
+  const [surveyLookupLoading, setSurveyLookupLoading] = useState(false);
+  const [surveyAddresses, setSurveyAddresses] = useState([]);
+  const [surveyLookupMsg, setSurveyLookupMsg] = useState('');
+  const [homeLookupLoading, setHomeLookupLoading] = useState(false);
+  const [homeAddresses, setHomeAddresses] = useState([]);
+  const [homeLookupMsg, setHomeLookupMsg] = useState('');
   const [isSavingDetails, setIsSavingDetails] = useState(false);
+
+  const handleEditAddressLookup = async (target) => {
+    const isHome = target === 'home';
+    const raw = String(isHome ? editForm.clientHomePostcode : editForm.postcode || '').trim();
+    if (!raw) {
+      if (isHome) setHomeLookupMsg('Enter a home postcode first.');
+      else setSurveyLookupMsg('Enter a survey postcode first.');
+      return;
+    }
+    if (isHome) {
+      setHomeLookupLoading(true);
+      setHomeLookupMsg('');
+      setHomeAddresses([]);
+    } else {
+      setSurveyLookupLoading(true);
+      setSurveyLookupMsg('');
+      setSurveyAddresses([]);
+    }
+    try {
+      const res = await publicApi.lookupPostcode(raw);
+      const data = res?.data || res;
+      if (data?.success && Array.isArray(data.addresses) && data.addresses.length > 0) {
+        if (isHome) {
+          setHomeAddresses(data.addresses);
+          setHomeLookupMsg(`${data.addresses.length} addresses found — select below.`);
+        } else {
+          setSurveyAddresses(data.addresses);
+          setSurveyLookupMsg(`${data.addresses.length} addresses found — select below.`);
+        }
+      } else if (data?.success) {
+        const formatted = [data.ward, data.district, data.postcode].filter(Boolean).join(', ');
+        if (isHome) {
+          if (formatted && !editForm.clientHomeAddress) {
+            setEditForm((p) => ({ ...p, clientHomeAddress: formatted, clientHomePostcode: data.postcode || p.clientHomePostcode }));
+          }
+          setHomeLookupMsg(data.district ? `Verified: ${data.district}${data.region ? `, ${data.region}` : ''}` : 'Postcode verified.');
+        } else {
+          if (formatted && (!editForm.propertyAddress || /^(uk property|n\/a)$/i.test(editForm.propertyAddress.trim()))) {
+            setEditForm((p) => ({ ...p, propertyAddress: formatted, postcode: data.postcode || p.postcode }));
+          }
+          setSurveyLookupMsg(data.district ? `Verified: ${data.district}${data.region ? `, ${data.region}` : ''}` : 'Postcode verified.');
+        }
+      } else {
+        if (isHome) setHomeLookupMsg('Postcode not found.');
+        else setSurveyLookupMsg('Postcode not found.');
+      }
+    } catch {
+      if (isHome) setHomeLookupMsg('Lookup failed — enter address manually.');
+      else setSurveyLookupMsg('Lookup failed — enter address manually.');
+    } finally {
+      if (isHome) setHomeLookupLoading(false);
+      else setSurveyLookupLoading(false);
+    }
+  };
   const [previewEmail, setPreviewEmail] = useState(null);
   const [profileDocType, setProfileDocType] = useState('REPORT_DRAFT');
   const [profileDocFile, setProfileDocFile] = useState(null);
@@ -272,6 +333,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     homeAddress: apiClient?.clientHomeAddress || primaryJob?.clientHomeAddress || primaryLead?.clientHomeAddress || '',
     homePostcode: apiClient?.clientHomePostcode || primaryJob?.clientHomePostcode || primaryLead?.clientHomePostcode || '',
     propertyValue: apiClient?.propertyValue ?? primaryLead?.estimatedValue ?? (primaryLead?.sourceData?.estimatedPrice != null ? Number(primaryLead.sourceData.estimatedPrice) : ''),
+    tenure: apiClient?.tenure || primaryJob?.tenure || primaryLead?.tenure || primaryLead?.sourceData?.freeholdLeasehold || '',
+    listedBuilding: apiClient?.listedBuilding || primaryJob?.listedBuilding || primaryLead?.listedBuilding || '',
+    propertySize: apiClient?.propertySize || primaryJob?.propertySize || primaryLead?.propertySize || '',
+    bedrooms: apiClient?.bedrooms ?? primaryJob?.bedrooms ?? primaryLead?.bedrooms ?? primaryLead?.sourceData?.bedrooms ?? '',
     propertyLink:
       apiClient?.propertyLink ||
       primaryJob?.propertyLink ||
@@ -633,6 +698,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         postcode: client.postcode || '',
                         propertyLink: client.propertyLink || '',
                         propertyValue: client.propertyValue != null ? String(client.propertyValue) : '',
+                        tenure: client.tenure || '',
+                        listedBuilding: client.listedBuilding || '',
+                        propertySize: client.propertySize || '',
+                        bedrooms: client.bedrooms != null && client.bedrooms !== '' ? String(client.bedrooms) : '',
                         clientHomeAddress: client.homeAddress || '',
                         clientHomePostcode: client.homePostcode || '',
                         clientType: client.clientType || 'INDIVIDUAL',
@@ -1907,6 +1976,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                               postcode: client.postcode || '',
                               propertyLink: client.propertyLink || '',
                         propertyValue: client.propertyValue != null ? String(client.propertyValue) : '',
+                        tenure: client.tenure || '',
+                        listedBuilding: client.listedBuilding || '',
+                        propertySize: client.propertySize || '',
+                        bedrooms: client.bedrooms != null && client.bedrooms !== '' ? String(client.bedrooms) : '',
                               clientType: apiClient?.clientType || 'INDIVIDUAL',
                               clientCompanyName: apiClient?.clientCompanyName || '',
                               clientCompanyNumber: apiClient?.clientCompanyNumber || '',
@@ -2067,6 +2140,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             postcode: client.postcode || '',
                             propertyLink: client.propertyLink || '',
                         propertyValue: client.propertyValue != null ? String(client.propertyValue) : '',
+                        tenure: client.tenure || '',
+                        listedBuilding: client.listedBuilding || '',
+                        propertySize: client.propertySize || '',
+                        bedrooms: client.bedrooms != null && client.bedrooms !== '' ? String(client.bedrooms) : '',
                             clientType: apiClient?.clientType || 'INDIVIDUAL',
                             clientCompanyName: apiClient?.clientCompanyName || '',
                             clientCompanyNumber: apiClient?.clientCompanyNumber || '',
@@ -2093,9 +2170,11 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                       </div>
                       <div className="space-y-1">
                         <div><span className="text-slate-500">Property value:</span> <strong>{(client.propertyValue ?? primaryLead?.estimatedValue) != null && (client.propertyValue ?? primaryLead?.estimatedValue) !== '' ? `£${Number(client.propertyValue ?? primaryLead?.estimatedValue).toLocaleString('en-GB')}` : '—'}</strong></div>
-                        <div><span className="text-slate-500">Bedrooms:</span> <strong>{primaryLead?.sourceData?.bedrooms || primaryJob?.bedrooms || '—'}</strong></div>
+                        <div><span className="text-slate-500">Bedrooms (optional):</span> <strong>{client.bedrooms !== '' && client.bedrooms != null ? client.bedrooms : (primaryLead?.sourceData?.bedrooms || primaryJob?.bedrooms || '—')}</strong></div>
+                        <div><span className="text-slate-500">Property Size:</span> <strong>{client.propertySize || '—'}</strong></div>
                         <div><span className="text-slate-500">Property Type:</span> <strong>{primaryLead?.sourceData?.propertyType || '—'}</strong></div>
-                        <div><span className="text-slate-500">Tenure:</span> <strong>{primaryLead?.sourceData?.tenure || '—'}</strong></div>
+                        <div><span className="text-slate-500">Tenure:</span> <strong>{client.tenure || primaryLead?.sourceData?.freeholdLeasehold || primaryLead?.sourceData?.tenure || '—'}</strong></div>
+                        <div><span className="text-slate-500">Listed Building:</span> <strong>{client.listedBuilding || '—'}</strong></div>
                         <div>
                           <span className="text-slate-500">Property Link:</span>{' '}
                           {client.propertyLink ? (
@@ -2542,7 +2621,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
               ) : (
                 apiQuotes.map((q) => {
                   const quoteTotal = parseQuoteAmount(q);
-                  const targetJobId = q.jobId || q.job?.id || apiJobs[0]?.id;
+                  const targetJobId = q.jobId || q.job?.id || null;
                   const openQuoteTarget = () => {
                     if (targetJobId) {
                       navigate(`/admin/jobs/${targetJobId}`);
@@ -3035,6 +3114,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     postcode: editForm.postcode.trim(),
                     propertyLink: (editForm.propertyLink || '').trim(),
                     estimatedValue: editForm.propertyValue,
+                    tenure: editForm.tenure || '',
+                    listedBuilding: editForm.listedBuilding || '',
+                    propertySize: (editForm.propertySize || '').trim(),
+                    bedrooms: editForm.bedrooms,
                     clientType: editForm.clientType || 'INDIVIDUAL',
                     clientCompanyName: editForm.clientCompanyName || '',
                     clientCompanyNumber: editForm.clientCompanyNumber || '',
@@ -3174,15 +3257,49 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Home Postcode</label>
-                  <input
-                    type="text"
-                    value={editForm.clientHomePostcode || ''}
-                    onChange={(e) => setEditForm((p) => ({ ...p, clientHomePostcode: e.target.value }))}
-                    placeholder="Postcode"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                  <div className="flex gap-1">
+                    <input
+                      type="text"
+                      value={editForm.clientHomePostcode || ''}
+                      onChange={(e) => setEditForm((p) => ({ ...p, clientHomePostcode: e.target.value }))}
+                      placeholder="Postcode"
+                      className="w-full px-2.5 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={homeLookupLoading}
+                      onClick={() => handleEditAddressLookup('home')}
+                      className="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      {homeLookupLoading ? '...' : 'Lookup'}
+                    </button>
+                  </div>
                 </div>
               </div>
+              {homeLookupMsg && <div className="text-[11px] text-blue-700 -mt-1">{homeLookupMsg}</div>}
+              {homeAddresses.length > 0 && (
+                <select
+                  defaultValue=""
+                  onChange={(e) => {
+                    const picked = homeAddresses[Number(e.target.value)];
+                    if (!picked) return;
+                    const line = [picked.line_1, picked.line_2, picked.post_town].filter(Boolean).join(', ');
+                    setEditForm((p) => ({
+                      ...p,
+                      clientHomeAddress: line || p.clientHomeAddress,
+                      clientHomePostcode: picked.postcode || p.clientHomePostcode,
+                    }));
+                  }}
+                  className="w-full px-3 py-2 border border-blue-300 bg-blue-50/40 rounded-xl text-xs font-medium text-slate-800"
+                >
+                  <option value="">Select Home Address ({homeAddresses.length} found)...</option>
+                  {homeAddresses.map((a, idx) => (
+                    <option key={idx} value={idx}>
+                      {[a.line_1, a.line_2, a.post_town, a.postcode].filter(Boolean).join(', ')}
+                    </option>
+                  ))}
+                </select>
+              )}
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
                   <label className="block font-bold text-slate-700 mb-1">Property Survey Address</label>
@@ -3195,14 +3312,48 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Survey Postcode</label>
-                  <input
-                    type="text"
-                    value={editForm.postcode}
-                    onChange={(e) => setEditForm((p) => ({ ...p, postcode: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                  <div className="flex gap-1">
+                    <input
+                      type="text"
+                      value={editForm.postcode}
+                      onChange={(e) => setEditForm((p) => ({ ...p, postcode: e.target.value }))}
+                      className="w-full px-2.5 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={surveyLookupLoading}
+                      onClick={() => handleEditAddressLookup('survey')}
+                      className="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0B1F4D] border border-blue-200 font-bold text-[11px] shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      {surveyLookupLoading ? '...' : 'Lookup'}
+                    </button>
+                  </div>
                 </div>
               </div>
+              {surveyLookupMsg && <div className="text-[11px] text-blue-700 -mt-1">{surveyLookupMsg}</div>}
+              {surveyAddresses.length > 0 && (
+                <select
+                  defaultValue=""
+                  onChange={(e) => {
+                    const picked = surveyAddresses[Number(e.target.value)];
+                    if (!picked) return;
+                    const line = [picked.line_1, picked.line_2, picked.post_town].filter(Boolean).join(', ');
+                    setEditForm((p) => ({
+                      ...p,
+                      propertyAddress: line || p.propertyAddress,
+                      postcode: picked.postcode || p.postcode,
+                    }));
+                  }}
+                  className="w-full px-3 py-2 border border-blue-300 bg-blue-50/40 rounded-xl text-xs font-medium text-slate-800"
+                >
+                  <option value="">Select Survey Property Address ({surveyAddresses.length} found)...</option>
+                  {surveyAddresses.map((a, idx) => (
+                    <option key={idx} value={idx}>
+                      {[a.line_1, a.line_2, a.post_town, a.postcode].filter(Boolean).join(', ')}
+                    </option>
+                  ))}
+                </select>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div className="sm:col-span-2">
                   <label className="block font-bold text-slate-700 mb-1">Property Link (Rightmove / Zoopla / Listing URL)</label>
@@ -3222,6 +3373,54 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     onChange={(e) => setEditForm((p) => ({ ...p, propertyValue: e.target.value }))}
                     placeholder="e.g. 450000"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Tenure</label>
+                  <select
+                    value={editForm.tenure || ''}
+                    onChange={(e) => setEditForm((p) => ({ ...p, tenure: e.target.value }))}
+                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Select...</option>
+                    <option value="Freehold">Freehold</option>
+                    <option value="Leasehold">Leasehold</option>
+                    <option value="Share of Freehold">Share of Freehold</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Listed Building</label>
+                  <select
+                    value={editForm.listedBuilding || ''}
+                    onChange={(e) => setEditForm((p) => ({ ...p, listedBuilding: e.target.value }))}
+                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Select...</option>
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Property Size</label>
+                  <input
+                    type="text"
+                    value={editForm.propertySize || ''}
+                    onChange={(e) => setEditForm((p) => ({ ...p, propertySize: e.target.value }))}
+                    placeholder="e.g. 1,250 sq ft"
+                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Bedrooms (Opt.)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editForm.bedrooms ?? ''}
+                    onChange={(e) => setEditForm((p) => ({ ...p, bedrooms: e.target.value }))}
+                    placeholder="Optional"
+                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
               </div>

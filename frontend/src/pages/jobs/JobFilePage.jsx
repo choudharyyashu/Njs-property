@@ -1022,8 +1022,11 @@ export const JobFilePage = () => {
                     <div className="font-mono text-slate-500">{job.postcode || '—'}</div>
                   </div>
                   <div className="space-y-1">
-                    <div><span className="text-slate-500">Property value:</span> <strong>{job.lead?.estimatedValue || '—'}</strong></div>
-                    <div><span className="text-slate-500">Bedrooms:</span> <strong>{job.lead?.sourceData?.bedrooms || '—'}</strong></div>
+                    <div><span className="text-slate-500">Property value:</span> <strong>{job.lead?.estimatedValue ? `£${Number(job.lead.estimatedValue).toLocaleString('en-GB')}` : '—'}</strong></div>
+                    <div><span className="text-slate-500">Bedrooms (optional):</span> <strong>{job.bedrooms ?? job.lead?.bedrooms ?? job.lead?.sourceData?.bedrooms ?? '—'}</strong></div>
+                    <div><span className="text-slate-500">Property Size:</span> <strong>{job.propertySize || job.lead?.propertySize || '—'}</strong></div>
+                    <div><span className="text-slate-500">Tenure:</span> <strong>{job.tenure || job.lead?.tenure || job.lead?.sourceData?.freeholdLeasehold || '—'}</strong></div>
+                    <div><span className="text-slate-500">Listed Building:</span> <strong>{job.listedBuilding || job.lead?.listedBuilding || '—'}</strong></div>
                     <div>
                       <span className="text-slate-500">Property Link:</span>{' '}
                       {(job.propertyLink || job.lead?.propertyLink) ? (

@@ -1291,6 +1291,10 @@ export const getClientFile = async (req, res, next) => {
         clientHomeAddress: primaryJob?.clientHomeAddress || primaryLead?.clientHomeAddress || '',
         clientHomePostcode: primaryJob?.clientHomePostcode || primaryLead?.clientHomePostcode || '',
         propertyValue: primaryLead?.estimatedValue ?? (primaryLead?.sourceData?.estimatedPrice != null ? Number(primaryLead.sourceData.estimatedPrice) : null),
+        tenure: primaryJob?.tenure || primaryLead?.tenure || primaryLead?.sourceData?.freeholdLeasehold || '',
+        listedBuilding: primaryJob?.listedBuilding || primaryLead?.listedBuilding || '',
+        propertySize: primaryJob?.propertySize || primaryLead?.propertySize || '',
+        bedrooms: primaryJob?.bedrooms ?? primaryLead?.bedrooms ?? primaryLead?.sourceData?.bedrooms ?? null,
         propertyLink:
           primaryJob?.propertyLink ||
           primaryLead?.propertyLink ||
@@ -1629,6 +1633,10 @@ export const updateClientDetails = async (req, res, next) => {
       propertyLink,
       estimatedValue,
       propertyValue,
+      tenure,
+      listedBuilding,
+      propertySize,
+      bedrooms,
       clientType,
       clientCompanyName,
       clientCompanyNumber,
@@ -1675,6 +1683,18 @@ export const updateClientDetails = async (req, res, next) => {
     if (trimmedAddress !== undefined) leadUpdate.propertyAddress = trimmedAddress;
     if (trimmedPostcode !== undefined) leadUpdate.postcode = trimmedPostcode || 'N/A';
     if (propertyLink !== undefined) leadUpdate.propertyLink = String(propertyLink).trim() || null;
+    if (tenure !== undefined) leadUpdate.tenure = String(tenure).trim() || null;
+    if (listedBuilding !== undefined) leadUpdate.listedBuilding = String(listedBuilding).trim() || null;
+    if (propertySize !== undefined) leadUpdate.propertySize = String(propertySize).trim() || null;
+    if (bedrooms !== undefined) {
+      const bStr = String(bedrooms ?? '').trim();
+      if (!bStr) {
+        leadUpdate.bedrooms = null;
+      } else {
+        const bNum = parseInt(bStr, 10);
+        if (!Number.isNaN(bNum) && bNum >= 0) leadUpdate.bedrooms = bNum;
+      }
+    }
     const rawEstimatedValue = estimatedValue !== undefined ? estimatedValue : propertyValue;
     if (rawEstimatedValue !== undefined) {
       const cleanedVal = String(rawEstimatedValue ?? '').replace(/[£,\s]/g, '').trim();
@@ -1707,6 +1727,18 @@ export const updateClientDetails = async (req, res, next) => {
     if (trimmedAddress !== undefined) jobUpdate.propertyAddress = trimmedAddress;
     if (trimmedPostcode !== undefined) jobUpdate.postcode = trimmedPostcode || 'N/A';
     if (propertyLink !== undefined) jobUpdate.propertyLink = String(propertyLink).trim() || null;
+    if (tenure !== undefined) jobUpdate.tenure = String(tenure).trim() || null;
+    if (listedBuilding !== undefined) jobUpdate.listedBuilding = String(listedBuilding).trim() || null;
+    if (propertySize !== undefined) jobUpdate.propertySize = String(propertySize).trim() || null;
+    if (bedrooms !== undefined) {
+      const bStr = String(bedrooms ?? '').trim();
+      if (!bStr) {
+        jobUpdate.bedrooms = null;
+      } else {
+        const bNum = parseInt(bStr, 10);
+        if (!Number.isNaN(bNum) && bNum >= 0) jobUpdate.bedrooms = bNum;
+      }
+    }
     if (clientType !== undefined) jobUpdate.clientType = String(clientType).toUpperCase() === 'COMPANY' ? 'COMPANY' : 'INDIVIDUAL';
     if (clientCompanyName !== undefined) jobUpdate.clientCompanyName = String(clientCompanyName).trim() || null;
     if (clientCompanyNumber !== undefined) jobUpdate.clientCompanyNumber = String(clientCompanyNumber).trim() || null;
