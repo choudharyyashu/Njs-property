@@ -2369,26 +2369,26 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                       General information
                     </div>
                     <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="font-bold text-slate-900 mb-1.5">Key dates</div>
-                        <div><span className="text-slate-500">Enquiry / Created:</span> <strong>{fmtDate(primaryLead?.createdAt || primaryJob?.createdAt)}</strong></div>
-                        <div><span className="text-slate-500">Quote sent:</span> <strong>{fmtDate(latestQuote?.sentAt || latestQuote?.createdAt)}</strong></div>
-                        <div><span className="text-slate-500">Appointment date:</span> <strong>{fmtDate(primaryJob?.inspectionDate)}</strong></div>
-                        <div><span className="text-slate-500">Report due date:</span> <strong>{fmtDate(primaryJob?.reportDueDate)}</strong></div>
-                        <div><span className="text-slate-500">Completed on:</span> <strong>{fmtDate(primaryJob?.completedAt || primaryJob?.qaApprovedAt)}</strong></div>
+                        <div><span className="font-semibold text-slate-900">Enquiry / Created:</span> {fmtDate(primaryLead?.createdAt || primaryJob?.createdAt)}</div>
+                        <div><span className="font-semibold text-slate-900">Quote sent:</span> {fmtDate(latestQuote?.sentAt || latestQuote?.createdAt)}</div>
+                        <div><span className="font-semibold text-slate-900">Appointment date:</span> {fmtDate(primaryJob?.inspectionDate)}</div>
+                        <div><span className="font-semibold text-slate-900">Report due date:</span> {fmtDate(primaryJob?.reportDueDate)}</div>
+                        <div><span className="font-semibold text-slate-900">Completed on:</span> {fmtDate(primaryJob?.completedAt || primaryJob?.qaApprovedAt)}</div>
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="font-bold text-slate-900 mb-1.5">Lead source</div>
-                        <div><span className="text-slate-500">Source:</span> <strong>{primaryLead?.source || 'Direct'}</strong></div>
-                        <div><span className="text-slate-500">Lead Ref:</span> <strong className="font-mono">{primaryLead?.reference || lead?.id || '—'}</strong></div>
-                        <div><span className="text-slate-500">Billing contact:</span> <strong>{client.name || 'Customer'}</strong></div>
+                        <div><span className="font-semibold text-slate-900">Source:</span> {primaryLead?.source || 'Direct'}</div>
+                        <div><span className="font-semibold text-slate-900">Lead Ref:</span> <span className="font-mono">{primaryLead?.reference || lead?.id || '—'}</span></div>
+                        <div><span className="font-semibold text-slate-900">Billing contact:</span> {client.name || 'Customer'}</div>
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="font-bold text-slate-900 mb-1.5">Other details</div>
-                        <div><span className="text-slate-500">Assigned surveyor:</span> <strong>{primaryJob?.surveyor?.name || primaryJob?.surveyorName || 'Unassigned'}</strong></div>
-                        <div><span className="text-slate-500">Associated company:</span> <strong>{client.clientCompanyName || '—'}</strong></div>
+                        <div><span className="font-semibold text-slate-900">Assigned surveyor:</span> {primaryJob?.surveyor?.name || primaryJob?.surveyorName || 'Unassigned'}</div>
+                        <div><span className="font-semibold text-slate-900">Associated company:</span> {client.clientCompanyName || '—'}</div>
                         <div className="pt-1">
-                          <span className="text-slate-500 block mb-1">Associated Job:</span>
+                          <span className="font-semibold text-slate-900 block mb-1">Associated Job:</span>
                           {primaryJob ? (
                             <button
                               type="button"
@@ -2398,7 +2398,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                               Click to view ({primaryJob.reference || `JOB-${primaryJob.id}`})
                             </button>
                           ) : (
-                            <strong>—</strong>
+                            <span>—</span>
                           )}
                         </div>
                       </div>
@@ -2445,43 +2445,43 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                       </button>
                     </div>
                     <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="font-bold text-slate-900">Address:</div>
-                        <div className="text-slate-800 font-medium">{client.address || 'No property address recorded'}</div>
-                        <div className="text-slate-500">Postcode: <strong className="font-mono text-slate-800">{client.postcode || primaryLead?.postcode || primaryJob?.postcode || '—'}</strong></div>
+                        <div>{client.address || 'No property address recorded'}</div>
+                        <div><span className="font-semibold text-slate-900">Postcode:</span> <span className="font-mono">{client.postcode || primaryLead?.postcode || primaryJob?.postcode || '—'}</span></div>
                       </div>
-                      <div className="space-y-1">
-                        <div><span className="text-slate-500">Property value:</span> <strong>{(client.propertyValue ?? primaryLead?.estimatedValue) != null && (client.propertyValue ?? primaryLead?.estimatedValue) !== '' ? `£${Number(client.propertyValue ?? primaryLead?.estimatedValue).toLocaleString('en-GB')}` : '—'}</strong></div>
-                        <div><span className="text-slate-500">Bedrooms (optional):</span> <strong>{client.bedrooms !== '' && client.bedrooms != null ? client.bedrooms : (primaryLead?.sourceData?.bedrooms || primaryJob?.bedrooms || '—')}</strong></div>
-                        <div><span className="text-slate-500">Property Size:</span> <strong>{client.propertySize || '—'}</strong></div>
-                        <div><span className="text-slate-500">Property Type:</span> <strong>{client.propertyType || primaryLead?.propertyType || primaryLead?.sourceData?.propertyType || '—'}</strong></div>
-                        <div><span className="text-slate-500">Tenure:</span> <strong>{client.tenure || primaryLead?.sourceData?.freeholdLeasehold || primaryLead?.sourceData?.tenure || '—'}</strong></div>
-                        <div><span className="text-slate-500">Listed Building:</span> <strong>{client.listedBuilding || '—'}</strong></div>
+                      <div className="space-y-1.5">
+                        <div><span className="font-semibold text-slate-900">Property value:</span> {(client.propertyValue ?? primaryLead?.estimatedValue) != null && (client.propertyValue ?? primaryLead?.estimatedValue) !== '' ? `£${Number(client.propertyValue ?? primaryLead?.estimatedValue).toLocaleString('en-GB')}` : '—'}</div>
+                        <div><span className="font-semibold text-slate-900">Bedrooms (optional):</span> {client.bedrooms !== '' && client.bedrooms != null ? client.bedrooms : (primaryLead?.sourceData?.bedrooms || primaryJob?.bedrooms || '—')}</div>
+                        <div><span className="font-semibold text-slate-900">Property Size:</span> {client.propertySize || '—'}</div>
+                        <div><span className="font-semibold text-slate-900">Property Type:</span> {client.propertyType || primaryLead?.propertyType || primaryLead?.sourceData?.propertyType || '—'}</div>
+                        <div><span className="font-semibold text-slate-900">Tenure:</span> {client.tenure || primaryLead?.sourceData?.freeholdLeasehold || primaryLead?.sourceData?.tenure || '—'}</div>
+                        <div><span className="font-semibold text-slate-900">Listed Building:</span> {client.listedBuilding || '—'}</div>
                         <div>
-                          <span className="text-slate-500">Property Link:</span>{' '}
+                          <span className="font-semibold text-slate-900">Property Link:</span>{' '}
                           {client.propertyLink ? (
                             <a
                               href={/^https?:\/\//i.test(client.propertyLink) ? client.propertyLink : `https://${client.propertyLink}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="font-bold text-blue-600 hover:underline break-all"
+                              className="font-semibold text-sky-700 hover:underline break-all"
                             >
                               {client.propertyLink}
                             </a>
                           ) : (
-                            <strong>—</strong>
+                            <span>—</span>
                           )}
                         </div>
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="font-bold text-slate-900">Access / Estate Agent:</div>
-                        <div><span className="text-slate-500">Agency:</span> <strong>{client.agentCompanyName || '—'}</strong></div>
-                        <div><span className="text-slate-500">Name:</span> <strong>{client.estateAgentName || '—'}</strong></div>
-                        <div><span className="text-slate-500">Number:</span> <strong>{client.estateAgentPhone || '—'}</strong></div>
-                        <div><span className="text-slate-500">Email:</span> <strong>{client.estateAgentEmail || '—'}</strong></div>
+                        <div><span className="font-semibold text-slate-900">Agency:</span> {client.agentCompanyName || '—'}</div>
+                        <div><span className="font-semibold text-slate-900">Name:</span> {client.estateAgentName || '—'}</div>
+                        <div><span className="font-semibold text-slate-900">Number:</span> {client.estateAgentPhone || '—'}</div>
+                        <div><span className="font-semibold text-slate-900">Email:</span> {client.estateAgentEmail || '—'}</div>
                         <div>
-                          <span className="text-slate-500">Access Notes:</span>{' '}
-                          <strong className="whitespace-pre-wrap">{client.accessNotes || '—'}</strong>
+                          <span className="font-semibold text-slate-900">Access Notes:</span>{' '}
+                          <span className="whitespace-pre-wrap">{client.accessNotes || '—'}</span>
                         </div>
                       </div>
                     </div>
