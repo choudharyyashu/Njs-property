@@ -608,9 +608,11 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       <div className={asPage ? 'bg-white rounded-3xl shadow-sm border border-slate-200/80 w-full overflow-hidden flex flex-col' : 'bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-4xl overflow-hidden flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-200'}>
 
         {/* ================= HEADER SECTION ================= */}
-        <div className="bg-[#0B1F4D] text-white p-5 sm:p-6 shrink-0 relative overflow-hidden">
+        <div className="bg-[#0B1F4D] text-white p-5 sm:p-6 shrink-0 relative z-30">
           {/* Subtle background glow */}
-          <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl" />
+          </div>
 
           {/* Top Bar: Avatar, Names, Badges, and Close Button */}
           <div className="flex items-start justify-between gap-4 relative z-10">
