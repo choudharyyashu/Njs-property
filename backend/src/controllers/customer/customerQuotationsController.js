@@ -122,12 +122,13 @@ export const getCustomerQuotations = async (req, res, next) => {
 
       const jobStageUpper = String(q.job?.stage || '').toUpperCase();
       const hasSignedTerms =
-        Boolean(
+        q.status === 'ACCEPTED' &&
+        (Boolean(
           q.job?.terms?.some(
             (t) => t.signed && !String(t.documentTitle || '').toUpperCase().startsWith('[SUPERSEDED]')
           )
         ) ||
-        ['TERMS_SIGNED', 'PAID', 'BOOKED', 'INSPECTED', 'DRAFTING', 'IN_PROGRESS', 'QA_REVIEW', 'REPORT_READY', 'RELEASED', 'COMPLETE', 'COMPLETED'].includes(jobStageUpper);
+          ['TERMS_SIGNED', 'PAID', 'BOOKED', 'INSPECTED', 'DRAFTING', 'IN_PROGRESS', 'QA_REVIEW', 'REPORT_READY', 'RELEASED', 'COMPLETE', 'COMPLETED'].includes(jobStageUpper));
 
       return {
         id: q.id,

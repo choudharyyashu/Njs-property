@@ -3,7 +3,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { getCompanyConfig } from '../config/companyConfig.js';
 import { logActivity } from './activityService.js';
 import { sendPortalActivationEmail } from './emailService.js';
-import { sendStage2QuoteIssuedEmail } from './twoStageEmailService.js';
+import { sendStage1WelcomeEmail, sendStage2QuoteIssuedEmail } from './twoStageEmailService.js';
 import { ensureCustomerUser, generateActivationToken } from './customerUserService.js';
 import { generateQuoteReference, generateLeadReference } from '../utils/references.js';
 import { formatClientPartyLabel } from '../utils/clientParty.js';
@@ -317,6 +317,23 @@ export const issueQuote = async ({
     }
   } catch (userErr) {
     console.error('[issueQuote customer provisioning error]:', userErr.message);
+  }
+
+  // 5b. Stage 1 Welcome Email (deduplicated per lead — sends automatically for manual "+ Add Quote" leads)
+  if (parsedLeadId) {
+    try {
+      const leadForWelcome = lead || (await prisma.lead.findUnique({ where: { id: parsedLeadId } }));
+      if (leadForWelcome && leadForWelcome.clientEmail) {
+        await sendStage1WelcomeEmail({
+          lead: {
+            ...leadForWelcome,
+            serviceType: targetSurveyType || leadForWelcome.serviceType,
+          },
+        });
+      }
+    } catch (welcomeErr) {
+      console.error('[issueQuote sendStage1WelcomeEmail error]:', welcomeErr.message);
+    }
   }
 
   // 6. P39 Stage 2: Dispatch Quote Issued Email to Customer ONLY (stored total, secure link)

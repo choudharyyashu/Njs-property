@@ -19,6 +19,8 @@ export const customerQuotationsApi = {
 // Menu 3: My Bookings
 export const customerBookingsApi = {
   getBookings: () => api.get('/customer/my-bookings'),
+  getSlots: (params) => api.get('/availability/slots', { params }),
+  bookSlot: (data) => api.post('/availability/book', data),
   getChangeRequests: () => api.get('/customer/my-bookings/change-requests'),
   requestReschedule: (jobId, data) => api.post(`/customer/my-bookings/${jobId}/request-reschedule`, data),
   requestCancellation: (jobId, data) => api.post(`/customer/my-bookings/${jobId}/request-cancellation`, data),

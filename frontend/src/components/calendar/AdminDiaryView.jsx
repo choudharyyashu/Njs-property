@@ -500,11 +500,16 @@ export function AdminDiaryView() {
           ) : viewMode === 'agenda' ? (
             <div className="space-y-3" data-testid="calendar-agenda-view">
               {visibleRange.days.map((dayStr) => {
+                const wd = new Date(`${dayStr}T12:00:00Z`).getUTCDay();
                 const dayAppts = diary.appointments.filter((a) => toLondonDateStr(a.start) === dayStr);
                 const dayTimeOffs = diary.timeOffs.filter(
                   (t) => toLondonDateStr(t.from) <= dayStr && toLondonDateStr(t.to) >= dayStr
                 );
-                if (dayAppts.length === 0 && dayTimeOffs.length === 0) return null;
+                const timeOffIds = new Set(dayTimeOffs.map((t) => t.surveyorId));
+                const dayAvailList = diary.availabilities.filter(
+                  (av) => av.weekday === wd && !timeOffIds.has(av.surveyorId)
+                );
+                if (dayAppts.length === 0 && dayTimeOffs.length === 0 && dayAvailList.length === 0) return null;
                 return (
                   <div
                     key={dayStr}
@@ -519,6 +524,21 @@ export function AdminDiaryView() {
                       )}
                     </div>
                     <div className="space-y-2">
+                      {dayAvailList.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {dayAvailList.map((av) => {
+                            const surv = diary.surveyors.find((s) => s.id === av.surveyorId);
+                            return (
+                              <span
+                                key={`av-${av.id}`}
+                                className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold"
+                              >
+                                Avail: {surv?.name || `Surveyor #${av.surveyorId}`} ({av.startTime}–{av.endTime})
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                       {dayTimeOffs.map((t) => (
                         <div key={`to-${t.id}`} className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-xs flex items-center justify-between">
                           <span className="text-rose-800 font-semibold">
@@ -568,9 +588,17 @@ export function AdminDiaryView() {
                 <div key={d} className="text-[11px] font-bold text-slate-500 text-center py-1">{d}</div>
               ))}
               {visibleRange.days.map((dayStr) => {
+                const wd = new Date(`${dayStr}T12:00:00Z`).getUTCDay();
                 const dayAppts = diary.appointments.filter((a) => toLondonDateStr(a.start) === dayStr);
                 const dayTimeOffs = diary.timeOffs.filter(
                   (t) => toLondonDateStr(t.from) <= dayStr && toLondonDateStr(t.to) >= dayStr
+                );
+                const timeOffIds = new Set(dayTimeOffs.map((t) => t.surveyorId));
+                const dayAvailList = diary.availabilities.filter(
+                  (av) => av.weekday === wd && !timeOffIds.has(av.surveyorId)
+                );
+                const uniqueAvailSurveyors = Array.from(
+                  new Map(dayAvailList.map((av) => [av.surveyorId, av])).values()
                 );
                 return (
                   <div
@@ -590,6 +618,23 @@ export function AdminDiaryView() {
                         Off: {t.surveyor?.name}
                       </div>
                     ))}
+                    {uniqueAvailSurveyors.slice(0, 2).map((av) => {
+                      const surv = diary.surveyors.find((s) => s.id === av.surveyorId);
+                      return (
+                        <div
+                          key={`av-${av.id}`}
+                          title={`${surv?.name || 'Surveyor'} available ${av.startTime}–${av.endTime}`}
+                          className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 truncate text-[10px] font-semibold"
+                        >
+                          Avail: {surv?.name || `Surveyor #${av.surveyorId}`}
+                        </div>
+                      );
+                    })}
+                    {uniqueAvailSurveyors.length > 2 && (
+                      <div className="text-[9px] text-emerald-700 font-semibold px-1">
+                        +{uniqueAvailSurveyors.length - 2} more avail
+                      </div>
+                    )}
                     {dayAppts.slice(0, 3).map((a) => (
                       <button
                         key={a.id}
@@ -645,6 +690,21 @@ export function AdminDiaryView() {
                       const startHr = parseInt(toLondonTimeStr(a.start).split(':')[0], 10);
                       return startHr === hr;
                     });
+                    const busyIds = new Set([
+                      ...slotTimeOffs.map((t) => t.surveyorId),
+                      ...slotAppts.map((a) => a.surveyorId),
+                    ]);
+                    const slotAvailSurveyors = Array.from(
+                      new Set(
+                        diary.availabilities
+                          .filter((av) => {
+                            const sh = parseInt(String(av.startTime).split(':')[0], 10);
+                            const eh = parseInt(String(av.endTime).split(':')[0], 10);
+                            return av.weekday === wd && hr >= sh && hr < eh && !busyIds.has(av.surveyorId);
+                          })
+                          .map((av) => av.surveyorId)
+                      )
+                    );
                     return (
                       <div
                         key={`${dayStr}-${hr}`}
@@ -663,6 +723,11 @@ export function AdminDiaryView() {
                             Off: {t.surveyor?.name}
                           </div>
                         ))}
+                        {slotAvailSurveyors.length > 0 && slotAppts.length === 0 && (
+                          <div className="px-1 py-0.5 rounded bg-emerald-100/80 text-emerald-800 text-[9px] font-semibold truncate">
+                            Free: {slotAvailSurveyors.map((sid) => diary.surveyors.find((s) => s.id === sid)?.name).filter(Boolean).join(', ')}
+                          </div>
+                        )}
                         {slotAppts.map((a) => (
                           <button
                             key={a.id}

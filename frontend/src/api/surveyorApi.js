@@ -50,6 +50,11 @@ export const surveyorUploadReportsApi = {
 export const surveyorAvailabilityApi = {
   getAvailability: () => api.get('/surveyor/my-availability'),
   updateAvailability: (data) => api.patch('/surveyor/my-availability', data),
+  getScheduleConfig: () => api.get('/availability/schedule-config'),
+  addWindow: (data) => api.post('/availability/windows', data),
+  deleteWindow: (id) => api.delete(`/availability/windows/${id}`),
+  addTimeOff: (data) => api.post('/availability/time-off', data),
+  deleteTimeOff: (id) => api.delete(`/availability/time-off/${id}`),
 };
 
 // Menu 7: Messages Inbox

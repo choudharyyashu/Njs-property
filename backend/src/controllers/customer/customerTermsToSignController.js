@@ -559,9 +559,10 @@ export const executeDigitalSignature = async (req, res, next) => {
     try {
       const finalTermId = updatedTerm?.id || term?.id || termId;
       const finalJobId = updatedTerm?.jobId || term?.jobId || activeJobForPdf?.id || null;
+      const signedKeyTs = signedAt ? new Date(signedAt).getTime() : Date.now();
       const dedupeKey = finalJobId
-        ? `TERMS_SIGNED:job:${finalJobId}:term:${finalTermId}`
-        : `TERMS_SIGNED:term:${finalTermId}`;
+        ? `TERMS_SIGNED:job:${finalJobId}:term:${finalTermId}:${signedKeyTs}`
+        : `TERMS_SIGNED:term:${finalTermId}:${signedKeyTs}`;
 
       const existingEmailLog = await prisma.emailLog.findUnique({ where: { dedupeKey } });
       if (existingEmailLog) {

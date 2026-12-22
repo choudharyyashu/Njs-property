@@ -495,12 +495,21 @@ export const TermsMappingPanel = () => {
               <span className="font-bold mr-1">Insert Merge Tag:</span>
               {[
                 ['Client Name', '[[t|0|p:1|id:customer_name]]'],
+                ['Additional Client', '[[t|0|p:1|id:second_customer_name]]'],
+                ['Correspondence Address', '[[t|0|p:1|id:correspondence_address]]'],
+                ['Client Phone', '[[t|0|p:1|id:customer_number]]'],
+                ['Client Email', '[[t|0|p:1|id:customer_email]]'],
                 ['Property Address', '[[t|1|p:1|id:property_address]]'],
+                ['Survey Type', '[[t|1|p:1|id:survey_type]]'],
                 ['Total Fee', '[[t|1|p:1|id:total_quote]]'],
                 ['Purchase Price', '[[t|1|p:1|id:purchase_price]]'],
                 ['Property Link', '[[t|1|p:1|id:property_link]]'],
                 ['Access / Agent', '[[t|1|p:1|id:access_details]]'],
                 ['Concerns', '[[t|1|p:1|id:survey_purpose]]'],
+                ['Signature (Client 1)', '[[s|1|p:1|id:signature_1]]'],
+                ['Signature (Additional Client)', '[[s|2|p:1|id:signature_2]]'],
+                ['Date (Client 1)', '[[d|1|p:1|id:date_1]]'],
+                ['Date (Additional Client)', '[[d|2|p:1|id:date_2]]'],
               ].map(([label, tag]) => (
                 <button
                   key={label}

@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { triggerLiveRefresh } from '../../hooks/useLiveRefresh';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -2084,17 +2085,15 @@ export const SurveyorUploadReportsPage = () => {
 // ==========================================
 export const SurveyorAvailabilityPage = () => {
   const { addToast } = useToast();
-
-  // Fetch surveyor availability API
-  useEffect(() => {
-    surveyorAvailabilityApi.getAvailability()
-      .then((res) => {
-        if (res?.data?.postcodesCovered) {
-          setPostcodes(res.data.postcodesCovered);
-        }
-      })
-      .catch((err) => { console.warn('Surveyor API fetch note:', err); });
-  }, []);
+  const WEEKDAY_MAP = {
+    Sunday: 0,
+    Monday: 1,
+    Tuesday: 2,
+    Wednesday: 3,
+    Thursday: 4,
+    Friday: 5,
+    Saturday: 6,
+  };
 
   const [workingDays, setWorkingDays] = useState({
     Monday: true,
@@ -2108,41 +2107,146 @@ export const SurveyorAvailabilityPage = () => {
 
   const [dailyCapacity, setDailyCapacity] = useState('2');
   const [postcodes, setPostcodes] = useState('GU, KT, SW, W, WC, NW');
+  const [dbWindows, setDbWindows] = useState([]);
+  const [holidays, setHolidays] = useState([]);
+  const [savingAvail, setSavingAvail] = useState(false);
+  const [savingHoliday, setSavingHoliday] = useState(false);
 
-  // Annual Leave / Holidays State
-  const [holidays, setHolidays] = useState([
-    { id: 1, label: 'Annual Autumn Leave', dates: '12 Nov 2026 – 16 Nov 2026', status: 'Approved' },
-    { id: 2, label: 'Christmas Recess', dates: '24 Dec 2026 – 02 Jan 2027', status: 'Approved' },
-  ]);
+  const loadScheduleData = useCallback(() => {
+    surveyorAvailabilityApi.getAvailability()
+      .then((res) => {
+        const prof = res?.data?.profile || res?.profile || res?.data;
+        if (prof?.postcodesCovered) setPostcodes(prof.postcodesCovered);
+        if (prof?.maxLoad) setDailyCapacity(String(prof.maxLoad));
+      })
+      .catch((err) => { console.warn('Surveyor API fetch note:', err); });
+
+    surveyorAvailabilityApi.getScheduleConfig()
+      .then((res) => {
+        const data = res?.data?.data || res?.data || res || {};
+        const windows = Array.isArray(data.availabilities) ? data.availabilities : [];
+        const timeOffs = Array.isArray(data.timeOffs) ? data.timeOffs : [];
+        setDbWindows(windows);
+        if (windows.length > 0) {
+          const activeWeekdays = new Set(windows.map((w) => w.weekday));
+          setWorkingDays({
+            Monday: activeWeekdays.has(1),
+            Tuesday: activeWeekdays.has(2),
+            Wednesday: activeWeekdays.has(3),
+            Thursday: activeWeekdays.has(4),
+            Friday: activeWeekdays.has(5),
+            Saturday: activeWeekdays.has(6),
+            Sunday: activeWeekdays.has(0),
+          });
+        }
+        setHolidays(
+          timeOffs.map((t) => {
+            const rawReason = t.reason || 'Blocked Time Off';
+            const isPending = rawReason.startsWith('[PENDING APPROVAL]');
+            return {
+              id: t.id,
+              label: rawReason.replace(/^\[PENDING APPROVAL\]\s*/i, ''),
+              dates: `${new Date(t.from).toLocaleDateString('en-GB')} – ${new Date(t.to).toLocaleDateString('en-GB')}`,
+              status: isPending ? 'Pending Approval' : 'Logged',
+            };
+          })
+        );
+      })
+      .catch((err) => { console.warn('Schedule config fetch note:', err); });
+  }, []);
+
+  useEffect(() => {
+    loadScheduleData();
+  }, [loadScheduleData]);
 
   const [isHolidayModalOpen, setIsHolidayModalOpen] = useState(false);
-  const [newHoliday, setNewHoliday] = useState({ label: '', dates: '' });
+  const [newHoliday, setNewHoliday] = useState({ label: '', from: '', to: '' });
 
   const toggleDay = (day) => {
     setWorkingDays((prev) => ({ ...prev, [day]: !prev[day] }));
   };
 
-  const handleSaveAvailability = (e) => {
+  const handleSaveAvailability = async (e) => {
     e.preventDefault();
-    addToast({
-      type: 'success',
-      title: 'Schedule Updated',
-      message: 'Working days, daily inspection volume, and postcode sectors saved.',
-    });
+    setSavingAvail(true);
+    try {
+      await surveyorAvailabilityApi.updateAvailability({
+        postcodesCovered: postcodes,
+        maxLoad: parseInt(dailyCapacity, 10) || 2,
+      });
+
+      const ops = [];
+      for (const [dayName, weekday] of Object.entries(WEEKDAY_MAP)) {
+        const isChecked = Boolean(workingDays[dayName]);
+        const existingForDay = dbWindows.filter((w) => w.weekday === weekday);
+        if (isChecked && existingForDay.length === 0) {
+          ops.push(surveyorAvailabilityApi.addWindow({ weekday, startTime: '09:00', endTime: '17:00' }));
+        } else if (!isChecked && existingForDay.length > 0) {
+          existingForDay.forEach((w) => ops.push(surveyorAvailabilityApi.deleteWindow(w.id)));
+        }
+      }
+      if (ops.length > 0) await Promise.all(ops);
+
+      triggerLiveRefresh({ event: 'CALENDAR_UPDATED' });
+      loadScheduleData();
+      addToast({
+        type: 'success',
+        title: 'Schedule Updated',
+        message: 'Working days, daily inspection volume, and postcode sectors synced with Admin Calendar.',
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: err?.message || 'Could not save working availability.',
+      });
+    } finally {
+      setSavingAvail(false);
+    }
   };
 
-  const handleAddHoliday = (e) => {
+  const handleAddHoliday = async (e) => {
     e.preventDefault();
-    if (!newHoliday.label || !newHoliday.dates) return;
+    if (!newHoliday.label || !newHoliday.from || !newHoliday.to) {
+      addToast({ type: 'error', title: 'Missing Fields', message: 'Please enter reason, start date, and end date.' });
+      return;
+    }
+    setSavingHoliday(true);
+    try {
+      await surveyorAvailabilityApi.addTimeOff({
+        from: `${newHoliday.from}T00:00:00Z`,
+        to: `${newHoliday.to}T23:59:59Z`,
+        reason: newHoliday.label,
+      });
+      setIsHolidayModalOpen(false);
+      setNewHoliday({ label: '', from: '', to: '' });
+      triggerLiveRefresh({ event: 'CALENDAR_UPDATED' });
+      loadScheduleData();
+      addToast({
+        type: 'success',
+        title: 'Leave Dates Logged',
+        message: 'Holiday dates blocked out on Admin & customer booking calendar.',
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Failed to Log Leave',
+        message: err?.message || 'Could not save holiday dates.',
+      });
+    } finally {
+      setSavingHoliday(false);
+    }
+  };
 
-    setHolidays([...holidays, { id: Date.now(), ...newHoliday, status: 'Logged' }]);
-    setIsHolidayModalOpen(false);
-    setNewHoliday({ label: '', dates: '' });
-    addToast({
-      type: 'success',
-      title: 'Leave Dates Logged',
-      message: 'Holiday dates blocked out on dispatcher booking calendar.',
-    });
+  const handleDeleteHoliday = async (id) => {
+    try {
+      await surveyorAvailabilityApi.deleteTimeOff(id);
+      triggerLiveRefresh({ event: 'CALENDAR_UPDATED' });
+      loadScheduleData();
+      addToast({ type: 'success', title: 'Leave Removed', message: 'Blocked dates removed from calendar.' });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Remove Failed', message: err?.message || 'Could not remove leave.' });
+    }
   };
 
   return (
@@ -2211,9 +2315,10 @@ export const SurveyorAvailabilityPage = () => {
         <div className="flex justify-end pt-2">
           <button
             type="submit"
-            className="px-5 py-2.5 bg-[#0B1F4D] text-white text-xs font-bold rounded-xl hover:bg-[#162E6E] cursor-pointer"
+            disabled={savingAvail}
+            className="px-5 py-2.5 bg-[#0B1F4D] text-white text-xs font-bold rounded-xl hover:bg-[#162E6E] disabled:opacity-50 cursor-pointer"
           >
-            Save Working Availability
+            {savingAvail ? 'Saving...' : 'Save Working Availability'}
           </button>
         </div>
       </form>
@@ -2240,20 +2345,35 @@ export const SurveyorAvailabilityPage = () => {
         </div>
 
         <div className="space-y-2">
-          {holidays.map((h) => (
-            <div
-              key={h.id}
-              className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs"
-            >
-              <div>
-                <strong className="text-slate-900 block">{h.label}</strong>
-                <span className="text-[11px] text-slate-500">{h.dates}</span>
+          {holidays.length === 0 ? (
+            <p className="text-xs text-slate-400 py-3 text-center">No leave or blocked dates logged.</p>
+          ) : (
+            holidays.map((h) => (
+              <div
+                key={h.id}
+                className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs"
+              >
+                <div>
+                  <strong className="text-slate-900 block">{h.label}</strong>
+                  <span className="text-[11px] text-slate-500">{h.dates}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                    h.status === 'Pending Approval' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                  }`}>
+                    {h.status}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteHoliday(h.id)}
+                    className="text-rose-600 hover:underline text-[11px] font-semibold cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                {h.status}
-              </span>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
 
@@ -2276,10 +2396,11 @@ export const SurveyorAvailabilityPage = () => {
               </button>
               <button
                 type="button"
+                disabled={savingHoliday}
                 onClick={handleAddHoliday}
-                className="px-4 py-2 rounded-xl bg-[#0B1F4D] text-xs font-bold text-white cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#0B1F4D] text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
               >
-                Confirm Leave
+                {savingHoliday ? 'Saving...' : 'Confirm Leave'}
               </button>
             </div>
           }
@@ -2295,15 +2416,25 @@ export const SurveyorAvailabilityPage = () => {
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
               />
             </div>
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Date Range</label>
-              <input
-                type="text"
-                placeholder="e.g. 10 Nov 2026 – 14 Nov 2026"
-                value={newHoliday.dates}
-                onChange={(e) => setNewHoliday({ ...newHoliday, dates: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">From Date</label>
+                <input
+                  type="date"
+                  value={newHoliday.from}
+                  onChange={(e) => setNewHoliday({ ...newHoliday, from: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">To Date</label>
+                <input
+                  type="date"
+                  value={newHoliday.to}
+                  onChange={(e) => setNewHoliday({ ...newHoliday, to: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
             </div>
           </div>
         </Modal>

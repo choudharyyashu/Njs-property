@@ -214,7 +214,15 @@ export const AdminSettingsPage = () => {
 
   const handleSaveCompanyDetails = async (e) => {
     e?.preventDefault();
-    if (!isOwner || !companyDirty) return;
+    if (!isOwner) return;
+    if (!companyDirty) {
+      addToast({
+        type: 'info',
+        title: 'No Changes',
+        message: 'Company details are already up to date.',
+      });
+      return;
+    }
     const { valid, errors, trimmed } = validateCompanyForm(companyForm);
     setCompanyErrors(errors);
     if (!valid) {
@@ -372,7 +380,7 @@ export const AdminSettingsPage = () => {
               )}
               <button
                 type="submit"
-                disabled={!companyDirty || savingCompany}
+                disabled={savingCompany}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] disabled:opacity-50 text-white text-xs font-bold transition-all cursor-pointer"
               >
                 <Save className="w-4 h-4" />

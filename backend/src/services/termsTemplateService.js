@@ -586,8 +586,72 @@ export const generateAndStoreSignedTermsPdf = async ({
   const filename = `${crypto.randomUUID()}.pdf`;
   const absPath = path.join(docsDir, filename);
 
+  const company = await getCompanyConfig().catch(() => ({
+    companyLegalName: 'NJS Property Group Ltd',
+    registeredOfficeAddress: 'The Belmont, Belmont Road, Uxbridge, UB8 1HE',
+    phoneMain: '0333 305 2777',
+    phoneMobile: '07444918809',
+    emailInfo: 'info@njspropertygroup.com',
+    vatStatus: 'NOT_REGISTERED',
+    vatNumber: '',
+  }));
+
+  const latestQuote = job?.id
+    ? await prisma.quote
+        .findFirst({ where: { jobId: job.id, deletedAt: null }, orderBy: { createdAt: 'desc' } })
+        .catch(() => null)
+    : null;
+
+  const docxLogoDarkPath = path.resolve(__dirname, '../../public/images/terms/image2.png');
+  const docxBannerPath = path.resolve(__dirname, '../../public/images/terms/image4.png');
+  const docxRicsBadgePath = path.resolve(__dirname, '../../public/images/terms/image1.png');
+  const fallbackLogoPath = path.resolve(__dirname, '../../public/images/njs-official-logo.png');
+  const logoPath = fs.existsSync(docxLogoDarkPath) ? docxLogoDarkPath : fallbackLogoPath;
+  const hasLogo = fs.existsSync(logoPath);
+  const hasBanner = fs.existsSync(docxBannerPath);
+  const hasRicsBadge = fs.existsSync(docxRicsBadgePath);
+
+  const clientName = term?.clientName || job?.clientName || 'Client';
+  const secondClientName = String(customerSupplied?.secondClientName || '').trim();
+  const fullClientDisplay = secondClientName && secondClientName.toLowerCase() !== 'none' && secondClientName.toLowerCase() !== 'n/a'
+    ? `${clientName}\n${secondClientName}`
+    : clientName;
+  const clientAddress =
+    customerSupplied?.correspondenceAddress ||
+    job?.clientHomeAddress ||
+    [job?.propertyAddress, job?.postcode].filter(Boolean).join(', ') ||
+    '';
+  const clientPhone = customerSupplied?.customerPhone || job?.clientPhone || '';
+  const clientEmail = term?.clientEmail || job?.clientEmail || '';
+  const propertyAddress = [job?.propertyAddress, job?.postcode].filter(Boolean).join(', ') || 'Subject Property';
+  const rawPrice = job?.purchasePrice
+    ? Number(job.purchasePrice).toLocaleString('en-GB')
+    : customerSupplied?.purchasePrice
+      ? String(customerSupplied.purchasePrice).replace(/^£/, '').trim()
+      : '';
+  const purchasePriceText = rawPrice ? `£${rawPrice}` : '£';
+  const propertyLinkText = job?.propertyLink || customerSupplied?.propertyLink || '';
+  const agentDetailsText =
+    [job?.estateAgentName, job?.estateAgentPhone, job?.estateAgentEmail].filter(Boolean).join(', ') ||
+    customerSupplied?.vendorAgentDetails ||
+    '';
+  const surveyDateText = job?.inspectionDate
+    ? new Date(job.inspectionDate).toLocaleDateString('en-GB')
+    : 'To be agreed with estate agent or vendor of the property to be surveyed';
+  const surveyPurposeText =
+    customerSupplied?.clientConcerns ||
+    customerSupplied?.specificConcerns ||
+    '';
+  const surveyTypeText = job?.serviceType || term?.documentTitle || 'RICS Property Survey';
+  const totalAmount = latestQuote?.totalAmount ?? job?.quotes?.[0]?.totalAmount ?? null;
+  const feeText = totalAmount != null ? `£${Number(totalAmount).toFixed(2)}` : '£';
+  const vatText =
+    company.vatStatus === 'REGISTERED' && company.vatNumber
+      ? company.vatNumber
+      : 'N/A';
+
   await new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ margin: 50, size: 'A4' });
+    const doc = new PDFDocument({ margin: 45, size: 'A4' });
     const stream = fs.createWriteStream(absPath);
     stream.on('finish', resolve);
     stream.on('error', reject);
@@ -595,36 +659,290 @@ export const generateAndStoreSignedTermsPdf = async ({
 
     doc.pipe(stream);
 
-    doc.fontSize(15).font('Helvetica-Bold').text('NJS PROPERTY GROUP LTD — SIGNED TERMS OF ENGAGEMENT');
-    doc.moveDown(0.5);
-    doc.fontSize(10).font('Helvetica');
+    const drawTableRow = (x, y, cols, minHeight = 24) => {
+      const padX = 6;
+      const padY = 5;
+      let rowH = minHeight;
+      for (const col of cols) {
+        doc.font(col.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(col.fontSize || 8.5);
+        const h = doc.heightOfString(String(col.text ?? ''), { width: col.w - padX * 2 }) + padY * 2;
+        if (h > rowH) rowH = h;
+      }
+      let curX = x;
+      for (const col of cols) {
+        doc.rect(curX, y, col.w, rowH).strokeColor('#334155').lineWidth(0.7).stroke();
+        doc
+          .font(col.bold ? 'Helvetica-Bold' : 'Helvetica')
+          .fontSize(col.fontSize || 8.5)
+          .fillColor('#0f172a')
+          .text(String(col.text ?? ''), curX + padX, y + padY, {
+            width: col.w - padX * 2,
+            align: col.align || 'left',
+          });
+        curX += col.w;
+      }
+      return y + rowH;
+    };
+
+    // ================= PAGE 1: SURVEY ORDER FORM =================
+    if (hasLogo) {
+      try {
+        doc.image(logoPath, 425, 32, { width: 120 });
+      } catch {
+        // ignore logo failure
+      }
+    }
+
+    doc.font('Helvetica-Bold').fontSize(12).fillColor('#0f172a').text('SURVEY ORDER FORM', 45, 44, {
+      width: 365,
+      align: 'center',
+    });
+    doc.font('Helvetica-Oblique').fontSize(8.5).fillColor('#1e293b').text(
+      `This is an Order by you for the provision of the survey described in this Order.\n${company.companyLegalName || 'NJS Property Group Ltd'} agrees to supply the service specified in this Order, subject to these Terms and Conditions. NJS is your contracting supplier and remains responsible for delegated work. The contract begins when NJS confirms acceptance in writing.`,
+      45,
+      66,
+      { width: 365, lineGap: 1.5 }
+    );
+
+    let y = 132;
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0f172a').text(
+      `Please send this attached form via email to ${company.emailInfo || 'info@njspropertygroup.com'}, alternatively you may send these details in an email.`,
+      45,
+      y,
+      { width: 505, align: 'center', underline: true }
+    );
+    y += 22;
+
+    // Table 1: Client(s)
+    const tblW = 505;
+    const lblW = 115;
+    y = drawTableRow(45, y, [{ w: tblW, text: 'Client(s):', bold: true, fontSize: 9 }], 20);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Full Name', bold: false },
+      { w: tblW - lblW, text: fullClientDisplay, bold: false },
+    ], 24);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Address', bold: false },
+      { w: tblW - lblW, text: clientAddress, bold: false },
+    ], 26);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Telephone', bold: false },
+      { w: 165, text: clientPhone, bold: false },
+      { w: 45, text: 'Email', bold: false },
+      { w: tblW - lblW - 165 - 45, text: clientEmail, bold: false },
+    ], 24);
+
+    y += 12;
+
+    // Table 2: Company Principal Surveyor
+    y = drawTableRow(45, y, [{ w: tblW, text: 'Company Principal Surveyor:', bold: true, fontSize: 9 }], 20);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Name', bold: false },
+      { w: tblW - lblW, text: job?.surveyor?.name || 'Natasha Shergill or as ASSIGNED', bold: false },
+    ], 20);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Company / Trading name', bold: false },
+      { w: tblW - lblW, text: company.companyLegalName || 'NJS Property Group Ltd', bold: false },
+    ], 20);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Address', bold: false },
+      { w: tblW - lblW, text: company.registeredOfficeAddress || 'The Belmont, Belmont Road, Uxbridge, UB8 1HE', bold: false },
+    ], 20);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Telephone', bold: false },
+      { w: 165, text: company.phoneMobile || company.phoneMain || '07444918809', bold: false },
+      { w: 45, text: 'Email', bold: false },
+      { w: tblW - lblW - 165 - 45, text: company.emailInfo || 'info@njspropertygroup.com', bold: false },
+    ], 22);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'VAT no (if applicable)', bold: false },
+      { w: tblW - lblW, text: vatText, bold: false },
+    ], 20);
+
+    y += 12;
+
+    // Table 3: Property & Survey Details
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Address of the property to be surveyed:', bold: true },
+      { w: tblW - lblW, text: propertyAddress, bold: false },
+    ], 30);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Purchase price', bold: true },
+      { w: tblW - lblW, text: purchasePriceText, bold: false },
+    ], 22);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Rightmove / zoopla / property details link', bold: true },
+      { w: tblW - lblW, text: propertyLinkText, bold: false },
+    ], 28);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Vendor OR Estate Agent, Address, Email and telephone number:', bold: true },
+      { w: tblW - lblW, text: agentDetailsText, bold: false },
+    ], 42);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Date of Survey:', bold: true },
+      { w: tblW - lblW, text: surveyDateText, bold: false },
+    ], 22);
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Purpose of Survey: (issues/concerns) e.g: cracks to brickwork, damp, roof tiles slipping, etc', bold: true },
+      { w: tblW - lblW, text: surveyPurposeText, bold: false },
+    ], 48);
+
+    y += 12;
+
+    y = drawTableRow(45, y, [
+      { w: lblW, text: 'Type of Survey', bold: true },
+      { w: tblW - lblW, text: surveyTypeText, bold: false },
+    ], 22);
+    drawTableRow(45, y, [
+      { w: lblW, text: 'Fee for Survey including VAT', bold: true },
+      { w: tblW - lblW, text: feeText, bold: false },
+    ], 22);
+
+    // ================= PAGE 2: CONFIRMATIONS, SIGNATURE & PAYMENT =================
+    doc.addPage();
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0f172a').text('YOU CONFIRM THAT:', 45, 50);
+    doc.moveDown(0.7);
+    doc.font('Helvetica-Bold').fontSize(9).text(
+      '•  YOU HAVE READ AND UNDERSTOOD THIS ORDER AND OUR TERMS AND CONDITIONS.',
+      55,
+      doc.y,
+      { width: 495, underline: true }
+    );
+    doc.moveDown(0.6);
+    const earlyMark = term?.earlyStartRequested ? 'X' : ' ';
+    doc.font('Helvetica-Bold').fontSize(9).text(
+      `•  YOU UNDERSTAND THE SCOPE OF THE REPORT AND ITS LIMITATIONS. Optional early start: [ ${earlyMark} ] I expressly request work during my 14-day cancellation period. I understand that cancellation may require lawful proportionate payment and acknowledge that this right ends only on full performance of the contracted service. Leave unticked to start after that period.`,
+      55,
+      doc.y,
+      { width: 495, underline: true, lineGap: 2 }
+    );
+
+    doc.moveDown(1.5);
+    doc.font('Helvetica').fontSize(9).text(
+      'If you wish to accept this Order and our Terms and Conditions, please do the following:',
+      45,
+      doc.y
+    );
+    doc.moveDown(0.8);
+    doc.font('Helvetica-Bold').fontSize(9).text('SIGN BELOW:', 45, doc.y);
+    doc.moveDown(1.2);
+
+    const sigTopY = doc.y;
+    doc.font('Helvetica').fontSize(9).text(`PRINT NAME: ${clientName}`, 52, sigTopY, { width: 230 });
+    doc.text(
+      `ADD'L. CLIENT NAME: ${secondClientName && secondClientName.toLowerCase() !== 'none' ? secondClientName : 'N/A'}`,
+      310,
+      sigTopY,
+      { width: 235 }
+    );
+
+    const sigLineY = sigTopY + 34;
+    doc.text('SIGN:', 52, sigLineY);
+    const sig = String(term?.signatureData || '');
+    if (sig.startsWith('data:image/') && sig.includes('base64,')) {
+      try {
+        const b64 = sig.split('base64,')[1];
+        const imgBuf = Buffer.from(b64, 'base64');
+        doc.image(imgBuf, 88, sigLineY - 10, { fit: [150, 42] });
+      } catch {
+        doc.font('Helvetica-Bold').text(clientName, 88, sigLineY);
+      }
+    } else {
+      doc.font('Helvetica-Bold').text(sig || clientName, 88, sigLineY);
+    }
+
+    doc.font('Helvetica').text(
+      `SIGN: ${secondClientName && secondClientName.toLowerCase() !== 'none' && secondClientName.toLowerCase() !== 'n/a' ? secondClientName : 'N/A'}`,
+      310,
+      sigLineY
+    );
+
+    const bankY = sigLineY + 62;
+    doc.font('Helvetica-Bold').fontSize(9).text(
+      'UPON SIGNING DOCUMENT, PAYMENT OF AMOUNT AGREED ABOVE TO BE TRANSFERRED TO:',
+      45,
+      bankY,
+      { underline: true }
+    );
+    doc.moveDown(0.8);
+    doc.font('Helvetica-Bold').fontSize(9.5).text(String(company.companyLegalName || 'NJS PROPERTY GROUP LTD').toUpperCase(), 45);
+    doc.moveDown(0.4);
+    doc.text('SORT CODE: 23-05-80', 45);
+    doc.moveDown(0.4);
+    doc.text('ACCOUNT NUMBER: 46452283', 45);
+    doc.moveDown(0.4);
+    doc.text(`REF: ${clientName.toUpperCase()}`, 45);
+
+    // ================= PAGE 3+: STANDARD TERMS OF ENGAGEMENT =================
+    doc.addPage();
+    if (hasBanner) {
+      try {
+        doc.image(docxBannerPath, 45, 28, { width: 505 });
+      } catch {
+        // ignore
+      }
+    } else if (hasLogo) {
+      try {
+        doc.image(logoPath, 435, 30, { width: 110 });
+      } catch {
+        // ignore
+      }
+    }
+    doc.font('Helvetica-Bold').fontSize(11).fillColor('#0f172a').text(
+      `${String(company.companyLegalName || 'NJS PROPERTY GROUP LTD').toUpperCase()} STANDARD TERMS OF ENGAGEMENT`,
+      45,
+      hasBanner ? 112 : 85,
+      { width: 505, align: 'center' }
+    );
+    doc.moveDown(0.8);
+
+    let cleanedContent = stripInternalReviewContent(String(term.content || ''))
+      .replace(/^={10,}[\s\S]*?={10,}\s*/m, '')
+      .trim();
+    const stdIdx = cleanedContent.search(/(?:NJS PROPERTY GROUP LTD\s+)?STANDARD TERMS OF ENGAGEMENT/i);
+    if (stdIdx !== -1) {
+      cleanedContent = cleanedContent
+        .slice(stdIdx)
+        .replace(/^(?:NJS PROPERTY GROUP LTD\s+)?STANDARD TERMS OF ENGAGEMENT\s*/i, '')
+        .trim();
+    }
+    const pdfBody = cleanedContent || `${term.documentTitle || 'Terms of Engagement'}\n\n${surveyTypeText}`.trim();
+
+    const boldHeadingsRx = /^(Terms and Conditions\b|The surveyor who provides|Complaints Handling Procedure|STAGE 1:|STAGE 2:|DISCLAIMERS\b|Privacy and client information\b|SUBJECT:\s*SURVEY CANCELLATION NOTICE|These terms form part of the contract)/i;
+    for (const para of pdfBody.split(/\n{2,}/)) {
+      const trimmedPara = para.trim();
+      if (!trimmedPara) continue;
+      if (doc.y > 750) doc.addPage();
+      const isHeading = boldHeadingsRx.test(trimmedPara);
+      doc
+        .font(isHeading ? 'Helvetica-Bold' : 'Helvetica')
+        .fontSize(isHeading ? 9.5 : 8.8)
+        .fillColor('#0f172a')
+        .text(trimmedPara, 45, doc.y, {
+          width: 505,
+          align: 'left',
+          lineGap: 1.8,
+        });
+      doc.moveDown(0.45);
+    }
+
+    // ================= FINAL PAGE: ELECTRONIC EXECUTION & AUDIT RECORD =================
+    doc.addPage();
+    if (hasLogo) {
+      try {
+        doc.image(logoPath, 425, 32, { width: 120 });
+      } catch {
+        // ignore
+      }
+    }
+    doc.font('Helvetica-Bold').fontSize(12).fillColor('#0B1F4D').text('ELECTRONIC EXECUTION & AUDIT RECORD', 45, 50);
+    doc.moveDown(0.6);
+    doc.font('Helvetica').fontSize(9.5).fillColor('#1e293b');
     doc.text(`Agreement Ref: ${term.reference}`);
     doc.text(`Job Ref: ${job?.reference || term.jobId}`);
-    doc.text(`Property: ${job?.propertyAddress || 'Subject Property'}`);
-    doc.text(`Client: ${term.clientName} (${term.clientEmail})`);
-    doc.moveDown(0.75);
-    doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
-    doc.moveDown(0.75);
-
-    const cleanedContent = stripInternalReviewContent(String(term.content || ''));
-    const pdfBody = cleanedContent || `${term.documentTitle || 'Terms of Engagement'}\n\n${job?.serviceType || ''}`.trim();
-
-    doc.fontSize(9).font('Helvetica').text(pdfBody, {
-      align: 'left',
-      lineGap: 2,
-    });
-
-    doc.addPage();
-    doc.fontSize(13).font('Helvetica-Bold').text('ELECTRONIC EXECUTION & AUDIT RECORD');
-    doc.moveDown(0.6);
-    doc.fontSize(10).font('Helvetica');
-    doc.text(`Signed By: ${term.clientName}`);
-    if (customerSupplied?.customerPhone || job?.clientPhone) {
-      doc.text(`Client Phone: ${customerSupplied?.customerPhone || job?.clientPhone}`);
-    }
-    if (customerSupplied?.correspondenceAddress) {
-      doc.text(`Correspondence Address: ${customerSupplied.correspondenceAddress}`);
-    }
+    doc.text(`Signed By: ${clientName}`);
+    if (clientPhone) doc.text(`Client Phone: ${clientPhone}`);
+    if (clientAddress) doc.text(`Correspondence Address: ${clientAddress}`);
     if (Array.isArray(term.confirmationsJson) && term.confirmationsJson.length > 0) {
       doc.moveDown(0.4);
       doc.font('Helvetica-Bold').text('Client Contract Pack Confirmations:');
@@ -642,21 +960,12 @@ export const generateAndStoreSignedTermsPdf = async ({
     doc.text(`Signer IP: ${term.signerIp || 'Recorded'}`);
     doc.text(`User Agent: ${term.signerUserAgent || 'Recorded'}`);
     doc.text(`Content/Audit Hash (SHA-256): ${term.tamperAuditHash || 'Recorded'}`);
-    doc.moveDown(0.8);
-
-    const sig = String(term.signatureData || '');
-    if (sig.startsWith('data:image/') && sig.includes('base64,')) {
+    if (hasRicsBadge) {
       try {
-        const b64 = sig.split('base64,')[1];
-        const imgBuf = Buffer.from(b64, 'base64');
-        doc.text('Digital Signature:');
-        doc.moveDown(0.3);
-        doc.image(imgBuf, { fit: [240, 80] });
+        doc.image(docxRicsBadgePath, 235, 735, { width: 125 });
       } catch {
-        doc.text(`Digital Signature: ${term.clientName} (Electronic Signature)`);
+        // ignore
       }
-    } else {
-      doc.font('Helvetica-Bold').text(`Digital Signature: ${sig || term.clientName}`);
     }
 
     doc.end();
