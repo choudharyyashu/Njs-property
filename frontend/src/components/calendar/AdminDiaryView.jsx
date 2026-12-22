@@ -42,6 +42,12 @@ function toLondonDateStr(dateInput) {
   }).format(d);
 }
 
+function formatUkDate(yyyyMmDd) {
+  if (!yyyyMmDd || !String(yyyyMmDd).includes('-')) return yyyyMmDd || '';
+  const [y, m, d] = String(yyyyMmDd).slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+}
+
 function toLondonTimeStr(dateInput) {
   const d = new Date(dateInput);
   return new Intl.DateTimeFormat('en-GB', {
@@ -118,8 +124,55 @@ export function AdminDiaryView() {
   const [manageSurveyorId, setManageSurveyorId] = useState('');
   const [timeOffForm, setTimeOffForm] = useState({ from: '', to: '', reason: '' });
   const [windowForm, setWindowForm] = useState({ weekday: '1', startTime: '09:00', endTime: '17:00' });
+  const [editingTimeOff, setEditingTimeOff] = useState(null);
+  const [editingWindow, setEditingWindow] = useState(null);
 
   const todayStr = toLondonDateStr(new Date());
+  const [selectedDayStr, setSelectedDayStr] = useState(() => toLondonDateStr(new Date()));
+  const [adminTasks, setAdminTasks] = useState(() => {
+    try {
+      const saved = localStorage.getItem('njs_admin_calendar_tasks');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [taskForm, setTaskForm] = useState({ title: '', time: '10:00', notes: '' });
+
+  const saveTasks = (nextTasks) => {
+    setAdminTasks(nextTasks);
+    try {
+      localStorage.setItem('njs_admin_calendar_tasks', JSON.stringify(nextTasks));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  const handleAddTask = (e) => {
+    e.preventDefault();
+    if (!taskForm.title.trim()) return;
+    const nextTask = {
+      id: Date.now(),
+      date: selectedDayStr,
+      title: taskForm.title.trim(),
+      time: taskForm.time || '09:00',
+      notes: taskForm.notes.trim(),
+      done: false,
+    };
+    saveTasks([nextTask, ...adminTasks]);
+    setTaskForm({ title: '', time: '10:00', notes: '' });
+    setIsTaskModalOpen(false);
+    addToast({ type: 'success', title: 'Task Added', message: `Task added for ${formatUkDate(selectedDayStr)}.` });
+  };
+
+  const handleToggleTask = (id) => {
+    saveTasks(adminTasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+  };
+
+  const handleDeleteTask = (id) => {
+    saveTasks(adminTasks.filter((t) => t.id !== id));
+  };
 
   const visibleRange = useMemo(() => {
     if (viewMode === 'day') {
@@ -227,14 +280,16 @@ export function AdminDiaryView() {
     const endIso = new Date(new Date(startIso).getTime() + defaultDurationMs).toISOString();
 
     try {
-      if (dragPayload.type === 'job') {
+      if (dragPayload.type === 'job' || dragPayload.item?.isVirtualFromJob) {
+        const targetJobId = dragPayload.type === 'job' ? dragPayload.item.id : dragPayload.item.jobId;
+        const targetRef = dragPayload.type === 'job' ? dragPayload.item.reference : dragPayload.item.job?.reference;
         await availabilityApi.bookSlot({
-          jobId: dragPayload.item.id,
+          jobId: targetJobId,
           surveyorId: chosenSurveyorId,
           start: startIso,
           end: endIso,
         });
-        addToast({ type: 'success', title: 'Survey Booked', message: `Booked ${dragPayload.item.reference} in Europe/London time.` });
+        addToast({ type: 'success', title: 'Survey Booked', message: `Booked ${targetRef} in Europe/London time.` });
       } else {
         await availabilityApi.rescheduleAppointment(dragPayload.item.id, {
           start: startIso,
@@ -333,6 +388,63 @@ export function AdminDiaryView() {
     }
   };
 
+  const openEditTimeOff = (t) => {
+    setEditingTimeOff({
+      id: t.id,
+      surveyorName: t.surveyor?.name || `Surveyor #${t.surveyorId}`,
+      from: toLondonDateStr(t.from),
+      to: toLondonDateStr(t.to),
+      reason: t.reason || '',
+    });
+  };
+
+  const handleSaveEditTimeOff = async (e) => {
+    e.preventDefault();
+    if (!editingTimeOff) return;
+    try {
+      await availabilityApi.updateTimeOff(editingTimeOff.id, {
+        from: new Date(`${editingTimeOff.from}T00:00:00Z`).toISOString(),
+        to: new Date(`${editingTimeOff.to}T23:59:59Z`).toISOString(),
+        reason: editingTimeOff.reason || null,
+      });
+      addToast({ type: 'success', title: 'Time Off Updated', message: 'Blocked dates updated.' });
+      setEditingTimeOff(null);
+      triggerLiveRefresh();
+      await loadDiary();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to update time off.' });
+    }
+  };
+
+  const openEditWindow = (av) => {
+    const surv = diary.surveyors.find((s) => s.id === av.surveyorId);
+    setEditingWindow({
+      id: av.id,
+      surveyorName: surv?.name || `Surveyor #${av.surveyorId}`,
+      weekday: String(av.weekday),
+      startTime: av.startTime,
+      endTime: av.endTime,
+    });
+  };
+
+  const handleSaveEditWindow = async (e) => {
+    e.preventDefault();
+    if (!editingWindow) return;
+    try {
+      await availabilityApi.updateWindow(editingWindow.id, {
+        weekday: Number(editingWindow.weekday),
+        startTime: editingWindow.startTime,
+        endTime: editingWindow.endTime,
+      });
+      addToast({ type: 'success', title: 'Availability Updated', message: 'Working hours updated.' });
+      setEditingWindow(null);
+      triggerLiveRefresh();
+      await loadDiary();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to update availability.' });
+    }
+  };
+
   const navigateStep = (dir) => {
     const step = viewMode === 'day' ? dir : viewMode === 'week' ? dir * 7 : viewMode === 'month' ? dir * 28 : dir * 14;
     setAnchorDate((d) => addDaysStr(d, step));
@@ -368,7 +480,7 @@ export function AdminDiaryView() {
               <ChevronRight className="w-4 h-4" />
             </button>
             <span className="text-xs font-bold text-[#0B1F4D] ml-1">
-              {visibleRange.from} → {visibleRange.to} <span className="text-slate-400 font-normal">(Europe/London)</span>
+              {formatUkDate(visibleRange.from)} → {formatUkDate(visibleRange.to)} <span className="text-slate-400 font-normal">(Europe/London)</span>
             </span>
           </div>
 
@@ -518,7 +630,7 @@ export function AdminDiaryView() {
                     className={`p-3 rounded-xl border ${dayStr === todayStr ? 'border-blue-400 bg-blue-50/20' : 'border-slate-200'}`}
                   >
                     <div className="text-xs font-extrabold text-[#0B1F4D] mb-2 flex items-center gap-2">
-                      <span>{dayStr}</span>
+                      <span>{formatUkDate(dayStr)}</span>
                       {dayStr === todayStr && (
                         <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px]">Today</span>
                       )}
@@ -529,21 +641,28 @@ export function AdminDiaryView() {
                           {dayAvailList.map((av) => {
                             const surv = diary.surveyors.find((s) => s.id === av.surveyorId);
                             return (
-                              <span
+                              <button
                                 key={`av-${av.id}`}
-                                className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold"
+                                type="button"
+                                onClick={() => openEditWindow(av)}
+                                title="Click to edit working hours"
+                                className="px-2 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-semibold cursor-pointer"
                               >
                                 Avail: {surv?.name || `Surveyor #${av.surveyorId}`} ({av.startTime}–{av.endTime})
-                              </span>
+                              </button>
                             );
                           })}
                         </div>
                       )}
                       {dayTimeOffs.map((t) => (
                         <div key={`to-${t.id}`} className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-xs flex items-center justify-between">
-                          <span className="text-rose-800 font-semibold">
+                          <button
+                            type="button"
+                            onClick={() => openEditTimeOff(t)}
+                            className="text-rose-800 font-semibold hover:underline cursor-pointer text-left"
+                          >
                             Blocked: {t.surveyor?.name} — {t.reason || 'Day Off'}
-                          </span>
+                          </button>
                           <button type="button" onClick={() => handleDeleteTimeOff(t.id)} className="text-rose-600 hover:underline text-[11px] cursor-pointer">
                             Remove
                           </button>
@@ -603,10 +722,15 @@ export function AdminDiaryView() {
                 return (
                   <div
                     key={dayStr}
+                    onClick={() => setSelectedDayStr(dayStr)}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => handleDropOnSlot(dayStr, 10)}
-                    className={`min-h-[104px] p-1.5 rounded-xl border text-[11px] space-y-1 ${
-                      dayStr === todayStr ? 'border-blue-500 bg-blue-50/30' : 'border-slate-200 bg-white'
+                    className={`min-h-[104px] p-1.5 rounded-xl border text-[11px] space-y-1 cursor-pointer ${
+                      dayStr === selectedDayStr
+                        ? 'border-[#0B1F4D] ring-1 ring-[#0B1F4D]/30 bg-blue-50/40'
+                        : dayStr === todayStr
+                        ? 'border-blue-500 bg-blue-50/30'
+                        : 'border-slate-200 bg-white'
                     }`}
                   >
                     <div className="flex items-center justify-between font-bold text-slate-700">
@@ -614,20 +738,28 @@ export function AdminDiaryView() {
                       {dayStr === todayStr && <span className="w-2 h-2 rounded-full bg-blue-600" />}
                     </div>
                     {dayTimeOffs.slice(0, 1).map((t) => (
-                      <div key={t.id} className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 truncate text-[10px]">
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => openEditTimeOff(t)}
+                        title="Click to edit dates or reason"
+                        className="w-full text-left px-1.5 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 truncate text-[10px] cursor-pointer"
+                      >
                         Off: {t.surveyor?.name}
-                      </div>
+                      </button>
                     ))}
                     {uniqueAvailSurveyors.slice(0, 2).map((av) => {
                       const surv = diary.surveyors.find((s) => s.id === av.surveyorId);
                       return (
-                        <div
+                        <button
                           key={`av-${av.id}`}
-                          title={`${surv?.name || 'Surveyor'} available ${av.startTime}–${av.endTime}`}
-                          className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 truncate text-[10px] font-semibold"
+                          type="button"
+                          onClick={() => openEditWindow(av)}
+                          title={`${surv?.name || 'Surveyor'} available ${av.startTime}–${av.endTime} (Click to edit)`}
+                          className="w-full text-left px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 truncate text-[10px] font-semibold cursor-pointer"
                         >
                           Avail: {surv?.name || `Surveyor #${av.surveyorId}`}
-                        </div>
+                        </button>
                       );
                     })}
                     {uniqueAvailSurveyors.length > 2 && (
@@ -665,7 +797,7 @@ export function AdminDiaryView() {
                   const wd = new Date(`${dayStr}T12:00:00Z`).getUTCDay();
                   return (
                     <div key={dayStr} className={`text-center ${dayStr === todayStr ? 'text-blue-600' : ''}`}>
-                      {WEEKDAY_NAMES[wd]} {dayStr.slice(5)}
+                      {WEEKDAY_NAMES[wd]} {formatUkDate(dayStr).slice(0, 5)}
                     </div>
                   );
                 })}
@@ -719,13 +851,36 @@ export function AdminDiaryView() {
                         }`}
                       >
                         {slotTimeOffs.map((t) => (
-                          <div key={`to-${t.id}`} className="px-1 py-0.5 rounded bg-rose-100 text-rose-800 text-[9px] font-semibold truncate">
+                          <button
+                            key={`to-${t.id}`}
+                            type="button"
+                            onClick={() => openEditTimeOff(t)}
+                            className="w-full text-left px-1 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 text-[9px] font-semibold truncate cursor-pointer"
+                          >
                             Off: {t.surveyor?.name}
-                          </div>
+                          </button>
                         ))}
                         {slotAvailSurveyors.length > 0 && slotAppts.length === 0 && (
-                          <div className="px-1 py-0.5 rounded bg-emerald-100/80 text-emerald-800 text-[9px] font-semibold truncate">
-                            Free: {slotAvailSurveyors.map((sid) => diary.surveyors.find((s) => s.id === sid)?.name).filter(Boolean).join(', ')}
+                          <div className="flex flex-wrap gap-0.5">
+                            {slotAvailSurveyors.map((sid) => {
+                              const surv = diary.surveyors.find((s) => s.id === sid);
+                              const matchingAv = diary.availabilities.find((av) => {
+                                const sh = parseInt(String(av.startTime).split(':')[0], 10);
+                                const eh = parseInt(String(av.endTime).split(':')[0], 10);
+                                return av.surveyorId === sid && av.weekday === wd && hr >= sh && hr < eh;
+                              });
+                              return (
+                                <button
+                                  key={`free-${sid}`}
+                                  type="button"
+                                  onClick={() => matchingAv && openEditWindow(matchingAv)}
+                                  title="Click to edit working hours"
+                                  className="px-1 py-0.5 rounded bg-emerald-100/80 hover:bg-emerald-200 text-emerald-800 text-[9px] font-semibold truncate cursor-pointer"
+                                >
+                                  Free: {surv?.name}
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
                         {slotAppts.map((a) => (
@@ -755,9 +910,175 @@ export function AdminDiaryView() {
         </div>
       </div>
 
-      {/* Appointment Details Side Panel */}
+      {/* Unified Daily Jobs & Admin To-Do Tasks Panel */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h4 className="text-sm font-extrabold text-[#0B1F4D]">
+              Schedule &amp; Tasks for {formatUkDate(selectedDayStr)} {selectedDayStr === todayStr ? '(Today)' : ''}
+            </h4>
+            <p className="text-[11px] text-slate-400">
+              Click any date on the calendar above to view its inspections or add Admin tasks.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {selectedDayStr !== todayStr && (
+              <button
+                type="button"
+                onClick={() => setSelectedDayStr(todayStr)}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Jump to Today
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsTaskModalOpen(true)}
+              className="px-3.5 py-1.5 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Task
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Booked Jobs for Selected Day */}
+          <div className="space-y-2">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+              Inspections on {formatUkDate(selectedDayStr)}
+            </div>
+            {diary.appointments.filter((a) => toLondonDateStr(a.start) === selectedDayStr).length === 0 ? (
+              <p className="text-xs text-slate-400 py-3">No inspections booked on this date.</p>
+            ) : (
+              diary.appointments
+                .filter((a) => toLondonDateStr(a.start) === selectedDayStr)
+                .map((a) => (
+                  <button
+                    key={`daily-${a.id}`}
+                    type="button"
+                    onClick={() => setSelectedAppt(a)}
+                    className={`w-full text-left p-3 rounded-xl border-l-4 text-xs cursor-pointer ${
+                      surveyorColorMap.get(a.surveyorId) || 'bg-slate-50 border-slate-400'
+                    }`}
+                  >
+                    <div className="font-bold flex items-center justify-between">
+                      <span>{toLondonTimeStr(a.start)}–{toLondonTimeStr(a.end)} • {a.job?.reference}</span>
+                      <span className="text-[10px] font-semibold">{a.surveyor?.name || 'Unassigned'}</span>
+                    </div>
+                    <div className="truncate text-[11px] opacity-80">{a.job?.propertyAddress} ({a.job?.postcode})</div>
+                  </button>
+                ))
+            )}
+          </div>
+
+          {/* Admin Tasks for Selected Day */}
+          <div className="space-y-2">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+              Admin Tasks ({adminTasks.filter((t) => t.date === selectedDayStr).length})
+            </div>
+            {adminTasks.filter((t) => t.date === selectedDayStr).length === 0 ? (
+              <p className="text-xs text-slate-400 py-3">No tasks added for this date.</p>
+            ) : (
+              adminTasks
+                .filter((t) => t.date === selectedDayStr)
+                .map((t) => (
+                  <div
+                    key={t.id}
+                    className={`p-3 rounded-xl border text-xs flex items-start justify-between gap-2 ${
+                      t.done ? 'bg-slate-50 border-slate-200 opacity-60' : 'bg-amber-50/40 border-amber-200'
+                    }`}
+                  >
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(t.done)}
+                        onChange={() => handleToggleTask(t.id)}
+                        className="mt-0.5 cursor-pointer"
+                      />
+                      <div>
+                        <div className={`font-bold text-[#0B1F4D] ${t.done ? 'line-through' : ''}`}>
+                          {t.time ? `${t.time} • ` : ''}{t.title}
+                        </div>
+                        {t.notes && <div className="text-[11px] text-slate-600">{t.notes}</div>}
+                      </div>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTask(t.id)}
+                      className="text-rose-600 hover:underline text-[11px] cursor-pointer shrink-0"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Add Task Modal */}
+      {isTaskModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form onSubmit={handleAddTask} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h4 className="text-base font-extrabold text-[#0B1F4D]">Add Task ({formatUkDate(selectedDayStr)})</h4>
+              <button type="button" onClick={() => setIsTaskModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Task Title</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Call vendor for keys, Follow up report"
+                  value={taskForm.title}
+                  onChange={(e) => setTaskForm((p) => ({ ...p, title: e.target.value }))}
+                  className="w-full px-3 py-2 border rounded-xl bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Time</label>
+                <input
+                  type="time"
+                  value={taskForm.time}
+                  onChange={(e) => setTaskForm((p) => ({ ...p, time: e.target.value }))}
+                  className="w-full px-3 py-2 border rounded-xl bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Notes (Optional)</label>
+                <textarea
+                  rows={2}
+                  value={taskForm.notes}
+                  onChange={(e) => setTaskForm((p) => ({ ...p, notes: e.target.value }))}
+                  className="w-full px-3 py-2 border rounded-xl bg-white"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setIsTaskModalOpen(false)} className="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-1.5 rounded-lg bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer">
+                Save Task
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Appointment Details Modal */}
       {selectedAppt && (
-        <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white border-l border-slate-200 shadow-2xl p-6 overflow-y-auto space-y-5">
+        <div
+          onClick={() => setSelectedAppt(null)}
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl max-w-md w-full max-h-[85vh] overflow-y-auto p-6 space-y-5 shadow-2xl border border-slate-200"
+          >
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="text-[11px] font-mono font-bold text-[#2563EB]">{selectedAppt.job?.reference}</div>
@@ -780,7 +1101,7 @@ export function AdminDiaryView() {
             <div className="flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-slate-400" />
               <span>
-                <strong>{toLondonDateStr(selectedAppt.start)}</strong> • {toLondonTimeStr(selectedAppt.start)} – {toLondonTimeStr(selectedAppt.end)} (Europe/London)
+                <strong>{formatUkDate(toLondonDateStr(selectedAppt.start))}</strong> • {toLondonTimeStr(selectedAppt.start)} – {toLondonTimeStr(selectedAppt.end)} (Europe/London)
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -820,6 +1141,142 @@ export function AdminDiaryView() {
           >
             <ExternalLink className="w-3.5 h-3.5" /> Open Full Job File
           </button>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Time Off Modal */}
+      {editingTimeOff && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form onSubmit={handleSaveEditTimeOff} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h4 className="text-base font-extrabold text-[#0B1F4D]">Edit Day Off — {editingTimeOff.surveyorName}</h4>
+              <button type="button" onClick={() => setEditingTimeOff(null)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">From Date</label>
+                <input
+                  type="date"
+                  required
+                  value={editingTimeOff.from}
+                  onChange={(e) => setEditingTimeOff((p) => ({ ...p, from: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">To Date</label>
+                <input
+                  type="date"
+                  required
+                  value={editingTimeOff.to}
+                  onChange={(e) => setEditingTimeOff((p) => ({ ...p, to: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
+                />
+              </div>
+            </div>
+            <div className="text-xs">
+              <label className="block font-bold text-slate-600 mb-1">Reason</label>
+              <input
+                type="text"
+                value={editingTimeOff.reason}
+                onChange={(e) => setEditingTimeOff((p) => ({ ...p, reason: e.target.value }))}
+                className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
+              />
+            </div>
+            <div className="flex items-center justify-between pt-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const id = editingTimeOff.id;
+                  setEditingTimeOff(null);
+                  await handleDeleteTimeOff(id);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
+              >
+                Delete
+              </button>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setEditingTimeOff(null)} className="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" className="px-4 py-1.5 rounded-lg bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer">
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Availability Window Modal */}
+      {editingWindow && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form onSubmit={handleSaveEditWindow} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h4 className="text-base font-extrabold text-[#0B1F4D]">Edit Availability — {editingWindow.surveyorName}</h4>
+              <button type="button" onClick={() => setEditingWindow(null)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Day</label>
+                <select
+                  value={editingWindow.weekday}
+                  onChange={(e) => setEditingWindow((p) => ({ ...p, weekday: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
+                >
+                  {WEEKDAY_NAMES.map((name, idx) => (
+                    <option key={idx} value={idx}>{name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Start</label>
+                <input
+                  type="time"
+                  required
+                  value={editingWindow.startTime}
+                  onChange={(e) => setEditingWindow((p) => ({ ...p, startTime: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">End</label>
+                <input
+                  type="time"
+                  required
+                  value={editingWindow.endTime}
+                  onChange={(e) => setEditingWindow((p) => ({ ...p, endTime: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-between pt-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const id = editingWindow.id;
+                  setEditingWindow(null);
+                  await handleDeleteWindow(id);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer"
+              >
+                Delete
+              </button>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setEditingWindow(null)} className="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" className="px-4 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
 

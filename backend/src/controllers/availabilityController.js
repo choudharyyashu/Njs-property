@@ -7,6 +7,7 @@ import {
   bookAppointmentAtomic,
   getEligibleSurveyors,
   getSchedulingSettings,
+  postcodeMatchesCoverage,
 } from '../services/availabilityService.js';
 import { formatLondonDate, formatLondonTime, londonLocalToUtc, addLondonDays } from '../utils/londonTime.js';
 import { clearHistoryCache } from '../services/dashboardHistoryService.js';
@@ -124,7 +125,7 @@ export const getAdminDiary = async (req, res, next) => {
       ...(filterService ? { job: { serviceType: filterService } } : {}),
     };
 
-    const [surveyors, appointments, timeOffs, availabilities, unscheduledJobs, approvalSetting] = await Promise.all([
+    const [surveyors, appointments, scheduledJobsWithoutAppt, timeOffs, availabilities, unscheduledJobs, approvalSetting] = await Promise.all([
       prisma.user.findMany({
         where: { role: 'SURVEYOR', status: 'ACTIVE' },
         select: { id: true, name: true, email: true, surveyorProfile: true },
@@ -149,6 +150,30 @@ export const getAdminDiary = async (req, res, next) => {
         orderBy: { start: 'asc' },
         take: 600,
       }),
+      prisma.job.findMany({
+        where: {
+          cancelled: false,
+          inspectionDate: { gte: startUtc, lt: endUtc },
+          appointments: { none: { status: 'SCHEDULED' } },
+          ...(filterSurveyorId ? { surveyorId: filterSurveyorId } : {}),
+          ...(filterService ? { serviceType: filterService } : {}),
+        },
+        select: {
+          id: true,
+          reference: true,
+          propertyAddress: true,
+          postcode: true,
+          serviceType: true,
+          clientName: true,
+          stage: true,
+          surveyorId: true,
+          inspectionDate: true,
+          inspectionTime: true,
+          surveyor: { select: { id: true, name: true } },
+        },
+        orderBy: { inspectionDate: 'asc' },
+        take: 300,
+      }),
       prisma.timeOff.findMany({
         where: {
           from: { lt: endUtc },
@@ -167,7 +192,9 @@ export const getAdminDiary = async (req, res, next) => {
       }),
       prisma.job.findMany({
         where: {
+          cancelled: false,
           stage: { in: ['TERMS_SIGNED', 'PAID'] },
+          inspectionDate: null,
           appointments: { none: { status: 'SCHEDULED' } },
           ...(filterSurveyorId ? { surveyorId: filterSurveyorId } : {}),
           ...(filterService ? { serviceType: filterService } : {}),
@@ -189,19 +216,58 @@ export const getAdminDiary = async (req, res, next) => {
       prisma.systemSetting.findUnique({ where: { key: 'time_off_requires_approval' } }).catch(() => null),
     ]);
 
+    const virtualAppointments = scheduledJobsWithoutAppt.map((j) => {
+      const startDt = new Date(j.inspectionDate);
+      const timeMatch = String(j.inspectionTime || '').match(/(\d{1,2}):(\d{2})/);
+      if (timeMatch) {
+        startDt.setUTCHours(parseInt(timeMatch[1], 10), parseInt(timeMatch[2], 10), 0, 0);
+      } else if (startDt.getUTCHours() === 0 && startDt.getUTCMinutes() === 0) {
+        startDt.setUTCHours(10, 0, 0, 0);
+      }
+      const endDt = new Date(startDt.getTime() + 120 * 60 * 1000);
+      let resolvedSurveyor = j.surveyor || null;
+      if (!resolvedSurveyor && j.postcode) {
+        const matched = surveyors.find((s) => postcodeMatchesCoverage(s.surveyorProfile?.postcodesCovered, j.postcode));
+        if (matched) resolvedSurveyor = { id: matched.id, name: matched.name };
+      }
+      return {
+        id: `job-${j.id}`,
+        jobId: j.id,
+        surveyorId: resolvedSurveyor?.id || j.surveyorId || null,
+        start: startDt.toISOString(),
+        end: endDt.toISOString(),
+        status: j.stage === 'COMPLETE' ? 'COMPLETED' : 'SCHEDULED',
+        isVirtualFromJob: true,
+        job: {
+          id: j.id,
+          reference: j.reference,
+          propertyAddress: j.propertyAddress,
+          postcode: j.postcode,
+          serviceType: j.serviceType,
+          clientName: j.clientName,
+          stage: j.stage,
+        },
+        surveyor: resolvedSurveyor,
+      };
+    });
+
+    const allAppointments = [...appointments, ...virtualAppointments].sort(
+      (a, b) => new Date(a.start) - new Date(b.start)
+    );
+
     // Detect any overlapping appointments or time-off conflicts in the visible range
     const conflictSet = new Set();
-    for (let i = 0; i < appointments.length; i += 1) {
-      const a = appointments[i];
+    for (let i = 0; i < allAppointments.length; i += 1) {
+      const a = allAppointments[i];
       if (a.status !== 'SCHEDULED') continue;
       for (const t of timeOffs) {
         if (t.surveyorId === a.surveyorId && new Date(t.from) < new Date(a.end) && new Date(t.to) > new Date(a.start)) {
           conflictSet.add(a.id);
         }
       }
-      for (let j = i + 1; j < appointments.length; j += 1) {
-        const b = appointments[j];
-        if (b.status !== 'SCHEDULED' || b.surveyorId !== a.surveyorId) continue;
+      for (let j = i + 1; j < allAppointments.length; j += 1) {
+        const b = allAppointments[j];
+        if (b.status !== 'SCHEDULED' || !a.surveyorId || b.surveyorId !== a.surveyorId) continue;
         if (new Date(a.start) < new Date(b.end) && new Date(a.end) > new Date(b.start)) {
           conflictSet.add(a.id);
           conflictSet.add(b.id);
@@ -211,7 +277,7 @@ export const getAdminDiary = async (req, res, next) => {
 
     const services = Array.from(
       new Set([
-        ...appointments.map((a) => a.job?.serviceType).filter(Boolean),
+        ...allAppointments.map((a) => a.job?.serviceType).filter(Boolean),
         ...unscheduledJobs.map((j) => j.serviceType).filter(Boolean),
       ])
     ).sort();
@@ -221,7 +287,7 @@ export const getAdminDiary = async (req, res, next) => {
       to,
       timezone: 'Europe/London',
       surveyors,
-      appointments,
+      appointments: allAppointments,
       timeOffs,
       availabilities,
       unscheduledJobs,
@@ -399,6 +465,26 @@ export const deleteAvailabilityWindow = async (req, res, next) => {
   }
 };
 
+export const updateAvailabilityWindow = async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const existing = await prisma.availability.findUnique({ where: { id } });
+    if (!existing) throw ApiError.notFound('Availability window not found');
+    if (req.user.role !== 'ADMIN' && existing.surveyorId !== req.user.id) {
+      throw ApiError.forbidden('Not authorized');
+    }
+    const { weekday, startTime, endTime } = req.body || {};
+    const data = {};
+    if (weekday !== undefined) data.weekday = parseInt(weekday, 10);
+    if (startTime !== undefined) data.startTime = String(startTime);
+    if (endTime !== undefined) data.endTime = String(endTime);
+    const availability = await prisma.availability.update({ where: { id }, data });
+    return ApiResponse.success(res, { availability }, 'Availability window updated');
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const addTimeOff = async (req, res, next) => {
   try {
     const surveyorId = req.user.role === 'ADMIN' && req.body.surveyorId
@@ -439,6 +525,27 @@ export const deleteTimeOff = async (req, res, next) => {
     }
     await prisma.timeOff.delete({ where: { id } });
     return ApiResponse.success(res, { id }, 'Time off deleted');
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateTimeOff = async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const existing = await prisma.timeOff.findUnique({ where: { id } });
+    if (!existing) throw ApiError.notFound('Time off record not found');
+    if (req.user.role !== 'ADMIN' && existing.surveyorId !== req.user.id) {
+      throw ApiError.forbidden('Not authorized');
+    }
+    const { from, to, reason } = req.body || {};
+    const data = {};
+    if (from !== undefined) data.from = new Date(from);
+    if (to !== undefined) data.to = new Date(to);
+    if (reason !== undefined) data.reason = reason || null;
+    const timeOff = await prisma.timeOff.update({ where: { id }, data });
+    clearHistoryCache();
+    return ApiResponse.success(res, { timeOff }, 'Time off updated');
   } catch (error) {
     next(error);
   }

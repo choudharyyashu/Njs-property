@@ -251,6 +251,28 @@ async function runBackfill({ apply = false } = {}) {
       await prisma.lead.update({ where: { id: l.id }, data });
       leadsUpdated += 1;
     }
+
+    if (rec.notes.length > 0) {
+      const existingLeadLogs = await prisma.callLog.findMany({
+        where: { leadId: l.id },
+        select: { summary: true },
+      });
+      const existingLeadSet = new Set(existingLeadLogs.map((x) => (x.summary || '').trim()));
+      for (const n of rec.notes) {
+        if (existingLeadSet.has(n.text)) continue;
+        await prisma.callLog.create({
+          data: {
+            leadId: l.id,
+            callerName: l.clientName || rec.name || 'SurveyBooker Note',
+            direction: 'Inbound',
+            summary: n.text,
+            callTime: n.callTime || l.createdAt || new Date(),
+          },
+        }).catch(() => {});
+        existingLeadSet.add(n.text);
+        notesInserted += 1;
+      }
+    }
   }
 
   for (const j of jobs) {

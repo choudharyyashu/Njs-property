@@ -351,8 +351,10 @@ export const availabilityApi = {
   getScheduleConfig: (surveyorId) =>
     api.get('/availability/schedule-config', { params: surveyorId ? { surveyorId } : {} }),
   addWindow: (data) => api.post('/availability/windows', data),
+  updateWindow: (id, data) => api.patch(`/availability/windows/${id}`, data),
   deleteWindow: (id) => api.delete(`/availability/windows/${id}`),
   addTimeOff: (data) => api.post('/availability/time-off', data),
+  updateTimeOff: (id, data) => api.patch(`/availability/time-off/${id}`, data),
   deleteTimeOff: (id) => api.delete(`/availability/time-off/${id}`),
   allocateJob: (jobId, data) => api.post(`/survey-jobs/${jobId}/allocate`, data),
 };

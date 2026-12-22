@@ -1978,11 +1978,19 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
               const latestQuoteTotal = latestQuote?.totalAmount ?? null;
               const primarySurveyType = primaryJob?.serviceType || primaryLead?.serviceType || primaryLead?.enquiry || latestQuote?.serviceType || 'Survey Instruction';
               const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB') : '—');
+              const latestInternalNote = (apiTimeline || []).find((ev) => {
+                const t = String(ev?.type || '').toUpperCase();
+                const title = String(ev?.title || '').toLowerCase();
+                return t === 'INTERNAL_NOTE' || t === 'NOTE_ADDED' || title.includes('note');
+              });
               const latestNoteText =
+                latestInternalNote?.summary ||
+                latestInternalNote?.description ||
+                latestInternalNote?.content ||
+                calls[0]?.notes ||
                 primaryJob?.accessInstructions ||
                 primaryJob?.keyCollectionDetails ||
                 primaryJob?.accessNotes ||
-                calls[0]?.notes ||
                 'No booking notes recorded yet.';
               return (
                 <div className="space-y-4">

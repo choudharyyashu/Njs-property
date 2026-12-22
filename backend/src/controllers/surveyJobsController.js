@@ -663,6 +663,33 @@ export const assignSurveyor = async (req, res, next) => {
         },
       });
 
+      if (inspectionDate && surveyorId) {
+        const apptStart = new Date(inspectionDate);
+        if (!Number.isNaN(apptStart.getTime())) {
+          const timeMatch = String(inspectionTime || '').match(/(\d{1,2}):(\d{2})/);
+          if (timeMatch) {
+            apptStart.setUTCHours(parseInt(timeMatch[1], 10), parseInt(timeMatch[2], 10), 0, 0);
+          } else if (apptStart.getUTCHours() === 0 && apptStart.getUTCMinutes() === 0) {
+            apptStart.setUTCHours(10, 0, 0, 0);
+          }
+          const apptEnd = new Date(apptStart.getTime() + 120 * 60 * 1000);
+          await tx.appointment.updateMany({
+            where: { jobId: updatedJob.id, status: 'SCHEDULED' },
+            data: { status: 'CANCELLED' },
+          });
+          await tx.appointment.create({
+            data: {
+              jobId: updatedJob.id,
+              surveyorId: parseInt(surveyorId, 10),
+              start: apptStart,
+              end: apptEnd,
+              status: 'SCHEDULED',
+              createdById: req.user.id,
+            },
+          });
+        }
+      }
+
       await tx.auditLog.create({
         data: {
           jobId: updatedJob.id,

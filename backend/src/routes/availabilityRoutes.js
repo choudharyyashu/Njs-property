@@ -6,8 +6,10 @@ import {
   rescheduleAppointment,
   getMyScheduleConfig,
   addAvailabilityWindow,
+  updateAvailabilityWindow,
   deleteAvailabilityWindow,
   addTimeOff,
+  updateTimeOff,
   deleteTimeOff,
 } from '../controllers/availabilityController.js';
 import { verifyJWT, authorizeRoles } from '../middlewares/authMiddleware.js';
@@ -23,8 +25,10 @@ router.patch('/appointments/:id/reschedule', authorizeRoles('ADMIN'), reschedule
 
 router.get('/schedule-config', authorizeRoles('ADMIN', 'SURVEYOR'), getMyScheduleConfig);
 router.post('/windows', authorizeRoles('ADMIN', 'SURVEYOR'), addAvailabilityWindow);
+router.patch('/windows/:id', authorizeRoles('ADMIN', 'SURVEYOR'), updateAvailabilityWindow);
 router.delete('/windows/:id', authorizeRoles('ADMIN', 'SURVEYOR'), deleteAvailabilityWindow);
 router.post('/time-off', authorizeRoles('ADMIN', 'SURVEYOR'), addTimeOff);
+router.patch('/time-off/:id', authorizeRoles('ADMIN', 'SURVEYOR'), updateTimeOff);
 router.delete('/time-off/:id', authorizeRoles('ADMIN', 'SURVEYOR'), deleteTimeOff);
 
 export default router;
