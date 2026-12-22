@@ -506,7 +506,7 @@ export const addInternalNote = async (req, res, next) => {
       type: 'INTERNAL_NOTE',
       title: cleanTitle,
       summary: `${cleanNote} (Private note by ${req.user?.name || req.user?.email || 'Staff'})`,
-      metadata: { private: true, authorName: req.user?.name || null },
+      metadata: { private: true, authorName: req.user?.name || null, fullNote: cleanNote },
     });
 
     return ApiResponse.created(res, { activity, jobNote }, 'Internal note added');

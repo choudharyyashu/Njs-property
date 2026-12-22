@@ -133,12 +133,12 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       } else if (data?.success) {
         const formatted = [data.ward, data.district, data.postcode].filter(Boolean).join(', ');
         if (isHome) {
-          if (formatted && !editForm.clientHomeAddress) {
+          if (formatted) {
             setEditForm((p) => ({ ...p, clientHomeAddress: formatted, clientHomePostcode: data.postcode || p.clientHomePostcode }));
           }
           setHomeLookupMsg(data.district ? `Verified: ${data.district}${data.region ? `, ${data.region}` : ''}` : 'Postcode verified.');
         } else {
-          if (formatted && (!editForm.propertyAddress || /^(uk property|n\/a)$/i.test(editForm.propertyAddress.trim()))) {
+          if (formatted) {
             setEditForm((p) => ({ ...p, propertyAddress: formatted, postcode: data.postcode || p.postcode }));
           }
           setSurveyLookupMsg(data.district ? `Verified: ${data.district}${data.region ? `, ${data.region}` : ''}` : 'Postcode verified.');
@@ -1634,7 +1634,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                                 <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
                                 <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
                               </div>
-                              <div className="whitespace-pre-wrap">{ev.summary || ev.description || ev.content || ''}</div>
+                              <div className="whitespace-pre-wrap">{ev.metadata?.fullNote || ev.summary || ev.description || ev.content || ''}</div>
                             </div>
                           ))}
                         </div>
@@ -1957,7 +1957,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                                 <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
                                 <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
                               </div>
-                              <div className="whitespace-pre-wrap">{ev.summary || ev.description || ev.content || ''}</div>
+                              <div className="whitespace-pre-wrap">{ev.metadata?.fullNote || ev.summary || ev.description || ev.content || ''}</div>
                             </div>
                           ))}
                         </div>
@@ -1984,6 +1984,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 return t === 'INTERNAL_NOTE' || t === 'NOTE_ADDED' || title.includes('note');
               });
               const latestNoteText =
+                latestInternalNote?.metadata?.fullNote ||
                 latestInternalNote?.summary ||
                 latestInternalNote?.description ||
                 latestInternalNote?.content ||
