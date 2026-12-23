@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import PDFDocument from 'pdfkit';
 import { prisma } from '../config/db.js';
+import { getSecondarySurveyorsMap, setSecondarySurveyor } from '../services/availabilityService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import {
@@ -54,6 +55,7 @@ const inlinePatchSchema = z
     inspectionDate: z.string().nullable().optional(),
     inspectionTime: z.string().trim().max(64).nullable().optional(),
     surveyorId: z.union([z.number().int().positive(), z.null()]).optional(),
+    secondarySurveyorId: z.union([z.number().int().positive(), z.null()]).optional(),
     companyId: z.union([z.number().int().positive(), z.null()]).optional(),
     propertyId: z.union([z.number().int().positive(), z.null()]).optional(),
     contactId: z.union([z.number().int().positive(), z.null()]).optional(),
@@ -234,9 +236,21 @@ export const getJobFile = async (req, res, next) => {
         : Promise.resolve(undefined),
     ]);
 
+    const secondaryMap = await getSecondarySurveyorsMap();
+    const secId = secondaryMap[String(job.id)] || null;
+    const secSurveyor = secId ? surveyors.find((s) => s.id === Number(secId)) || null : null;
+    const enrichedJob = {
+      ...job,
+      ...(req.user.role === 'SURVEYOR'
+        ? { notes: (job.notes || []).filter((n) => String(n.noteType || '').toUpperCase() !== 'INTERNAL') }
+        : {}),
+      secondarySurveyorId: secId ? Number(secId) : null,
+      secondarySurveyor: secSurveyor,
+    };
+
     const activeProvider = getActiveEmailProvider();
     return ApiResponse.success(res, {
-      job,
+      job: enrichedJob,
       companies,
       surveyors,
       contacts,
@@ -328,6 +342,11 @@ export const inlineUpdateJobFile = async (req, res, next) => {
       'specialInstructions',
       'clientAccessNote',
     ];
+
+    if (payload.secondarySurveyorId !== undefined) {
+      await setSecondarySurveyor(jobId, payload.secondarySurveyorId);
+      changeDiffs.push(`secondarySurveyorId: '${payload.secondarySurveyorId ?? ''}'`);
+    }
 
     for (const field of directFields) {
       if (payload[field] !== undefined) {
@@ -563,9 +582,9 @@ export const addJobNote = async (req, res, next) => {
       type: 'NOTE_ADDED',
       actorType: req.user.role,
       actorId: req.user.id,
-      summary: `${req.user.name || req.user.email} added ${parsed.data.noteType} note`,
+      summary: parsed.data.content,
       dedupeKey: `note-${note.id}`,
-      metadata: { noteId: note.id, noteType: parsed.data.noteType },
+      metadata: { noteId: note.id, noteType: parsed.data.noteType, fullNote: parsed.data.content, authorName: req.user.name || req.user.email },
     }).catch(() => {});
 
     return ApiResponse.created(res, { note }, 'Note added');

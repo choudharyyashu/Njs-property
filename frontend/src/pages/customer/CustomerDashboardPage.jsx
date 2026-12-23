@@ -267,9 +267,12 @@ export const CustomerDashboardPage = () => {
     surveyor: (() => {
       const sVal = typeof baseJob?.surveyor === 'object' ? (baseJob?.surveyor?.name || '') : String(baseJob?.surveyor || '');
       if (sVal && !['pending allocation', 'unassigned', 'tbd', 'none', ''].includes(sVal.toLowerCase().trim())) {
-        return sVal;
+        return 'RICS Surveyor';
       }
-      return apiActiveJob?.surveyor?.name || (typeof apiActiveJob?.surveyor === 'string' ? apiActiveJob.surveyor : 'Pending Allocation');
+      const apiSurv = apiActiveJob?.surveyor?.name || (typeof apiActiveJob?.surveyor === 'string' ? apiActiveJob.surveyor : '');
+      return apiSurv && !['pending allocation', 'unassigned', 'tbd', 'none', ''].includes(apiSurv.toLowerCase().trim())
+        ? 'RICS Surveyor'
+        : 'Pending Allocation';
     })(),
     date: (() => {
       const dVal = String(baseJob?.date || '').toLowerCase().trim();

@@ -15,7 +15,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { availabilityApi } from '../../api/adminApi';
+import { availabilityApi, adminSurveyJobsApi } from '../../api/adminApi';
 import { useToast } from '../ToastContext';
 import { triggerLiveRefresh, useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { LiveFreshnessBadge } from '../common/LiveFreshnessBadge';
@@ -123,7 +123,15 @@ export function AdminDiaryView() {
   const [isManageOpen, setIsManageOpen] = useState(false);
   const [manageSurveyorId, setManageSurveyorId] = useState('');
   const [timeOffForm, setTimeOffForm] = useState({ from: '', to: '', reason: '' });
-  const [windowForm, setWindowForm] = useState({ weekday: '1', startTime: '09:00', endTime: '17:00' });
+  const [windowForm, setWindowForm] = useState({
+    mode: 'date',
+    specificDate: toLondonDateStr(new Date()),
+    weekday: '1',
+    startTime: '09:00',
+    endTime: '17:00',
+  });
+  const availMatchesDay = (av, dayStr, wd) =>
+    av?.specificDate ? av.specificDate === dayStr : av?.weekday === wd;
   const [editingTimeOff, setEditingTimeOff] = useState(null);
   const [editingWindow, setEditingWindow] = useState(null);
 
@@ -362,10 +370,13 @@ export function AdminDiaryView() {
   const handleAddWindow = async (e) => {
     e.preventDefault();
     if (!manageSurveyorId) return;
+    if (windowForm.mode === 'date' && !windowForm.specificDate) return;
     try {
       await availabilityApi.addWindow({
         surveyorId: Number(manageSurveyorId),
-        weekday: Number(windowForm.weekday),
+        ...(windowForm.mode === 'date'
+          ? { specificDate: windowForm.specificDate }
+          : { weekday: Number(windowForm.weekday) }),
         startTime: windowForm.startTime,
         endTime: windowForm.endTime,
       });
@@ -421,7 +432,8 @@ export function AdminDiaryView() {
     setEditingWindow({
       id: av.id,
       surveyorName: surv?.name || `Surveyor #${av.surveyorId}`,
-      weekday: String(av.weekday),
+      specificDate: av.specificDate || '',
+      weekday: av.weekday != null ? String(av.weekday) : '1',
       startTime: av.startTime,
       endTime: av.endTime,
     });
@@ -432,7 +444,9 @@ export function AdminDiaryView() {
     if (!editingWindow) return;
     try {
       await availabilityApi.updateWindow(editingWindow.id, {
-        weekday: Number(editingWindow.weekday),
+        ...(editingWindow.specificDate
+          ? { specificDate: editingWindow.specificDate }
+          : { weekday: Number(editingWindow.weekday) }),
         startTime: editingWindow.startTime,
         endTime: editingWindow.endTime,
       });
@@ -619,7 +633,7 @@ export function AdminDiaryView() {
                 );
                 const timeOffIds = new Set(dayTimeOffs.map((t) => t.surveyorId));
                 const dayAvailList = diary.availabilities.filter(
-                  (av) => av.weekday === wd && !timeOffIds.has(av.surveyorId)
+                  (av) => availMatchesDay(av, dayStr, wd) && !timeOffIds.has(av.surveyorId)
                 );
                 if (dayAppts.length === 0 && dayTimeOffs.length === 0 && dayAvailList.length === 0) return null;
                 return (
@@ -714,7 +728,7 @@ export function AdminDiaryView() {
                 );
                 const timeOffIds = new Set(dayTimeOffs.map((t) => t.surveyorId));
                 const dayAvailList = diary.availabilities.filter(
-                  (av) => av.weekday === wd && !timeOffIds.has(av.surveyorId)
+                  (av) => availMatchesDay(av, dayStr, wd) && !timeOffIds.has(av.surveyorId)
                 );
                 const uniqueAvailSurveyors = Array.from(
                   new Map(dayAvailList.map((av) => [av.surveyorId, av])).values()
@@ -810,7 +824,7 @@ export function AdminDiaryView() {
                     const hasAvailability = diary.availabilities.some((av) => {
                       const sh = parseInt(String(av.startTime).split(':')[0], 10);
                       const eh = parseInt(String(av.endTime).split(':')[0], 10);
-                      return av.weekday === wd && hr >= sh && hr < eh;
+                      return availMatchesDay(av, dayStr, wd) && hr >= sh && hr < eh;
                     });
                     const slotStartIso = londonSlotToIso(dayStr, hr, 0);
                     const slotEndIso = londonSlotToIso(dayStr, hr + 1, 0);
@@ -832,7 +846,7 @@ export function AdminDiaryView() {
                           .filter((av) => {
                             const sh = parseInt(String(av.startTime).split(':')[0], 10);
                             const eh = parseInt(String(av.endTime).split(':')[0], 10);
-                            return av.weekday === wd && hr >= sh && hr < eh && !busyIds.has(av.surveyorId);
+                            return availMatchesDay(av, dayStr, wd) && hr >= sh && hr < eh && !busyIds.has(av.surveyorId);
                           })
                           .map((av) => av.surveyorId)
                       )
@@ -867,7 +881,7 @@ export function AdminDiaryView() {
                               const matchingAv = diary.availabilities.find((av) => {
                                 const sh = parseInt(String(av.startTime).split(':')[0], 10);
                                 const eh = parseInt(String(av.endTime).split(':')[0], 10);
-                                return av.surveyorId === sid && av.weekday === wd && hr >= sh && hr < eh;
+                                return av.surveyorId === sid && availMatchesDay(av, dayStr, wd) && hr >= sh && hr < eh;
                               });
                               return (
                                 <button
@@ -1106,7 +1120,49 @@ export function AdminDiaryView() {
             </div>
             <div className="flex items-center gap-2">
               <UserCheck className="w-3.5 h-3.5 text-slate-400" />
-              <span>Surveyor: <strong>{selectedAppt.surveyor?.name}</strong></span>
+              <span>
+                Surveyor(s):{' '}
+                <strong>
+                  {selectedAppt.surveyor?.name || 'Unassigned'}
+                  {selectedAppt.secondarySurveyor?.name ? ` + ${selectedAppt.secondarySurveyor.name}` : ''}
+                </strong>
+              </span>
+            </div>
+            <div className="pt-1">
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                Second Surveyor (Optional)
+              </label>
+              <select
+                value={selectedAppt.secondarySurveyorId || ''}
+                onChange={async (e) => {
+                  const val = e.target.value ? Number(e.target.value) : null;
+                  try {
+                    await adminSurveyJobsApi.inlineUpdateJobFile(selectedAppt.jobId, { secondarySurveyorId: val });
+                    const secSurv = diary.surveyors.find((s) => s.id === val) || null;
+                    setSelectedAppt((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            secondarySurveyorId: val,
+                            secondarySurveyor: secSurv ? { id: secSurv.id, name: secSurv.name } : null,
+                          }
+                        : prev
+                    );
+                    addToast({ type: 'success', title: 'Updated', message: 'Second surveyor updated for this job.' });
+                    await loadDiary();
+                  } catch (err) {
+                    addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to update second surveyor.' });
+                  }
+                }}
+                className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-xs"
+              >
+                <option value="">None</option>
+                {diary.surveyors
+                  .filter((s) => s.id !== selectedAppt.surveyorId)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+              </select>
             </div>
             <div className="flex items-center gap-2">
               <MapPin className="w-3.5 h-3.5 text-slate-400" />
@@ -1222,18 +1278,31 @@ export function AdminDiaryView() {
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2 text-xs">
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Day</label>
-                <select
-                  value={editingWindow.weekday}
-                  onChange={(e) => setEditingWindow((p) => ({ ...p, weekday: e.target.value }))}
-                  className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
-                >
-                  {WEEKDAY_NAMES.map((name, idx) => (
-                    <option key={idx} value={idx}>{name}</option>
-                  ))}
-                </select>
-              </div>
+              {editingWindow.specificDate ? (
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={editingWindow.specificDate}
+                    onChange={(e) => setEditingWindow((p) => ({ ...p, specificDate: e.target.value }))}
+                    className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Day</label>
+                  <select
+                    value={editingWindow.weekday}
+                    onChange={(e) => setEditingWindow((p) => ({ ...p, weekday: e.target.value }))}
+                    className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
+                  >
+                    {WEEKDAY_NAMES.map((name, idx) => (
+                      <option key={idx} value={idx}>{name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block font-bold text-slate-600 mb-1">Start</label>
                 <input
@@ -1337,17 +1406,45 @@ export function AdminDiaryView() {
 
             {/* Add Availability Window */}
             <form onSubmit={handleAddWindow} className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-3">
-              <div className="text-xs font-bold text-emerald-900">Add Weekly Working Hours Window</div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-emerald-900">Add Available Working Hours</div>
+                <div className="inline-flex rounded-lg border border-emerald-200 bg-white p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setWindowForm((p) => ({ ...p, mode: 'date' }))}
+                    className={`px-2.5 py-1 rounded-md cursor-pointer ${windowForm.mode === 'date' ? 'bg-emerald-700 text-white' : 'text-slate-600'}`}
+                  >
+                    Specific Date
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWindowForm((p) => ({ ...p, mode: 'weekly' }))}
+                    className={`px-2.5 py-1 rounded-md cursor-pointer ${windowForm.mode === 'weekly' ? 'bg-emerald-700 text-white' : 'text-slate-600'}`}
+                  >
+                    Weekly Day
+                  </button>
+                </div>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <select
-                  value={windowForm.weekday}
-                  onChange={(e) => setWindowForm((p) => ({ ...p, weekday: e.target.value }))}
-                  className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
-                >
-                  {WEEKDAY_NAMES.map((name, idx) => (
-                    <option key={idx} value={idx}>{name}</option>
-                  ))}
-                </select>
+                {windowForm.mode === 'date' ? (
+                  <input
+                    type="date"
+                    required
+                    value={windowForm.specificDate}
+                    onChange={(e) => setWindowForm((p) => ({ ...p, specificDate: e.target.value }))}
+                    className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
+                  />
+                ) : (
+                  <select
+                    value={windowForm.weekday}
+                    onChange={(e) => setWindowForm((p) => ({ ...p, weekday: e.target.value }))}
+                    className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
+                  >
+                    {WEEKDAY_NAMES.map((name, idx) => (
+                      <option key={idx} value={idx}>{name}</option>
+                    ))}
+                  </select>
+                )}
                 <input
                   type="time"
                   value={windowForm.startTime}
@@ -1362,7 +1459,7 @@ export function AdminDiaryView() {
                 />
               </div>
               <button type="submit" className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                Add Working Window
+                Add Availability
               </button>
             </form>
 
@@ -1374,7 +1471,7 @@ export function AdminDiaryView() {
                   .filter((a) => String(a.surveyorId) === String(manageSurveyorId))
                   .map((a) => (
                     <span key={a.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200">
-                      {WEEKDAY_NAMES[a.weekday]} {a.startTime}–{a.endTime}
+                      {a.specificDate ? formatUkDate(a.specificDate) : WEEKDAY_NAMES[a.weekday]} {a.startTime}–{a.endTime}
                       <button type="button" onClick={() => handleDeleteWindow(a.id)} className="text-rose-600 cursor-pointer">
                         <Trash2 className="w-3 h-3" />
                       </button>

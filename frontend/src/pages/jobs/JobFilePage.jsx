@@ -315,6 +315,8 @@ export const JobFilePage = () => {
   const [docVisible, setDocVisible] = useState(false);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [confirmingInspection, setConfirmingInspection] = useState(false);
+  const [wentAheadDueModalOpen, setWentAheadDueModalOpen] = useState(false);
+  const [wentAheadDueDate, setWentAheadDueDate] = useState('');
   const [rearrangeOpen, setRearrangeOpen] = useState(false);
   const [uploadReportOpen, setUploadReportOpen] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
@@ -389,7 +391,7 @@ export const JobFilePage = () => {
   const handleInlineSave = async (field, rawValue) => {
     const prevJob = job;
     let payloadValue = rawValue;
-    if (field === 'surveyorId' || field === 'companyId' || field === 'contactId' || field === 'propertyId' || field === 'agentCompanyId' || field === 'agentContactId') {
+    if (field === 'surveyorId' || field === 'secondarySurveyorId' || field === 'companyId' || field === 'contactId' || field === 'propertyId' || field === 'agentCompanyId' || field === 'agentContactId') {
       payloadValue = rawValue ? Number(rawValue) : null;
     } else if (field === 'fee' || field === 'totalIncVat' || field === 'vatRate') {
       if (String(rawValue ?? '').trim() === '') {
@@ -567,18 +569,30 @@ export const JobFilePage = () => {
     }
   };
 
-  const handleConfirmInspectionWentAhead = async () => {
-    if (!job?.id || confirmingInspection) return;
+  const openConfirmInspectionModal = () => {
+    const existingDue = job?.reportDueDate
+      ? new Date(job.reportDueDate).toISOString().slice(0, 10)
+      : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    setWentAheadDueDate(existingDue);
+    setWentAheadDueModalOpen(true);
+  };
+
+  const handleConfirmInspectionWentAhead = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    if (!job?.id || confirmingInspection || !wentAheadDueDate) return;
     setConfirmingInspection(true);
     try {
-      const res = await adminSurveyJobsApi.confirmInspectionWentAhead(job.id);
+      const res = await adminSurveyJobsApi.confirmInspectionWentAhead(job.id, {
+        reportDueDate: wentAheadDueDate,
+      });
       const data = res?.data || res;
+      setWentAheadDueModalOpen(false);
       addToast({
         type: 'success',
         title: 'Inspection Confirmed',
         message: data?.emailSent
-          ? 'Client notified via email & portal notification (4-5 working days for report).'
-          : 'Inspection went ahead confirmed & client notification logged.',
+          ? 'Client notified via email with report due date.'
+          : 'Inspection went ahead confirmed & report due date saved.',
       });
       await loadJobFile();
     } catch (err) {
@@ -698,15 +712,17 @@ export const JobFilePage = () => {
               <span>{String(job.stage || '').toUpperCase() === 'COMPLETE' ? 'Preview / Re-send Report' : 'Preview / Send Report'}</span>
             </button>
           )}
+          {!job.cancelled && (
           <button
             type="button"
-            onClick={handleConfirmInspectionWentAhead}
+            onClick={openConfirmInspectionModal}
             disabled={confirmingInspection}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>{confirmingInspection ? 'Sending...' : 'Confirm Inspection Went Ahead'}</span>
           </button>
+          )}
           <button
             type="button"
             onClick={() => setRearrangeOpen(true)}
@@ -921,6 +937,17 @@ export const JobFilePage = () => {
               onSave={handleInlineSave}
             />
             <InlineEditField
+              label="Second Surveyor (Optional)"
+              field="secondarySurveyorId"
+              value={job.secondarySurveyorId ?? ''}
+              options={[
+                { value: '', label: 'None' },
+                ...surveyors.map((s) => ({ value: s.id, label: s.name })),
+              ]}
+              onSave={handleInlineSave}
+              className="mt-2"
+            />
+            <InlineEditField
               label="Inspection Date"
               field="inspectionDate"
               type="date"
@@ -1090,30 +1117,6 @@ export const JobFilePage = () => {
                 </div>
               </div>
 
-              {/* General information */}
-              <div id="jf-general" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">General information</div>
-                <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
-                  <div className="space-y-1.5">
-                    <div className="font-bold text-slate-900 mb-1">Key dates</div>
-                    <div><span className="font-semibold text-slate-900">Created:</span> {new Date(job.createdAt).toLocaleDateString('en-GB')}</div>
-                    <div><span className="font-semibold text-slate-900">Inspection:</span> {job.inspectionDate ? new Date(job.inspectionDate).toLocaleDateString('en-GB') : 'Not booked'} {job.inspectionTime ? `(${job.inspectionTime})` : ''}</div>
-                    <div><span className="font-semibold text-slate-900">Report Due:</span> {job.reportDueDate ? new Date(job.reportDueDate).toLocaleDateString('en-GB') : '—'}</div>
-                    <div><span className="font-semibold text-slate-900">QA Approved:</span> {job.qaApprovedAt ? new Date(job.qaApprovedAt).toLocaleDateString('en-GB') : 'Pending'}</div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="font-bold text-slate-900 mb-1">Lead source</div>
-                    <div><span className="font-semibold text-slate-900">Source:</span> {job.lead?.source || 'DIRECT'}</div>
-                    <div><span className="font-semibold text-slate-900">Lead Ref:</span> <span className="font-mono">{job.lead?.reference || '—'}</span></div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="font-bold text-slate-900 mb-1">Other details</div>
-                    <div><span className="font-semibold text-slate-900">Assigned Surveyor:</span> {job.surveyor?.name || 'Unassigned'}</div>
-                    <div><span className="font-semibold text-slate-900">Client Type:</span> {job.clientType || 'INDIVIDUAL'}</div>
-                  </div>
-                </div>
-              </div>
-
               {/* Property details & Access */}
               <div id="jf-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                 <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
@@ -1160,6 +1163,16 @@ export const JobFilePage = () => {
                 </div>
               </div>
 
+              {/* Concerns with Property */}
+              <div id="jf-concerns-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                  <span className="text-xs font-bold tracking-wide">Concerns with Property</span>
+                </div>
+                <div className="p-4 text-xs text-slate-700 whitespace-pre-line">
+                  {latestTerm?.customerOrderFieldsJson?.clientConcerns || job.specialInstructions || 'No property concerns recorded yet.'}
+                </div>
+              </div>
+
               {/* Booking Notes */}
               <div id="jf-booking-notes" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                 <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
@@ -1171,13 +1184,27 @@ export const JobFilePage = () => {
                 </div>
               </div>
 
-              {/* Concerns with Property */}
-              <div id="jf-concerns-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
-                  <span className="text-xs font-bold tracking-wide">Concerns with Property</span>
-                </div>
-                <div className="p-4 text-xs text-slate-700 whitespace-pre-line">
-                  {latestTerm?.customerOrderFieldsJson?.clientConcerns || job.specialInstructions || 'No property concerns recorded yet.'}
+              {/* General information */}
+              <div id="jf-general" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">General information</div>
+                <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
+                  <div className="space-y-1.5">
+                    <div className="font-bold text-slate-900 mb-1">Key dates</div>
+                    <div><span className="font-semibold text-slate-900">Created:</span> {new Date(job.createdAt).toLocaleDateString('en-GB')}</div>
+                    <div><span className="font-semibold text-slate-900">Inspection:</span> {job.inspectionDate ? new Date(job.inspectionDate).toLocaleDateString('en-GB') : 'Not booked'} {job.inspectionTime ? `(${job.inspectionTime})` : ''}</div>
+                    <div><span className="font-semibold text-slate-900">Report Due:</span> {job.reportDueDate ? new Date(job.reportDueDate).toLocaleDateString('en-GB') : '—'}</div>
+                    <div><span className="font-semibold text-slate-900">QA Approved:</span> {job.qaApprovedAt ? new Date(job.qaApprovedAt).toLocaleDateString('en-GB') : 'Pending'}</div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="font-bold text-slate-900 mb-1">Lead source</div>
+                    <div><span className="font-semibold text-slate-900">Source:</span> {job.lead?.source || 'DIRECT'}</div>
+                    <div><span className="font-semibold text-slate-900">Lead Ref:</span> <span className="font-mono">{job.lead?.reference || '—'}</span></div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="font-bold text-slate-900 mb-1">Other details</div>
+                    <div><span className="font-semibold text-slate-900">Assigned Surveyor:</span> {job.surveyor?.name || 'Unassigned'}</div>
+                    <div><span className="font-semibold text-slate-900">Client Type:</span> {job.clientType || 'INDIVIDUAL'}</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1715,42 +1742,13 @@ export const JobFilePage = () => {
               </div>
 
               {/* Separated Client / Activity Notes & Call Logs */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-200">
-                <div className="space-y-3">
-                  {(() => {
-                    const clientNotes = (activityTimeline || []).filter((ev) => {
-                      const t = String(ev?.type || '').toUpperCase();
-                      const title = String(ev?.title || '').toLowerCase();
-                      return t === 'INTERNAL_NOTE' || t === 'NOTE_ADDED' || title.includes('note');
-                    });
-                    return (
-                      <>
-                        <h4 className="px-3.5 py-2 bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] rounded-r-lg text-[15px] font-black tracking-wide text-[#0B1F4D]">
-                          Client / Private Notes ({clientNotes.length + (job.lead?.notes ? 1 : 0)})
-                        </h4>
-                        {job.lead?.notes && (
-                          <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
-                            <div className="text-xs text-slate-500 font-bold mb-1">Lead Note</div>
-                            <p className="text-sm text-slate-700 whitespace-pre-wrap">{job.lead.notes}</p>
-                          </div>
-                        )}
-                        {clientNotes.length === 0 && !job.lead?.notes ? (
-                          <p className="text-sm text-slate-400">No client/private notes yet.</p>
-                        ) : (
-                          clientNotes.map((ev) => (
-                            <div key={ev.id} className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
-                              <div className="text-xs text-slate-400 flex items-center justify-between gap-2 mb-1">
-                                <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
-                                <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
-                              </div>
-                              <p className="text-sm text-slate-700 whitespace-pre-wrap">{ev.summary || ev.description || ev.content || ''}</p>
-                            </div>
-                          ))
-                        )}
-                      </>
-                    );
-                  })()}
-                </div>
+              <div className="space-y-4 pt-4 border-t border-slate-200">
+                {job.lead?.notes && (
+                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
+                    <div className="text-xs text-slate-500 font-bold mb-1">Lead Enquiry Note</div>
+                    <p className="text-sm text-slate-700 whitespace-pre-wrap">{job.lead.notes}</p>
+                  </div>
+                )}
 
                 <div className="space-y-3">
                   <h4 className="px-3.5 py-2 bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] rounded-r-lg text-[15px] font-black tracking-wide text-[#0B1F4D]">
@@ -2024,42 +2022,13 @@ export const JobFilePage = () => {
               </div>
 
               {/* Separated Client / Activity Notes & Call Logs */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-200">
-                <div className="space-y-3">
-                  {(() => {
-                    const clientNotes = (activityTimeline || []).filter((ev) => {
-                      const t = String(ev?.type || '').toUpperCase();
-                      const title = String(ev?.title || '').toLowerCase();
-                      return t === 'INTERNAL_NOTE' || t === 'NOTE_ADDED' || title.includes('note');
-                    });
-                    return (
-                      <>
-                        <h4 className="px-3.5 py-2 bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] rounded-r-lg text-[15px] font-black tracking-wide text-[#0B1F4D]">
-                          Client / Private Notes ({clientNotes.length + (job.lead?.notes ? 1 : 0)})
-                        </h4>
-                        {job.lead?.notes && (
-                          <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
-                            <div className="text-xs text-slate-500 font-bold mb-1">Lead Note</div>
-                            <p className="text-sm text-slate-700 whitespace-pre-wrap">{job.lead.notes}</p>
-                          </div>
-                        )}
-                        {clientNotes.length === 0 && !job.lead?.notes ? (
-                          <p className="text-sm text-slate-400">No client/private notes yet.</p>
-                        ) : (
-                          clientNotes.map((ev) => (
-                            <div key={ev.id} className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
-                              <div className="text-xs text-slate-400 flex items-center justify-between gap-2 mb-1">
-                                <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
-                                <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
-                              </div>
-                              <p className="text-sm text-slate-700 whitespace-pre-wrap">{ev.summary || ev.description || ev.content || ''}</p>
-                            </div>
-                          ))
-                        )}
-                      </>
-                    );
-                  })()}
-                </div>
+              <div className="space-y-4 pt-4 border-t border-slate-200">
+                {job.lead?.notes && (
+                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
+                    <div className="text-xs text-slate-500 font-bold mb-1">Lead Enquiry Note</div>
+                    <p className="text-sm text-slate-700 whitespace-pre-wrap">{job.lead.notes}</p>
+                  </div>
+                )}
 
                 <div className="space-y-3">
                   <h4 className="px-3.5 py-2 bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] rounded-r-lg text-[15px] font-black tracking-wide text-[#0B1F4D]">
@@ -2346,6 +2315,53 @@ export const JobFilePage = () => {
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
               placeholder="Enter reason for cancelling this job..."
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
+            />
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={wentAheadDueModalOpen}
+        onClose={() => !confirmingInspection && setWentAheadDueModalOpen(false)}
+        title="Add Report Due Date"
+        subtitle="Enter the report due date before sending confirmation to the client."
+        maxWidth="max-w-md"
+        footer={
+          <div className="flex justify-end gap-2 w-full">
+            <button
+              type="button"
+              disabled={confirmingInspection}
+              onClick={() => setWentAheadDueModalOpen(false)}
+              className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={confirmingInspection || !wentAheadDueDate}
+              onClick={handleConfirmInspectionWentAhead}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold text-white cursor-pointer"
+            >
+              {confirmingInspection ? 'Sending...' : 'Confirm & Send Email'}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <p className="text-slate-600">
+            The client will receive an email confirming the inspection went ahead and that the report is due on{' '}
+            <strong>
+              {wentAheadDueDate ? new Date(`${wentAheadDueDate}T00:00:00`).toLocaleDateString('en-GB') : 'DD/MM/YYYY'}
+            </strong>.
+          </p>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Report Due Date *</label>
+            <input
+              type="date"
+              required
+              value={wentAheadDueDate}
+              onChange={(e) => setWentAheadDueDate(e.target.value)}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
             />
           </div>

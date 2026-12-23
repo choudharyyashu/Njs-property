@@ -58,6 +58,76 @@ import {
 
 const clientFileCache = new Map();
 
+const InternalNoteForm = React.memo(({ isSaving, onCancel, onSubmit }) => {
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!body.trim() || isSaving) return;
+    const ok = await onSubmit({ title: title.trim(), body: body.trim() });
+    if (ok) {
+      setTitle('');
+      setBody('');
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="p-5 bg-amber-50/60 rounded-2xl border-2 border-amber-200 shadow-sm space-y-3 animate-in fade-in slide-in-from-top-3 duration-200"
+    >
+      <div className="flex items-center justify-between pb-2 border-b border-amber-200/70">
+        <span className="text-xs font-bold text-amber-950 uppercase tracking-wider flex items-center gap-2">
+          <FileText className="w-4 h-4 text-amber-700" />
+          Add Internal Note (Private — Hidden From Customer)
+        </span>
+      </div>
+      <div>
+        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+          Note Title (optional)
+        </label>
+        <input
+          type="text"
+          placeholder="e.g. Access update / Vendor key info / Internal reminder"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="w-full px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+        />
+      </div>
+      <div>
+        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+          Internal Note *
+        </label>
+        <textarea
+          rows="3"
+          required
+          placeholder="Write a private staff note (appears on Activity Timeline, never visible to customer)..."
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          className="w-full p-3 bg-white border border-amber-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+        />
+      </div>
+      <div className="flex justify-end gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={isSaving || !body.trim()}
+          className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+        >
+          {isSaving ? 'Saving...' : 'Save Private Note'}
+        </button>
+      </div>
+    </form>
+  );
+});
+
 export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, contactId = null, initialTab = 'overview', asPage = false }) => {
   const navigate = useNavigate();
   const { addToast } = useToast();
@@ -72,7 +142,6 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [activeTab, setActiveTab] = useState(initialTab); // 'overview', 'calls', 'complaints', 'quotes', 'documents'
   const [isAddingCall, setIsAddingCall] = useState(false);
   const [isAddingNote, setIsAddingNote] = useState(false);
-  const [noteForm, setNoteForm] = useState({ title: '', body: '' });
   const [isSavingNote, setIsSavingNote] = useState(false);
   const [isAddingComplaint, setIsAddingComplaint] = useState(false);
   const [resolvingComplaintId, setResolvingComplaintId] = useState(null);
@@ -86,6 +155,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [cancelJobTarget, setCancelJobTarget] = useState(null);
   const [cancelJobReason, setCancelJobReason] = useState('');
   const [isCancellingJob, setIsCancellingJob] = useState(false);
+  const [cancelLeadTarget, setCancelLeadTarget] = useState(null);
+  const [cancelLeadReason, setCancelLeadReason] = useState('');
+  const [isCancellingLead, setIsCancellingLead] = useState(false);
+  const [wentAheadDueModal, setWentAheadDueModal] = useState(null);
   const [clientFile, setClientFile] = useState(null);
   const [isLoadingFile, setIsLoadingFile] = useState(false);
   const [clientActionModal, setClientActionModal] = useState(null); // null | 'archive' | 'delete'
@@ -467,33 +540,49 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
     });
   };
 
-  const handleCreateNote = async (e) => {
-    e.preventDefault();
-    if (!noteForm.body.trim() || isSavingNote) return;
+  const handleCreateNote = async ({ title, body }) => {
+    if (!body || isSavingNote) return false;
     setIsSavingNote(true);
     try {
-      await adminCrmAndLeadsApi.addClientNote({
+      const res = await adminCrmAndLeadsApi.addClientNote({
         leadId: primaryLeadId,
         jobId: primaryJobId,
-        title: noteForm.title.trim() || undefined,
-        note: noteForm.body.trim(),
+        title: title || undefined,
+        note: body,
       });
+      const createdActivity = res?.data?.activity || res?.activity || {
+        id: `temp-${Date.now()}`,
+        type: 'INTERNAL_NOTE',
+        title: title || 'Internal Staff Note (Private)',
+        summary: body,
+        metadata: { private: true, fullNote: body },
+        createdAt: new Date().toISOString(),
+      };
+      setClientFile((prev) =>
+        prev
+          ? {
+              ...prev,
+              activityTimeline: [createdActivity, ...(prev.activityTimeline || [])],
+            }
+          : prev
+      );
       clientFileCache.clear();
-      await fetchClientFile(true);
-      triggerLiveRefresh();
-      setNoteForm({ title: '', body: '' });
       setIsAddingNote(false);
       addToast({
         type: 'success',
         title: 'Private Note Added',
         message: `Internal note saved to ${client.name}'s activity timeline (hidden from customer).`,
       });
+      fetchClientFile(true).catch(() => {});
+      triggerLiveRefresh();
+      return true;
     } catch (err) {
       addToast({
         type: 'error',
         title: 'Could Not Save Note',
         message: err?.response?.data?.message || err?.message || 'Failed to save internal note.',
       });
+      return false;
     } finally {
       setIsSavingNote(false);
     }
@@ -896,35 +985,23 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                 <span>Upload Report &amp; Send PDF</span>
                               </button>
+                              {!primaryJob.cancelled && (
                               <button
                                 type="button"
                                 disabled={quickActionBusy === 'wentAhead'}
-                                onClick={async () => {
+                                onClick={() => {
                                   setTopQuickActionsOpen(false);
-                                  setQuickActionBusy('wentAhead');
-                                  try {
-                                    await adminSurveyJobsApi.confirmInspectionWentAhead(primaryJob.id);
-                                    addToast({
-                                      type: 'success',
-                                      title: 'Inspection Confirmed',
-                                      message: `Inspection went ahead confirmed for ${topJobRef}.`,
-                                    });
-                                    triggerLiveRefresh();
-                                  } catch (err) {
-                                    addToast({
-                                      type: 'error',
-                                      title: 'Action Failed',
-                                      message: err?.message || 'Could not confirm inspection went ahead.',
-                                    });
-                                  } finally {
-                                    setQuickActionBusy('');
-                                  }
+                                  const defaultDue = primaryJob.reportDueDate
+                                    ? new Date(primaryJob.reportDueDate).toISOString().slice(0, 10)
+                                    : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+                                  setWentAheadDueModal({ job: primaryJob, refLabel: topJobRef, date: defaultDue });
                                 }}
                                 className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 transition-colors cursor-pointer text-left disabled:opacity-50"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                 <span>Confirm Inspection Went Ahead</span>
                               </button>
+                              )}
                               <div className="my-1 border-t border-slate-100" />
                               <button
                                 type="button"
@@ -1003,6 +1080,20 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                       </div>
                     );
                   })()}
+                  {!apiJobs[0] && primaryLead?.id && String(primaryLead.status || '').toUpperCase() !== 'LOST' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCancelLeadReason('');
+                        setCancelLeadTarget(primaryLead);
+                      }}
+                      title="Cancel Service / Mark Lead Cancelled"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-300/40 text-amber-100 text-[11px] font-bold transition-all cursor-pointer"
+                    >
+                      <Ban className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Cancel</span>
+                    </button>
+                  )}
                   {lead?.isHistorical || clientFile?.leads?.some((l) => l.isHistorical) ? (
                     <button
                       type="button"
@@ -1299,58 +1390,11 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
                 {/* Form to add a simple private internal note */}
                 {isAddingNote && (
-                  <form
+                  <InternalNoteForm
+                    isSaving={isSavingNote}
+                    onCancel={() => setIsAddingNote(false)}
                     onSubmit={handleCreateNote}
-                    className="p-5 bg-amber-50/60 rounded-2xl border-2 border-amber-200 shadow-sm space-y-3 animate-in fade-in slide-in-from-top-3 duration-200"
-                  >
-                    <div className="flex items-center justify-between pb-2 border-b border-amber-200/70">
-                      <span className="text-xs font-bold text-amber-950 uppercase tracking-wider flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-amber-700" />
-                        Add Internal Note (Private — Hidden From Customer)
-                      </span>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Note Title (optional)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Access update / Vendor key info / Internal reminder"
-                        value={noteForm.title}
-                        onChange={(e) => setNoteForm((p) => ({ ...p, title: e.target.value }))}
-                        className="w-full px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Internal Note *
-                      </label>
-                      <textarea
-                        rows="3"
-                        required
-                        placeholder="Write a private staff note (appears on Activity Timeline, never visible to customer)..."
-                        value={noteForm.body}
-                        onChange={(e) => setNoteForm((p) => ({ ...p, body: e.target.value }))}
-                        className="w-full p-3 bg-white border border-amber-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                      />
-                    </div>
-                    <div className="flex justify-end gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setIsAddingNote(false)}
-                        className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={isSavingNote || !noteForm.body.trim()}
-                        className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer disabled:opacity-50"
-                      >
-                        {isSavingNote ? 'Saving...' : 'Save Private Note'}
-                      </button>
-                    </div>
-                  </form>
+                  />
                 )}
 
                 {/* Form to log new call note */}
@@ -2375,49 +2419,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     </div>
                   </div>
 
-                  {/* Row 3: General information (3 columns) */}
-                  <div id="sb-general" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                    <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">
-                      General information
-                    </div>
-                    <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
-                      <div className="space-y-1.5">
-                        <div className="font-bold text-slate-900 mb-1.5">Key dates</div>
-                        <div><span className="font-semibold text-slate-900">Enquiry / Created:</span> {fmtDate(primaryLead?.createdAt || primaryJob?.createdAt)}</div>
-                        <div><span className="font-semibold text-slate-900">Quote sent:</span> {fmtDate(latestQuote?.sentAt || latestQuote?.createdAt)}</div>
-                        <div><span className="font-semibold text-slate-900">Appointment date:</span> {fmtDate(primaryJob?.inspectionDate)}</div>
-                        <div><span className="font-semibold text-slate-900">Report due date:</span> {fmtDate(primaryJob?.reportDueDate)}</div>
-                        <div><span className="font-semibold text-slate-900">Completed on:</span> {fmtDate(primaryJob?.completedAt || primaryJob?.qaApprovedAt)}</div>
-                      </div>
-                      <div className="space-y-1.5">
-                        <div className="font-bold text-slate-900 mb-1.5">Lead source</div>
-                        <div><span className="font-semibold text-slate-900">Source:</span> {primaryLead?.source || 'Direct'}</div>
-                        <div><span className="font-semibold text-slate-900">Lead Ref:</span> <span className="font-mono">{primaryLead?.reference || lead?.id || '—'}</span></div>
-                        <div><span className="font-semibold text-slate-900">Billing contact:</span> {client.name || 'Customer'}</div>
-                      </div>
-                      <div className="space-y-1.5">
-                        <div className="font-bold text-slate-900 mb-1.5">Other details</div>
-                        <div><span className="font-semibold text-slate-900">Assigned surveyor:</span> {primaryJob?.surveyor?.name || primaryJob?.surveyorName || 'Unassigned'}</div>
-                        <div><span className="font-semibold text-slate-900">Associated company:</span> {client.clientCompanyName || '—'}</div>
-                        <div className="pt-1">
-                          <span className="font-semibold text-slate-900 block mb-1">Associated Job:</span>
-                          {primaryJob ? (
-                            <button
-                              type="button"
-                              onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
-                              className="px-2.5 py-1 rounded bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-[11px] cursor-pointer"
-                            >
-                              Click to view ({primaryJob.reference || `JOB-${primaryJob.id}`})
-                            </button>
-                          ) : (
-                            <span>—</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Row 4: Property details + Estate Agent / Access */}
+                  {/* Row 3: Property details + Estate Agent / Access */}
                   <div id="sb-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                     <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
                       <span className="text-xs font-bold tracking-wide">Property details</span>
@@ -2501,6 +2503,22 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     </div>
                   </div>
 
+                  {/* Row 4: Concerns with Property (from Client Terms / Job) */}
+                  {(() => {
+                    const primaryJob = apiJobs[0];
+                    const termConcerns = primaryJob?.terms?.find((t) => t?.customerOrderFieldsJson?.clientConcerns)?.customerOrderFieldsJson?.clientConcerns;
+                    const jobConcerns = primaryJob?.specialInstructions;
+                    const concernsText = termConcerns || jobConcerns || 'No property concerns recorded yet.';
+                    return (
+                      <div id="sb-concerns-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                        <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
+                          <span className="text-xs font-bold tracking-wide">Concerns with Property</span>
+                        </div>
+                        <div className="p-4 text-xs text-slate-700 whitespace-pre-line">{concernsText}</div>
+                      </div>
+                    );
+                  })()}
+
                   {/* Row 5: Booking Notes */}
                   <div id="sb-booking-notes" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                     <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
@@ -2516,21 +2534,47 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     <div className="p-4 text-xs text-slate-700">{latestNoteText}</div>
                   </div>
 
-                  {/* Row 5b: Concerns with Property (from Client Terms / Job) */}
-                  {(() => {
-                    const primaryJob = apiJobs[0];
-                    const termConcerns = primaryJob?.terms?.find((t) => t?.customerOrderFieldsJson?.clientConcerns)?.customerOrderFieldsJson?.clientConcerns;
-                    const jobConcerns = primaryJob?.specialInstructions;
-                    const concernsText = termConcerns || jobConcerns || 'No property concerns recorded yet.';
-                    return (
-                      <div id="sb-concerns-property" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                        <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 flex items-center justify-between">
-                          <span className="text-xs font-bold tracking-wide">Concerns with Property</span>
-                        </div>
-                        <div className="p-4 text-xs text-slate-700 whitespace-pre-line">{concernsText}</div>
+                  {/* Row 6: General information (3 columns) */}
+                  <div id="sb-general" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[#0B1F4D] px-4 py-2.5 text-xs font-bold tracking-wide">
+                      General information
+                    </div>
+                    <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
+                      <div className="space-y-1.5">
+                        <div className="font-bold text-slate-900 mb-1.5">Key dates</div>
+                        <div><span className="font-semibold text-slate-900">Enquiry / Created:</span> {fmtDate(primaryLead?.createdAt || primaryJob?.createdAt)}</div>
+                        <div><span className="font-semibold text-slate-900">Quote sent:</span> {fmtDate(latestQuote?.sentAt || latestQuote?.createdAt)}</div>
+                        <div><span className="font-semibold text-slate-900">Appointment date:</span> {fmtDate(primaryJob?.inspectionDate)}</div>
+                        <div><span className="font-semibold text-slate-900">Report due date:</span> {fmtDate(primaryJob?.reportDueDate)}</div>
+                        <div><span className="font-semibold text-slate-900">Completed on:</span> {fmtDate(primaryJob?.completedAt || primaryJob?.qaApprovedAt)}</div>
                       </div>
-                    );
-                  })()}
+                      <div className="space-y-1.5">
+                        <div className="font-bold text-slate-900 mb-1.5">Lead source</div>
+                        <div><span className="font-semibold text-slate-900">Source:</span> {primaryLead?.source || 'Direct'}</div>
+                        <div><span className="font-semibold text-slate-900">Lead Ref:</span> <span className="font-mono">{primaryLead?.reference || lead?.id || '—'}</span></div>
+                        <div><span className="font-semibold text-slate-900">Billing contact:</span> {client.name || 'Customer'}</div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <div className="font-bold text-slate-900 mb-1.5">Other details</div>
+                        <div><span className="font-semibold text-slate-900">Assigned surveyor:</span> {primaryJob?.surveyor?.name || primaryJob?.surveyorName || 'Unassigned'}</div>
+                        <div><span className="font-semibold text-slate-900">Associated company:</span> {client.clientCompanyName || '—'}</div>
+                        <div className="pt-1">
+                          <span className="font-semibold text-slate-900 block mb-1">Associated Job:</span>
+                          {primaryJob ? (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/admin/jobs/${primaryJob.id}`)}
+                              className="px-2.5 py-1 rounded bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-[11px] cursor-pointer"
+                            >
+                              Click to view ({primaryJob.reference || `JOB-${primaryJob.id}`})
+                            </button>
+                          ) : (
+                            <span>—</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
 
                   {/* Direct Job Operations & Quick Actions (Visible directly on Client Profile) */}
                   {apiJobs[0] && (() => {
@@ -2677,34 +2721,22 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             <span>Upload Report &amp; Send PDF</span>
                           </button>
 
+                          {!primaryJob.cancelled && (
                           <button
                             type="button"
                             disabled={quickActionBusy === 'wentAhead'}
-                            onClick={async () => {
-                              setQuickActionBusy('wentAhead');
-                              try {
-                                await adminSurveyJobsApi.confirmInspectionWentAhead(primaryJob.id);
-                                addToast({
-                                  type: 'success',
-                                  title: 'Inspection Confirmed',
-                                  message: `Inspection went ahead confirmed for ${jobRefLabel}.`,
-                                });
-                                triggerLiveRefresh();
-                              } catch (err) {
-                                addToast({
-                                  type: 'error',
-                                  title: 'Action Failed',
-                                  message: err?.message || 'Could not confirm inspection went ahead.',
-                                });
-                              } finally {
-                                setQuickActionBusy('');
-                              }
+                            onClick={() => {
+                              const defaultDue = primaryJob.reportDueDate
+                                ? new Date(primaryJob.reportDueDate).toISOString().slice(0, 10)
+                                : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+                              setWentAheadDueModal({ job: primaryJob, refLabel: jobRefLabel, date: defaultDue });
                             }}
                             className="flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer text-left disabled:opacity-50"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                             <span>Confirm Inspection Went Ahead</span>
                           </button>
+                          )}
 
                           <button
                             type="button"
@@ -4153,6 +4185,172 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold cursor-pointer"
                 >
                   {isCancellingJob ? 'Cancelling...' : 'Confirm Cancel Job'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {wentAheadDueModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h4 className="text-base font-extrabold text-[#0B1F4D]">Add Report Due Date</h4>
+              <button
+                type="button"
+                disabled={quickActionBusy === 'wentAhead'}
+                onClick={() => setWentAheadDueModal(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!wentAheadDueModal?.date) return;
+                setQuickActionBusy('wentAhead');
+                try {
+                  await adminSurveyJobsApi.confirmInspectionWentAhead(wentAheadDueModal.job.id, {
+                    reportDueDate: wentAheadDueModal.date,
+                  });
+                  addToast({
+                    type: 'success',
+                    title: 'Inspection Confirmed',
+                    message: `Inspection went ahead confirmed for ${wentAheadDueModal.refLabel} with report due date.`,
+                  });
+                  setWentAheadDueModal(null);
+                  clientFileCache.clear();
+                  await fetchClientFile(true);
+                  triggerLiveRefresh();
+                } catch (err) {
+                  addToast({
+                    type: 'error',
+                    title: 'Action Failed',
+                    message: err?.message || 'Could not confirm inspection went ahead.',
+                  });
+                } finally {
+                  setQuickActionBusy('');
+                }
+              }}
+              className="space-y-3 text-xs"
+            >
+              <p className="text-slate-600">
+                The client will receive an email confirming the inspection went ahead and that the report is due on{' '}
+                <strong>
+                  {wentAheadDueModal.date
+                    ? new Date(`${wentAheadDueModal.date}T00:00:00`).toLocaleDateString('en-GB')
+                    : 'DD/MM/YYYY'}
+                </strong>.
+              </p>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Report Due Date *</label>
+                <input
+                  type="date"
+                  required
+                  value={wentAheadDueModal.date}
+                  onChange={(e) => setWentAheadDueModal((p) => (p ? { ...p, date: e.target.value } : p))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={quickActionBusy === 'wentAhead'}
+                  onClick={() => setWentAheadDueModal(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={quickActionBusy === 'wentAhead' || !wentAheadDueModal.date}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+                >
+                  {quickActionBusy === 'wentAhead' ? 'Sending...' : 'Confirm & Send Email'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {cancelLeadTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h4 className="text-base font-extrabold text-[#0B1F4D]">Cancel Service / Enquiry</h4>
+              <button
+                type="button"
+                disabled={isCancellingLead}
+                onClick={() => setCancelLeadTarget(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!cancelLeadReason.trim()) return;
+                setIsCancellingLead(true);
+                try {
+                  await adminCrmAndLeadsApi.updateStatus(cancelLeadTarget.id, 'LOST');
+                  await adminCrmAndLeadsApi.addClientNote({
+                    leadId: cancelLeadTarget.id,
+                    title: 'Service Cancelled',
+                    note: `Cancelled at Lead/Quote stage. Reason: ${cancelLeadReason.trim()}`,
+                  }).catch(() => {});
+                  addToast({
+                    type: 'success',
+                    title: 'Service Cancelled',
+                    message: `${client.name}'s enquiry/quote has been cancelled.`,
+                  });
+                  setCancelLeadTarget(null);
+                  clientFileCache.clear();
+                  await fetchClientFile(true);
+                  triggerLiveRefresh();
+                } catch (err) {
+                  addToast({
+                    type: 'error',
+                    title: 'Cancel Failed',
+                    message: err?.response?.data?.message || err?.message || 'Could not cancel service.',
+                  });
+                } finally {
+                  setIsCancellingLead(false);
+                }
+              }}
+              className="space-y-3 text-xs"
+            >
+              <p className="text-slate-600">
+                Cancelling <strong>{cancelLeadTarget.reference || client.name}</strong> will mark this enquiry/quote as cancelled (Lost) and log the reason.
+              </p>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Cancellation Reason *</label>
+                <textarea
+                  rows={3}
+                  required
+                  value={cancelLeadReason}
+                  onChange={(e) => setCancelLeadReason(e.target.value)}
+                  placeholder="Enter reason for cancelling..."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={isCancellingLead}
+                  onClick={() => setCancelLeadTarget(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold cursor-pointer"
+                >
+                  Keep Active
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCancellingLead || !cancelLeadReason.trim()}
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+                >
+                  {isCancellingLead ? 'Cancelling...' : 'Confirm Cancel'}
                 </button>
               </div>
             </form>

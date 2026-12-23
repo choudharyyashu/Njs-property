@@ -1610,9 +1610,21 @@ export const sendInspectionWentAheadEmail = async ({
   propertyAddress,
   surveyType,
   surveyorName,
+  reportDueDate = null,
   jobId = null,
 }) => {
   const formattedClientName = capitalizeName(clientName);
+  const formattedDueDate = reportDueDate
+    ? new Date(reportDueDate).toLocaleDateString('en-GB', {
+        timeZone: 'Europe/London',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
+    : null;
+  const dueLine = formattedDueDate
+    ? `The inspection went ahead and your report is due on ${formattedDueDate}.`
+    : 'The inspection went ahead and the report will be with you within 4-5 working days.';
   const subject = `Inspection Confirmed: ${propertyAddress || jobRef} — NJS Property Group`;
   const frontendBase = getFrontendBaseUrl();
   const trackUrl = `${frontendBase}/customer/track-my-survey`;
@@ -1623,7 +1635,7 @@ export const sendInspectionWentAheadEmail = async ({
       <div style="padding: 28px; color: #1e293b; font-size: 14px; line-height: 1.6;">
         <h2 style="color: #0B1F4D; font-size: 18px; margin-top: 0;">Inspection Went Ahead</h2>
         <p>Dear ${escapeHtml(formattedClientName)},</p>
-        <p><strong>The inspection went ahead and the report will be with you within 4-5 working days.</strong></p>
+        <p><strong>${escapeHtml(dueLine)}</strong></p>
         <p>Property: <strong>${escapeHtml(propertyAddress || 'your property')}</strong> (${escapeHtml(jobRef || '')})<br/>
         Survey Type: ${escapeHtml(surveyType || 'RICS Property Survey')}</p>
         <div style="text-align: center; margin: 24px 0;">

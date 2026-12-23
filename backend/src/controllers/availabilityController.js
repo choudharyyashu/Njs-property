@@ -8,6 +8,9 @@ import {
   getEligibleSurveyors,
   getSchedulingSettings,
   postcodeMatchesCoverage,
+  getSpecificDateAvailabilities,
+  saveSpecificDateAvailabilities,
+  getSecondarySurveyorsMap,
 } from '../services/availabilityService.js';
 import { formatLondonDate, formatLondonTime, londonLocalToUtc, addLondonDays } from '../utils/londonTime.js';
 import { clearHistoryCache } from '../services/dashboardHistoryService.js';
@@ -38,7 +41,11 @@ export const getSlots = async (req, res, next) => {
       throw ApiError.badRequest('postcode query parameter is required');
     }
 
-    const slots = await getAvailableSlots({ postcode, service, from, to });
+    const rawSlots = await getAvailableSlots({ postcode, service, from, to });
+    const slots =
+      req.user?.role === 'CUSTOMER'
+        ? rawSlots.map((s) => ({ ...s, surveyorName: 'RICS Surveyor' }))
+        : rawSlots;
     return ApiResponse.success(res, { slots, total: slots.length, timezone: 'Europe/London' });
   } catch (error) {
     next(error);
@@ -80,6 +87,7 @@ export const postBookSlot = async (req, res, next) => {
       start: d.start,
       end: d.end,
       createdById: req.user.id,
+      requireVerified: req.user.role !== 'ADMIN',
       accessDetails: {
         estateAgentName: d.estateAgentName,
         estateAgentPhone: d.estateAgentPhone,
@@ -96,7 +104,7 @@ export const postBookSlot = async (req, res, next) => {
         appointment: result.appointment,
         jobReference: result.job.reference,
         stage: result.job.stage,
-        surveyorName: result.surveyor.name,
+        surveyorName: req.user?.role === 'CUSTOMER' ? 'RICS Surveyor' : result.surveyor.name,
       },
       'Appointment booked successfully'
     );
@@ -125,7 +133,7 @@ export const getAdminDiary = async (req, res, next) => {
       ...(filterService ? { job: { serviceType: filterService } } : {}),
     };
 
-    const [surveyors, appointments, scheduledJobsWithoutAppt, timeOffs, availabilities, unscheduledJobs, approvalSetting] = await Promise.all([
+    const [surveyors, appointments, scheduledJobsWithoutAppt, timeOffs, availabilities, specificAvails, unscheduledJobs, approvalSetting, secondaryMap] = await Promise.all([
       prisma.user.findMany({
         where: { role: 'SURVEYOR', status: 'ACTIVE' },
         select: { id: true, name: true, email: true, surveyorProfile: true },
@@ -190,6 +198,7 @@ export const getAdminDiary = async (req, res, next) => {
         },
         orderBy: [{ weekday: 'asc' }, { startTime: 'asc' }],
       }),
+      getSpecificDateAvailabilities(),
       prisma.job.findMany({
         where: {
           cancelled: false,
@@ -214,6 +223,7 @@ export const getAdminDiary = async (req, res, next) => {
         take: 200,
       }),
       prisma.systemSetting.findUnique({ where: { key: 'time_off_requires_approval' } }).catch(() => null),
+      getSecondarySurveyorsMap(),
     ]);
 
     const virtualAppointments = scheduledJobsWithoutAppt.map((j) => {
@@ -251,9 +261,18 @@ export const getAdminDiary = async (req, res, next) => {
       };
     });
 
-    const allAppointments = [...appointments, ...virtualAppointments].sort(
-      (a, b) => new Date(a.start) - new Date(b.start)
-    );
+    const surveyorById = new Map(surveyors.map((s) => [s.id, s]));
+    const allAppointments = [...appointments, ...virtualAppointments]
+      .map((appt) => {
+        const secId = secondaryMap[String(appt.jobId)] || null;
+        const secSurv = secId ? surveyorById.get(Number(secId)) : null;
+        return {
+          ...appt,
+          secondarySurveyorId: secId ? Number(secId) : null,
+          secondarySurveyor: secSurv ? { id: secSurv.id, name: secSurv.name } : null,
+        };
+      })
+      .sort((a, b) => new Date(a.start) - new Date(b.start));
 
     // Detect any overlapping appointments or time-off conflicts in the visible range
     const conflictSet = new Set();
@@ -282,6 +301,10 @@ export const getAdminDiary = async (req, res, next) => {
       ])
     ).sort();
 
+    const filteredSpecificAvails = specificAvails.filter(
+      (a) => a && a.active !== false && (!filterSurveyorId || Number(a.surveyorId) === filterSurveyorId)
+    );
+
     return ApiResponse.success(res, {
       from,
       to,
@@ -289,7 +312,7 @@ export const getAdminDiary = async (req, res, next) => {
       surveyors,
       appointments: allAppointments,
       timeOffs,
-      availabilities,
+      availabilities: [...availabilities, ...filteredSpecificAvails],
       unscheduledJobs,
       conflictIds: Array.from(conflictSet),
       services,
@@ -417,12 +440,14 @@ export const getMyScheduleConfig = async (req, res, next) => {
       ? parseInt(req.query.surveyorId, 10)
       : req.user.id;
 
-    const [availabilities, timeOffs] = await Promise.all([
+    const [availabilities, specificAvails, timeOffs] = await Promise.all([
       prisma.availability.findMany({ where: { surveyorId }, orderBy: [{ weekday: 'asc' }, { startTime: 'asc' }] }),
+      getSpecificDateAvailabilities(),
       prisma.timeOff.findMany({ where: { surveyorId }, orderBy: { from: 'asc' } }),
     ]);
 
-    return ApiResponse.success(res, { availabilities, timeOffs });
+    const surveyorSpecific = specificAvails.filter((a) => Number(a.surveyorId) === Number(surveyorId));
+    return ApiResponse.success(res, { availabilities: [...availabilities, ...surveyorSpecific], timeOffs });
   } catch (error) {
     next(error);
   }
@@ -433,7 +458,24 @@ export const addAvailabilityWindow = async (req, res, next) => {
     const surveyorId = req.user.role === 'ADMIN' && req.body.surveyorId
       ? parseInt(req.body.surveyorId, 10)
       : req.user.id;
-    const { weekday, startTime, endTime } = req.body || {};
+    const { weekday, specificDate, startTime, endTime } = req.body || {};
+
+    if (specificDate) {
+      const cleanDate = String(specificDate).slice(0, 10);
+      const list = await getSpecificDateAvailabilities();
+      const availability = {
+        id: `sd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        surveyorId,
+        specificDate: cleanDate,
+        weekday: null,
+        startTime: String(startTime),
+        endTime: String(endTime),
+        active: true,
+      };
+      list.push(availability);
+      await saveSpecificDateAvailabilities(list);
+      return ApiResponse.created(res, { availability }, 'Specific date availability added');
+    }
 
     const availability = await prisma.availability.create({
       data: {
@@ -452,7 +494,19 @@ export const addAvailabilityWindow = async (req, res, next) => {
 
 export const deleteAvailabilityWindow = async (req, res, next) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const rawId = String(req.params.id || '');
+    if (rawId.startsWith('sd-')) {
+      const list = await getSpecificDateAvailabilities();
+      const existing = list.find((item) => item.id === rawId);
+      if (!existing) throw ApiError.notFound('Availability window not found');
+      if (req.user.role !== 'ADMIN' && Number(existing.surveyorId) !== req.user.id) {
+        throw ApiError.forbidden('Not authorized');
+      }
+      await saveSpecificDateAvailabilities(list.filter((item) => item.id !== rawId));
+      return ApiResponse.success(res, { id: rawId }, 'Availability window deleted');
+    }
+
+    const id = parseInt(rawId, 10);
     const existing = await prisma.availability.findUnique({ where: { id } });
     if (!existing) throw ApiError.notFound('Availability window not found');
     if (req.user.role !== 'ADMIN' && existing.surveyorId !== req.user.id) {
@@ -467,13 +521,32 @@ export const deleteAvailabilityWindow = async (req, res, next) => {
 
 export const updateAvailabilityWindow = async (req, res, next) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const rawId = String(req.params.id || '');
+    const { weekday, specificDate, startTime, endTime } = req.body || {};
+
+    if (rawId.startsWith('sd-')) {
+      const list = await getSpecificDateAvailabilities();
+      const idx = list.findIndex((item) => item.id === rawId);
+      if (idx === -1) throw ApiError.notFound('Availability window not found');
+      if (req.user.role !== 'ADMIN' && Number(list[idx].surveyorId) !== req.user.id) {
+        throw ApiError.forbidden('Not authorized');
+      }
+      list[idx] = {
+        ...list[idx],
+        ...(specificDate !== undefined ? { specificDate: String(specificDate).slice(0, 10) } : {}),
+        ...(startTime !== undefined ? { startTime: String(startTime) } : {}),
+        ...(endTime !== undefined ? { endTime: String(endTime) } : {}),
+      };
+      await saveSpecificDateAvailabilities(list);
+      return ApiResponse.success(res, { availability: list[idx] }, 'Availability window updated');
+    }
+
+    const id = parseInt(rawId, 10);
     const existing = await prisma.availability.findUnique({ where: { id } });
     if (!existing) throw ApiError.notFound('Availability window not found');
     if (req.user.role !== 'ADMIN' && existing.surveyorId !== req.user.id) {
       throw ApiError.forbidden('Not authorized');
     }
-    const { weekday, startTime, endTime } = req.body || {};
     const data = {};
     if (weekday !== undefined) data.weekday = parseInt(weekday, 10);
     if (startTime !== undefined) data.startTime = String(startTime);

@@ -1140,17 +1140,39 @@ export const confirmInspectionWentAhead = async (req, res, next) => {
     });
     if (!job) throw ApiError.notFound('Survey job not found');
 
+    if (job.cancelled) {
+      throw ApiError.badRequest('Cannot confirm inspection went ahead for a cancelled job.');
+    }
+
     const blockedPreQuoteStages = ['ENQUIRY', 'QUOTE_ISSUED', 'CANCELLED', 'ARCHIVED'];
     if (blockedPreQuoteStages.includes(job.stage)) {
       throw ApiError.badRequest('Cannot confirm inspection went ahead before the client has accepted the quote.');
     }
 
     const preInspectionStages = ['QUOTE_ACCEPTED', 'TERMS_SIGNED', 'PAID', 'BOOKED'];
-    let updatedJob = job;
+    const { reportDueDate } = req.body || {};
+    let parsedDueDate = job.reportDueDate || null;
+    if (reportDueDate) {
+      const dt = new Date(reportDueDate);
+      if (Number.isNaN(dt.getTime())) {
+        throw ApiError.badRequest('Valid Report Due Date is required.');
+      }
+      parsedDueDate = dt;
+    }
+
+    const updateData = {};
     if (preInspectionStages.includes(job.stage)) {
+      updateData.stage = 'INSPECTED';
+    }
+    if (reportDueDate && parsedDueDate) {
+      updateData.reportDueDate = parsedDueDate;
+    }
+
+    let updatedJob = job;
+    if (Object.keys(updateData).length > 0) {
       updatedJob = await prisma.job.update({
         where: { id: job.id },
-        data: { stage: 'INSPECTED' },
+        data: updateData,
       });
       clearHistoryCache();
     }
@@ -1173,6 +1195,7 @@ export const confirmInspectionWentAhead = async (req, res, next) => {
         propertyAddress: job.propertyAddress || 'Subject Property',
         surveyType: job.serviceType || 'RICS Property Survey',
         surveyorName: job.surveyor?.name || 'Assigned Surveyor',
+        reportDueDate: parsedDueDate,
         jobId: job.id,
       }).catch((e) => ({ success: false, error: e.message }));
       emailSent = Boolean(emailRes?.success);
@@ -1188,13 +1211,23 @@ export const confirmInspectionWentAhead = async (req, res, next) => {
       });
       if (targetUser) targetUserId = targetUser.id;
     }
+    const formattedDueUk = parsedDueDate
+      ? new Date(parsedDueDate).toLocaleDateString('en-GB', {
+          timeZone: 'Europe/London',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        })
+      : null;
     if (targetUserId) {
       await prisma.notification.create({
         data: {
           userId: targetUserId,
           role: 'CUSTOMER',
           title: `Inspection Went Ahead — ${job.reference}`,
-          desc: 'The inspection went ahead and the report will be with you within 4-5 working days.',
+          desc: formattedDueUk
+            ? `The inspection went ahead and your report is due on ${formattedDueUk}.`
+            : 'The inspection went ahead and the report will be with you within 4-5 working days.',
           type: 'inspection',
           link: '/customer/track-my-survey',
         },
@@ -1207,7 +1240,7 @@ export const confirmInspectionWentAhead = async (req, res, next) => {
         jobId: job.id,
         userId: req.user.id,
         action: 'INSPECTION_WENT_AHEAD_CONFIRMED',
-        details: `Inspection went ahead confirmed by ${req.user?.name || 'Admin'} (emailSent=${emailSent}, notificationCreated=${notificationCreated})`,
+        details: `Inspection went ahead confirmed by ${req.user?.name || 'Admin'} (due=${formattedDueUk || '4-5 working days'}, emailSent=${emailSent}, notificationCreated=${notificationCreated})`,
       },
     }).catch(() => {});
 
@@ -1216,8 +1249,10 @@ export const confirmInspectionWentAhead = async (req, res, next) => {
       actorType: 'ADMIN',
       actorId: req.user?.id,
       type: 'INSPECTION_WENT_AHEAD_CONFIRMED',
-      summary: 'Inspection went ahead confirmed; client notified (4-5 working days for report).',
-      metadata: { emailSent, notificationCreated },
+      summary: formattedDueUk
+        ? `Inspection went ahead confirmed; client notified (report due on ${formattedDueUk}).`
+        : 'Inspection went ahead confirmed; client notified (4-5 working days for report).',
+      metadata: { emailSent, notificationCreated, reportDueDate: formattedDueUk },
     }).catch(() => {});
 
     return ApiResponse.success(

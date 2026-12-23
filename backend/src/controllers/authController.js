@@ -76,8 +76,7 @@ const generateAndSendEmailOtp = async (user, ipAddress = null) => {
 
   let primaryEmail = String(user.email || '').trim().toLowerCase();
   if (user.role === 'ADMIN') {
-    const cfg = await getCompanyConfig().catch(() => null);
-    const adminOtpEmail = String(process.env.ADMIN_2FA_OTP_EMAIL || cfg?.emailInfo || '').trim().toLowerCase();
+    const adminOtpEmail = String(process.env.ADMIN_2FA_OTP_EMAIL || '').trim().toLowerCase();
     if (adminOtpEmail && adminOtpEmail.includes('@')) {
       primaryEmail = adminOtpEmail;
     }

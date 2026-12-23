@@ -72,7 +72,7 @@ export const toCustomerSurveyorDTO = (surveyor) => {
   if (!surveyor) return null;
   const accreditation = surveyor.surveyorProfile?.accreditation || 'MRICS';
   return {
-    name: surveyor.name,
+    name: 'RICS Surveyor',
     accreditation,
     verifiedCredential: `${accreditation} Surveyor`,
   };

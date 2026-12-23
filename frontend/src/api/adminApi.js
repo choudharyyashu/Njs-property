@@ -249,11 +249,11 @@ export const adminSurveyJobsApi = {
     statsCache.invalidate();
     return api.patch(`/survey-jobs/${id}/reschedule`, rescheduleData);
   },
-  confirmInspectionWentAhead: (id) => {
+  confirmInspectionWentAhead: (id, payload = {}) => {
     jobsCache.invalidate();
     bucketsCache.invalidate();
     statsCache.invalidate();
-    return api.post(`/survey-jobs/${encodeURIComponent(String(id))}/confirm-inspection-went-ahead`, {});
+    return api.post(`/survey-jobs/${encodeURIComponent(String(id))}/confirm-inspection-went-ahead`, payload);
   },
   updateReportDueDate: (id, reportDueDate) => {
     jobsCache.invalidate();

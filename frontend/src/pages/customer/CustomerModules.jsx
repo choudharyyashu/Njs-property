@@ -1907,16 +1907,10 @@ export const CustomerTermsPage = () => {
 export const CustomerBookingsPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { addToast } = useToast();
   const { jobs } = useJobs();
   const userEmail = (user?.email || '').toLowerCase().trim();
   const [apiBookings, setApiBookings] = useState([]);
   const [bookingsError, setBookingsError] = useState(null);
-  const [bookingModalJob, setBookingModalJob] = useState(null);
-  const [availableSlots, setAvailableSlots] = useState([]);
-  const [slotsLoading, setSlotsLoading] = useState(false);
-  const [selectedSlot, setSelectedSlot] = useState(null);
-  const [bookingSubmitting, setBookingSubmitting] = useState(false);
 
   const loadBookings = useCallback(() => {
     setBookingsError(null);
@@ -1959,59 +1953,6 @@ export const CustomerBookingsPage = () => {
   useEffect(() => {
     loadBookings();
   }, [loadBookings]);
-
-  const openSlotPicker = async (booking) => {
-    setBookingModalJob(booking);
-    setSelectedSlot(null);
-    setAvailableSlots([]);
-    setSlotsLoading(true);
-    try {
-      const res = await customerBookingsApi.getSlots({
-        postcode: booking.location || booking.postcode || '',
-        service: booking.surveyType || '',
-      });
-      const slots = res?.data?.slots || res?.slots || [];
-      setAvailableSlots(Array.isArray(slots) ? slots : []);
-    } catch (err) {
-      addToast({
-        type: 'error',
-        title: 'Slots Unavailable',
-        message: err?.message || 'Could not load available surveyor slots.',
-      });
-    } finally {
-      setSlotsLoading(false);
-    }
-  };
-
-  const handleConfirmCustomerBooking = async () => {
-    if (!bookingModalJob?.dbId || !selectedSlot) return;
-    setBookingSubmitting(true);
-    try {
-      await customerBookingsApi.bookSlot({
-        jobId: bookingModalJob.dbId,
-        surveyorId: selectedSlot.surveyorId,
-        start: selectedSlot.start,
-        end: selectedSlot.end,
-      });
-      addToast({
-        type: 'success',
-        title: 'Inspection Booked',
-        message: `Booked for ${selectedSlot.label} with ${selectedSlot.surveyorName}.`,
-      });
-      setBookingModalJob(null);
-      setSelectedSlot(null);
-      triggerLiveRefresh({ event: 'CALENDAR_UPDATED' });
-      loadBookings();
-    } catch (err) {
-      addToast({
-        type: 'error',
-        title: 'Booking Failed',
-        message: err?.message || 'Could not book this slot. Please try another.',
-      });
-    } finally {
-      setBookingSubmitting(false);
-    }
-  };
 
   const localBookings = jobs.filter((j) => isJobForCustomer(j, user));
   const myBookings = localBookings.length > 0 ? localBookings.map((lb) => {
@@ -2071,19 +2012,12 @@ export const CustomerBookingsPage = () => {
               <div className="text-left md:text-right">
                 <span className="text-xs text-slate-400 block font-mono">Date & Slot</span>
                 <span className="text-xs font-bold text-slate-800 block">{b.date} • {b.timeSlot}</span>
-                <span className="text-xs font-semibold text-slate-600">Surveyor: {b.surveyor || 'Pending Allocation'}</span>
+                <span className="text-xs font-semibold text-slate-600">
+                  Surveyor: {b.surveyor && b.surveyor !== 'Pending Allocation' ? 'RICS Surveyor' : 'Pending Allocation'}
+                </span>
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
-                {b.dbId && (b.stage === 'PAID' || b.status === 'PAID') && (!b.inspectionDate || b.date === 'Date: TBD') && (
-                  <button
-                    type="button"
-                    onClick={() => openSlotPicker(b)}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
-                  >
-                    Choose Inspection Slot
-                  </button>
-                )}
                 <button
                   onClick={() => navigate('/customer/track-my-survey')}
                   className="px-3.5 py-2 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
@@ -2107,72 +2041,6 @@ export const CustomerBookingsPage = () => {
           </div>
         )}
       </div>
-
-      {bookingModalJob && (
-        <Modal
-          isOpen={true}
-          onClose={() => !bookingSubmitting && setBookingModalJob(null)}
-          title={`Book Inspection Slot — ${bookingModalJob.id}`}
-          size="md"
-        >
-          <div className="space-y-4">
-            <div className="text-xs text-slate-600">
-              <strong className="text-[#0B1F4D]">{bookingModalJob.property}</strong> ({bookingModalJob.location}) • {bookingModalJob.surveyType}
-            </div>
-
-            {slotsLoading ? (
-              <div className="py-8 text-center text-xs text-slate-400">Loading available surveyor slots...</div>
-            ) : availableSlots.length === 0 ? (
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
-                No automatic slots available for this postcode right now. Our team will contact you to schedule.
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                {availableSlots.map((slot, idx) => {
-                  const isSelected = selectedSlot?.start === slot.start && selectedSlot?.surveyorId === slot.surveyorId;
-                  return (
-                    <button
-                      key={`${slot.surveyorId}-${slot.start}-${idx}`}
-                      type="button"
-                      onClick={() => setSelectedSlot(slot)}
-                      className={`w-full text-left p-3 rounded-xl border text-xs transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                        isSelected
-                          ? 'border-[#0B1F4D] bg-blue-50/70 ring-1 ring-[#0B1F4D]'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }`}
-                    >
-                      <div>
-                        <div className="font-bold text-[#0B1F4D]">{slot.londonDate} • {slot.startTime}–{slot.endTime}</div>
-                        <div className="text-[11px] text-slate-500">Surveyor: {slot.surveyorName}</div>
-                      </div>
-                      {isSelected && <CheckCircle2 className="w-4 h-4 text-[#0B1F4D] shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                disabled={bookingSubmitting}
-                onClick={() => setBookingModalJob(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!selectedSlot || bookingSubmitting}
-                onClick={handleConfirmCustomerBooking}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
-              >
-                {bookingSubmitting ? 'Booking...' : 'Confirm Inspection Slot'}
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 };
@@ -4785,8 +4653,8 @@ export const CustomerAssignedSurveyorPage = () => {
       currentJob.surveyor !== 'Unallocated')
   );
 
-  const surveyorName = assignedSurveyor?.name || (hasAssigned ? currentJob?.surveyor : 'Pending Allocation');
-  const surveyor = SURVEYORS.find((s) => s.name === surveyorName) || {
+  const surveyorName = hasAssigned ? 'RICS Surveyor' : 'Pending Allocation';
+  const surveyor = {
     name: surveyorName,
     credentials: assignedSurveyor?.accreditation
       ? `${assignedSurveyor.accreditation} Surveyor`
