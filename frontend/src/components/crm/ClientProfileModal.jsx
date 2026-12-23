@@ -143,6 +143,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [isAddingCall, setIsAddingCall] = useState(false);
   const [isAddingNote, setIsAddingNote] = useState(false);
   const [isSavingNote, setIsSavingNote] = useState(false);
+  const [editingNoteId, setEditingNoteId] = useState(null);
+  const [editingNoteTitle, setEditingNoteTitle] = useState('');
+  const [editingNoteText, setEditingNoteText] = useState('');
+  const [isUpdatingNote, setIsUpdatingNote] = useState(false);
   const [isAddingComplaint, setIsAddingComplaint] = useState(false);
   const [resolvingComplaintId, setResolvingComplaintId] = useState(null);
   const [resolutionText, setResolutionText] = useState('');
@@ -165,6 +169,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
   const [isProcessingClientAction, setIsProcessingClientAction] = useState(false);
   const [editDetailsOpen, setEditDetailsOpen] = useState(false);
+  const [editDetailsMode, setEditDetailsMode] = useState('all'); // 'all' | 'contacts' | 'property'
   const [editForm, setEditForm] = useState({ name: '', phone: '', email: '', propertyAddress: '', postcode: '', propertyLink: '', propertyValue: '', tenure: '', listedBuilding: '', propertySize: '', propertyType: '', uprn: '', bedrooms: '', serviceType: '' });
   const [surveyLookupLoading, setSurveyLookupLoading] = useState(false);
   const [surveyAddresses, setSurveyAddresses] = useState([]);
@@ -553,9 +558,9 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       const createdActivity = res?.data?.activity || res?.activity || {
         id: `temp-${Date.now()}`,
         type: 'INTERNAL_NOTE',
-        title: title || 'Internal Staff Note (Private)',
+        title: title || 'Private Note',
         summary: body,
-        metadata: { private: true, fullNote: body },
+        metadata: { private: true, title: title || null, fullNote: body },
         createdAt: new Date().toISOString(),
       };
       setClientFile((prev) =>
@@ -585,6 +590,52 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       return false;
     } finally {
       setIsSavingNote(false);
+    }
+  };
+
+  const handleUpdateNote = async (noteId) => {
+    const cleanText = String(editingNoteText || '').trim();
+    if (!cleanText || isUpdatingNote) return;
+    setIsUpdatingNote(true);
+    try {
+      const cleanTitle = String(editingNoteTitle || '').trim();
+      const res = await adminCrmAndLeadsApi.updateClientNote(noteId, { title: cleanTitle, note: cleanText });
+      const updatedActivity = res?.data?.activity || res?.activity || null;
+      setClientFile((prev) =>
+        prev
+          ? {
+              ...prev,
+              activityTimeline: (prev.activityTimeline || []).map((ev) =>
+                ev.id === noteId
+                  ? updatedActivity || {
+                      ...ev,
+                      summary: cleanText,
+                      metadata: { ...(ev.metadata || {}), private: true, title: cleanTitle || null, fullNote: cleanText },
+                    }
+                  : ev
+              ),
+            }
+          : prev
+      );
+      clientFileCache.clear();
+      setEditingNoteId(null);
+      setEditingNoteTitle('');
+      setEditingNoteText('');
+      addToast({
+        type: 'success',
+        title: 'Private Note Updated',
+        message: 'Internal note changes saved.',
+      });
+      fetchClientFile(true).catch(() => {});
+      triggerLiveRefresh();
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Could Not Update Note',
+        message: err?.response?.data?.message || err?.message || 'Failed to update internal note.',
+      });
+    } finally {
+      setIsUpdatingNote(false);
     }
   };
 
@@ -816,6 +867,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         accessNotes: client.accessNotes || '',
                         additionalClients: Array.isArray(client.additionalClients) ? client.additionalClients : [],
                       });
+                      setEditDetailsMode('all');
                       setEditDetailsOpen(true);
                     }}
                     title="Edit client & property details"
@@ -1672,15 +1724,76 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         <p className="text-xs font-medium text-amber-900/70">No private admin notes recorded yet.</p>
                       ) : (
                         <div className="space-y-2.5">
-                          {privateNotes.map((ev) => (
-                            <div key={ev.id} className="p-3.5 rounded-xl bg-white border border-amber-300 shadow-2xs text-xs text-slate-800">
-                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 mb-1">
-                                <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
-                                <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
+                          {privateNotes.map((ev) => {
+                            const noteTitle = ev.metadata?.title || ev.title || 'Private Note';
+                            const noteBody = ev.metadata?.fullNote || ev.summary || ev.description || ev.content || '';
+                            const isEditing = editingNoteId === ev.id;
+                            const canEdit = typeof ev.id === 'number' || (typeof ev.id === 'string' && /^\d+$/.test(ev.id));
+                            return (
+                              <div key={ev.id} className="p-3.5 rounded-xl bg-white border border-amber-300 shadow-2xs text-xs text-slate-800">
+                                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 mb-1">
+                                  <span className="font-bold text-[#0B1F4D]">{noteTitle}</span>
+                                  <div className="flex items-center gap-2">
+                                    <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
+                                    {canEdit && !isEditing && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingNoteId(ev.id);
+                                          setEditingNoteTitle(ev.metadata?.title || ev.title || '');
+                                          setEditingNoteText(noteBody);
+                                        }}
+                                        className="px-2 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-950 font-semibold transition-colors cursor-pointer"
+                                      >
+                                        Edit
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                                {isEditing ? (
+                                  <div className="space-y-2 mt-1.5">
+                                    <input
+                                      type="text"
+                                      placeholder="Note Title (optional)"
+                                      value={editingNoteTitle}
+                                      onChange={(e) => setEditingNoteTitle(e.target.value)}
+                                      className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                                    />
+                                    <textarea
+                                      rows={4}
+                                      value={editingNoteText}
+                                      onChange={(e) => setEditingNoteText(e.target.value)}
+                                      className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                                    />
+                                    <div className="flex items-center justify-end gap-2">
+                                      <button
+                                        type="button"
+                                        disabled={isUpdatingNote}
+                                        onClick={() => {
+                                          setEditingNoteId(null);
+                                          setEditingNoteTitle('');
+                                          setEditingNoteText('');
+                                        }}
+                                        className="px-3 py-1 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isUpdatingNote || !editingNoteText.trim()}
+                                        onClick={() => handleUpdateNote(ev.id)}
+                                        className="px-3 py-1 rounded-lg bg-[#0B1F4D] hover:bg-[#142d6b] text-white font-semibold disabled:opacity-50 cursor-pointer"
+                                      >
+                                        {isUpdatingNote ? 'Saving...' : 'Save Note'}
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="whitespace-pre-wrap">{noteBody}</div>
+                                )}
                               </div>
-                              <div className="whitespace-pre-wrap">{ev.metadata?.fullNote || ev.summary || ev.description || ev.content || ''}</div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>
@@ -1995,15 +2108,76 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         <p className="text-xs font-medium text-amber-900/70">No private admin notes recorded yet.</p>
                       ) : (
                         <div className="space-y-2.5">
-                          {privateNotes.map((ev) => (
-                            <div key={ev.id} className="p-3.5 rounded-xl bg-white border border-amber-300 shadow-2xs text-xs text-slate-800">
-                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 mb-1">
-                                <span className="font-bold text-[#0B1F4D]">{ev.title || 'Private Note'}</span>
-                                <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
+                          {privateNotes.map((ev) => {
+                            const noteTitle = ev.metadata?.title || ev.title || 'Private Note';
+                            const noteBody = ev.metadata?.fullNote || ev.summary || ev.description || ev.content || '';
+                            const isEditing = editingNoteId === ev.id;
+                            const canEdit = typeof ev.id === 'number' || (typeof ev.id === 'string' && /^\d+$/.test(ev.id));
+                            return (
+                              <div key={ev.id} className="p-3.5 rounded-xl bg-white border border-amber-300 shadow-2xs text-xs text-slate-800">
+                                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 mb-1">
+                                  <span className="font-bold text-[#0B1F4D]">{noteTitle}</span>
+                                  <div className="flex items-center gap-2">
+                                    <span>{ev.createdAt ? new Date(ev.createdAt).toLocaleString('en-GB') : ''}</span>
+                                    {canEdit && !isEditing && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingNoteId(ev.id);
+                                          setEditingNoteTitle(ev.metadata?.title || ev.title || '');
+                                          setEditingNoteText(noteBody);
+                                        }}
+                                        className="px-2 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-950 font-semibold transition-colors cursor-pointer"
+                                      >
+                                        Edit
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                                {isEditing ? (
+                                  <div className="space-y-2 mt-1.5">
+                                    <input
+                                      type="text"
+                                      placeholder="Note Title (optional)"
+                                      value={editingNoteTitle}
+                                      onChange={(e) => setEditingNoteTitle(e.target.value)}
+                                      className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                                    />
+                                    <textarea
+                                      rows={4}
+                                      value={editingNoteText}
+                                      onChange={(e) => setEditingNoteText(e.target.value)}
+                                      className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                                    />
+                                    <div className="flex items-center justify-end gap-2">
+                                      <button
+                                        type="button"
+                                        disabled={isUpdatingNote}
+                                        onClick={() => {
+                                          setEditingNoteId(null);
+                                          setEditingNoteTitle('');
+                                          setEditingNoteText('');
+                                        }}
+                                        className="px-3 py-1 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isUpdatingNote || !editingNoteText.trim()}
+                                        onClick={() => handleUpdateNote(ev.id)}
+                                        className="px-3 py-1 rounded-lg bg-[#0B1F4D] hover:bg-[#142d6b] text-white font-semibold disabled:opacity-50 cursor-pointer"
+                                      >
+                                        {isUpdatingNote ? 'Saving...' : 'Save Note'}
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="whitespace-pre-wrap">{noteBody}</div>
+                                )}
                               </div>
-                              <div className="whitespace-pre-wrap">{ev.metadata?.fullNote || ev.summary || ev.description || ev.content || ''}</div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>
@@ -2327,6 +2501,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                               accessNotes: client.accessNotes || '',
                               additionalClients: Array.isArray(apiClient?.additionalClients) ? apiClient.additionalClients : [],
                             });
+                            setEditDetailsMode('contacts');
                             setEditDetailsOpen(true);
                           }}
                           className="px-2 py-0.5 rounded bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
@@ -2452,6 +2627,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             accessNotes: client.accessNotes || '',
                             additionalClients: Array.isArray(apiClient?.additionalClients) ? apiClient.additionalClients : [],
                           });
+                          setEditDetailsMode('property');
                           setEditDetailsOpen(true);
                         }}
                         className="px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
@@ -3445,7 +3621,13 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 bg-[#0B1F4D] text-white flex items-center justify-between shrink-0">
-              <h4 className="text-sm font-black">Edit Client, Company &amp; Additional Clients</h4>
+              <h4 className="text-sm font-black">
+                {editDetailsMode === 'contacts'
+                  ? 'Edit Client & Contact Details'
+                  : editDetailsMode === 'property'
+                    ? 'Edit Property & Agent Details'
+                    : 'Edit Client, Company & Additional Clients'}
+              </h4>
               <button
                 type="button"
                 disabled={isSavingDetails}
@@ -3508,6 +3690,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
               }}
               className="p-5 space-y-3 text-xs overflow-y-auto"
             >
+              {(editDetailsMode === 'all' || editDetailsMode === 'contacts') && (
+                <>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Client Type</label>
                 <div className="grid grid-cols-2 gap-2">
@@ -3658,6 +3842,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   ))}
                 </select>
               )}
+                </>
+              )}
+              {(editDetailsMode === 'all' || editDetailsMode === 'property') && (
+                <>
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
                   <label className="block font-bold text-slate-700 mb-1">Property Survey Address</label>
@@ -3879,8 +4067,11 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   />
                 </div>
               </div>
+                </>
+              )}
 
               {/* Additional Clients (Spouse / Partner / Co-Buyer) */}
+              {(editDetailsMode === 'all' || editDetailsMode === 'contacts') && (
               <div className="pt-2 border-t border-slate-200 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-800">Additional Clients (Husband / Wife / Partner)</span>
@@ -3964,6 +4155,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   </div>
                 ))}
               </div>
+              )}
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button

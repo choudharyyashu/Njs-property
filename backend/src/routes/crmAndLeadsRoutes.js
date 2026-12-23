@@ -15,6 +15,7 @@ import {
   addCallLog,
   updateCallLog,
   addInternalNote,
+  updateInternalNote,
   addComplaint,
   resolveComplaint,
   ingestLsdLead,
@@ -54,6 +55,7 @@ router.patch('/:id/view', markLeadViewed);
 router.post('/call-logs', addCallLog);
 router.patch('/call-logs/:id', updateCallLog);
 router.post('/client-file/notes', addInternalNote);
+router.patch('/client-file/notes/:id', updateInternalNote);
 router.post('/complaints', addComplaint);
 router.patch('/complaints/:id/resolve', resolveComplaint);
 

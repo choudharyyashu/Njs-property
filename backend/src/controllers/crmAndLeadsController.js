@@ -505,11 +505,57 @@ export const addInternalNote = async (req, res, next) => {
       actorId: req.user?.id || null,
       type: 'INTERNAL_NOTE',
       title: cleanTitle,
-      summary: `${cleanNote} (Private note by ${req.user?.name || req.user?.email || 'Staff'})`,
-      metadata: { private: true, authorName: req.user?.name || null, fullNote: cleanNote },
+      summary: `${cleanNote.slice(0, 440)} (Private note by ${req.user?.name || req.user?.email || 'Staff'})`,
+      metadata: {
+        private: true,
+        authorName: req.user?.name || null,
+        title: String(title || '').trim() || null,
+        fullNote: cleanNote,
+      },
     });
 
     return ApiResponse.created(res, { activity, jobNote }, 'Internal note added');
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateInternalNote = async (req, res, next) => {
+  try {
+    const noteId = parseInt(req.params.id, 10);
+    if (Number.isNaN(noteId)) {
+      throw ApiError.badRequest('Invalid note id.');
+    }
+    const { title, note } = req.body || {};
+    const cleanNote = String(note || '').trim();
+    if (!cleanNote) {
+      throw ApiError.badRequest('Note content is required.');
+    }
+
+    const existing = await prisma.activityEvent.findUnique({ where: { id: noteId } });
+    if (!existing) {
+      throw ApiError.notFound('Internal note not found.');
+    }
+
+    const hasTitleField = title !== undefined;
+    const cleanTitle = hasTitleField ? String(title || '').trim() : '';
+    const existingMeta = existing.metadata && typeof existing.metadata === 'object' ? existing.metadata : {};
+    const updated = await prisma.activityEvent.update({
+      where: { id: noteId },
+      data: {
+        summary: `${cleanNote.slice(0, 440)} (Private note by ${req.user?.name || req.user?.email || 'Staff'})`,
+        metadata: {
+          ...existingMeta,
+          private: true,
+          ...(hasTitleField ? { title: cleanTitle || null } : {}),
+          fullNote: cleanNote,
+          editedBy: req.user?.name || req.user?.email || 'Staff',
+          editedAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    return ApiResponse.success(res, { activity: updated }, 'Internal note updated');
   } catch (error) {
     next(error);
   }

@@ -90,7 +90,7 @@ export const AdminDashboardPage = () => {
     { id: 'terms-to-send', label: 'Terms to send', count: 0, color: 'indigo', route: '/admin/jobs?filter=terms-to-send' },
     { id: 'appointments-to-book', label: 'Appointments to book', count: 0, color: 'sky', route: '/admin/jobs?filter=appointments-to-book' },
     { id: 'appointments-to-confirm', label: 'Appointments to confirm', count: 0, color: 'violet', route: '/admin/jobs?filter=appointments-to-confirm' },
-    { id: 'reports-to-submit', label: 'Reports to submit', count: 0, color: 'emerald', route: '/admin/jobs?filter=reports-to-submit' },
+    { id: 'reports-to-submit', label: 'Reports to submit', count: 0, color: 'rose', route: '/admin/jobs?filter=reports-to-submit' },
   ]).filter((c) => c.id !== 'not-viewed');
 
   const tiles = (summary?.tiles || [
@@ -164,7 +164,7 @@ export const AdminDashboardPage = () => {
               value={loading && !summary ? '—' : c.count}
               label={c.label}
               hint={COUNTER_HINTS[c.id]}
-              tone={c.color || 'sky'}
+              tone={c.id === 'reports-to-submit' ? 'rose' : (c.color || 'sky')}
               onClick={() => navigate(c.route)}
               data-counter-id={c.id}
             />

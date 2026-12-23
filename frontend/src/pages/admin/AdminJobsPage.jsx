@@ -87,6 +87,12 @@ const mapBackendJobToFrontend = (bj) => {
     date: bj.inspectionDate
       ? new Date(bj.inspectionDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
       : 'Date: TBD',
+    reportDueDate: bj.reportDueDate
+      ? new Date(bj.reportDueDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+      : null,
+    reportDueIso: bj.reportDueDate
+      ? new Date(bj.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
+      : null,
     timeSlot: bj.inspectionTime || 'Time: TBD',
     customer: bj.clientName || 'Private Client',
     customerEmail: bj.clientEmail || '',
@@ -960,7 +966,17 @@ export const AdminJobsPage = () => {
   };
 
   const sortedJobs = useMemo(() => {
-    if (!sortKey) return filteredJobs;
+    if (!sortKey) {
+      if (dashboardFilter === 'reports-to-submit') {
+        return [...filteredJobs].sort((a, b) => {
+          if (!a.reportDueIso && !b.reportDueIso) return 0;
+          if (!a.reportDueIso) return 1;
+          if (!b.reportDueIso) return -1;
+          return a.reportDueIso.localeCompare(b.reportDueIso);
+        });
+      }
+      return filteredJobs;
+    }
     return [...filteredJobs].sort((a, b) => {
       const valA = a[sortKey];
       const valB = b[sortKey];
@@ -973,7 +989,7 @@ export const AdminJobsPage = () => {
       });
       return sortDir === 'asc' ? compare : -compare;
     });
-  }, [filteredJobs, sortKey, sortDir]);
+  }, [filteredJobs, sortKey, sortDir, dashboardFilter]);
 
   const totalCount = serverMeta ? serverMeta.total : sortedJobs.length;
   const totalPages = serverMeta ? serverMeta.totalPages : Math.max(1, Math.ceil(sortedJobs.length / pageSize));
@@ -1229,12 +1245,19 @@ export const AdminJobsPage = () => {
                         s.name === row.surveyor
                     );
                     const isWaiting = !row.canBook || row.termsStatus !== 'Signed' || row.paymentStatus !== 'Paid';
+                    const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+                    const isDueToday = Boolean(row.reportDueIso && row.stage !== 'COMPLETE' && row.reportDueIso === todayIso);
+                    const isOverdue = Boolean(row.reportDueIso && row.stage !== 'COMPLETE' && row.reportDueIso < todayIso);
 
                     return (
                       <tr
                         key={row.id}
                         onClick={() => navigate(`${baseJobsPath}/${row.id}`)}
-                        className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
+                        className={`hover:bg-slate-50/80 transition-colors cursor-pointer group ${
+                          dashboardFilter === 'reports-to-submit' && (isDueToday || isOverdue)
+                            ? 'bg-rose-50/50 hover:bg-rose-50/80'
+                            : ''
+                        }`}
                       >
                         {/* 1. Job Ref / Date */}
                         <td className="py-3.5 px-4 sm:px-5 whitespace-nowrap">
@@ -1258,6 +1281,18 @@ export const AdminJobsPage = () => {
                             <Clock className="w-2.5 h-2.5 text-slate-400 shrink-0" />
                             <span>{row.timeSlot}</span>
                           </div>
+                          {row.reportDueDate && row.stage !== 'COMPLETE' && (
+                            <div
+                              className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                isDueToday || isOverdue
+                                  ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                                  : 'bg-amber-50 text-amber-800 border border-amber-200'
+                              }`}
+                            >
+                              <span>{isOverdue ? 'Overdue:' : isDueToday ? 'Due Today:' : 'Report Due:'}</span>
+                              <span>{row.reportDueDate}</span>
+                            </div>
+                          )}
                         </td>
 
                         {/* 2. Customer */}

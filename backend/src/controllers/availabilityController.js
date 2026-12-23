@@ -125,21 +125,24 @@ export const getAdminDiary = async (req, res, next) => {
     const filterService = req.query.service ? String(req.query.service).trim() : '';
     const filterStatus = req.query.status ? String(req.query.status).trim().toUpperCase() : '';
 
+    const isReportDueFilter = filterStatus === 'REPORT_DUE';
     const apptWhere = {
       start: { lt: endUtc },
       end: { gt: startUtc },
       ...(filterSurveyorId ? { surveyorId: filterSurveyorId } : {}),
-      ...(filterStatus ? { status: filterStatus } : { status: { not: 'CANCELLED' } }),
+      ...(filterStatus && !isReportDueFilter ? { status: filterStatus } : { status: { not: 'CANCELLED' } }),
       ...(filterService ? { job: { serviceType: filterService } } : {}),
     };
 
-    const [surveyors, appointments, scheduledJobsWithoutAppt, timeOffs, availabilities, specificAvails, unscheduledJobs, approvalSetting, secondaryMap] = await Promise.all([
+    const [surveyors, appointments, scheduledJobsWithoutAppt, timeOffs, availabilities, specificAvails, unscheduledJobs, reportDueJobs, approvalSetting, secondaryMap] = await Promise.all([
       prisma.user.findMany({
         where: { role: 'SURVEYOR', status: 'ACTIVE' },
         select: { id: true, name: true, email: true, surveyorProfile: true },
         orderBy: { name: 'asc' },
       }),
-      prisma.appointment.findMany({
+      isReportDueFilter
+        ? Promise.resolve([])
+        : prisma.appointment.findMany({
         where: apptWhere,
         include: {
           job: {
@@ -158,7 +161,9 @@ export const getAdminDiary = async (req, res, next) => {
         orderBy: { start: 'asc' },
         take: 600,
       }),
-      prisma.job.findMany({
+      isReportDueFilter
+        ? Promise.resolve([])
+        : prisma.job.findMany({
         where: {
           cancelled: false,
           inspectionDate: { gte: startUtc, lt: endUtc },
@@ -222,6 +227,31 @@ export const getAdminDiary = async (req, res, next) => {
         orderBy: { updatedAt: 'desc' },
         take: 200,
       }),
+      (filterStatus && !isReportDueFilter)
+        ? Promise.resolve([])
+        : prisma.job.findMany({
+        where: {
+          cancelled: false,
+          stage: { not: 'COMPLETE' },
+          reportDueDate: { gte: startUtc, lt: endUtc },
+          ...(filterSurveyorId ? { surveyorId: filterSurveyorId } : {}),
+          ...(filterService ? { serviceType: filterService } : {}),
+        },
+        select: {
+          id: true,
+          reference: true,
+          propertyAddress: true,
+          postcode: true,
+          serviceType: true,
+          clientName: true,
+          stage: true,
+          surveyorId: true,
+          reportDueDate: true,
+          surveyor: { select: { id: true, name: true } },
+        },
+        orderBy: { reportDueDate: 'asc' },
+        take: 300,
+      }),
       prisma.systemSetting.findUnique({ where: { key: 'time_off_requires_approval' } }).catch(() => null),
       getSecondarySurveyorsMap(),
     ]);
@@ -263,6 +293,7 @@ export const getAdminDiary = async (req, res, next) => {
 
     const surveyorById = new Map(surveyors.map((s) => [s.id, s]));
     const allAppointments = [...appointments, ...virtualAppointments]
+      .filter((appt) => !filterStatus || isReportDueFilter || appt.status === filterStatus)
       .map((appt) => {
         const secId = secondaryMap[String(appt.jobId)] || null;
         const secSurv = secId ? surveyorById.get(Number(secId)) : null;
@@ -314,6 +345,7 @@ export const getAdminDiary = async (req, res, next) => {
       timeOffs,
       availabilities: [...availabilities, ...filteredSpecificAvails],
       unscheduledJobs,
+      reportDueJobs,
       conflictIds: Array.from(conflictSet),
       services,
       timeOffRequiresApproval: String(approvalSetting?.value || '').toLowerCase() === 'true',

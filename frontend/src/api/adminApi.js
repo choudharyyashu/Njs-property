@@ -158,6 +158,10 @@ export const adminCrmAndLeadsApi = {
     leadsCache.invalidate();
     return api.post('/crm-and-leads/client-file/notes', noteData);
   },
+  updateClientNote: (id, noteData) => {
+    leadsCache.invalidate();
+    return api.patch(`/crm-and-leads/client-file/notes/${id}`, noteData);
+  },
   addComplaint: (complaintData) => {
     leadsCache.invalidate();
     return api.post('/crm-and-leads/complaints', complaintData);

@@ -31,6 +31,20 @@ const SURVEYOR_PALETTE = [
 
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+const AVAILABILITY_SLOT_PRESETS = [
+  { label: 'AM (9:00 – 12:00)', startTime: '09:00', endTime: '12:00' },
+  { label: 'PM (12:00 – 15:00)', startTime: '12:00', endTime: '15:00' },
+  { label: 'Full Day (9:00 – 17:00)', startTime: '09:00', endTime: '17:00' },
+];
+const AVAILABILITY_TIME_OPTIONS = Array.from({ length: 25 }, (_, i) => {
+  const totalMins = 7 * 60 + i * 30;
+  const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
+  const mm = String(totalMins % 60).padStart(2, '0');
+  const val = `${hh}:${mm}`;
+  const h12 = Math.floor(totalMins / 60) % 12 || 12;
+  const ampm = totalMins < 12 * 60 ? 'AM' : 'PM';
+  return { value: val, label: `${val} (${h12}:${mm} ${ampm})` };
+});
 
 function toLondonDateStr(dateInput) {
   const d = new Date(dateInput);
@@ -98,7 +112,7 @@ export function AdminDiaryView() {
   const { addToast } = useToast();
 
   const [viewMode, setViewMode] = useState(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'agenda' : 'week'
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'agenda' : 'month'
   );
   const [anchorDate, setAnchorDate] = useState(() => toLondonDateStr(new Date()));
   const [filterSurveyorId, setFilterSurveyorId] = useState('');
@@ -111,6 +125,7 @@ export function AdminDiaryView() {
     timeOffs: [],
     availabilities: [],
     unscheduledJobs: [],
+    reportDueJobs: [],
     conflictIds: [],
     services: [],
     timeOffRequiresApproval: false,
@@ -219,6 +234,7 @@ export function AdminDiaryView() {
         timeOffs: data.timeOffs || [],
         availabilities: data.availabilities || [],
         unscheduledJobs: data.unscheduledJobs || [],
+        reportDueJobs: data.reportDueJobs || [],
         conflictIds: data.conflictIds || [],
         services: data.services || [],
         timeOffRequiresApproval: Boolean(data.timeOffRequiresApproval),
@@ -560,6 +576,7 @@ export function AdminDiaryView() {
               <option value="">All Statuses</option>
               <option value="SCHEDULED">Scheduled</option>
               <option value="COMPLETED">Completed</option>
+              <option value="REPORT_DUE">Report Due</option>
             </select>
           </div>
 
@@ -574,6 +591,9 @@ export function AdminDiaryView() {
             ))}
             <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 font-semibold">
               Time Off / Blocked
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-400 font-semibold">
+              Report Due
             </span>
           </div>
         </div>
@@ -635,7 +655,10 @@ export function AdminDiaryView() {
                 const dayAvailList = diary.availabilities.filter(
                   (av) => availMatchesDay(av, dayStr, wd) && !timeOffIds.has(av.surveyorId)
                 );
-                if (dayAppts.length === 0 && dayTimeOffs.length === 0 && dayAvailList.length === 0) return null;
+                const dayReportDues = (diary.reportDueJobs || []).filter(
+                  (r) => r.reportDueDate && toLondonDateStr(r.reportDueDate) === dayStr
+                );
+                if (dayAppts.length === 0 && dayTimeOffs.length === 0 && dayAvailList.length === 0 && dayReportDues.length === 0) return null;
                 return (
                   <div
                     key={dayStr}
@@ -681,6 +704,20 @@ export function AdminDiaryView() {
                             Remove
                           </button>
                         </div>
+                      ))}
+                      {dayReportDues.map((r) => (
+                        <button
+                          key={`due-${r.id}`}
+                          type="button"
+                          onClick={() => navigate(`/admin/jobs/${r.id}`)}
+                          className="w-full text-left p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 border-l-4 border-l-amber-500 text-xs flex items-center justify-between gap-2 cursor-pointer"
+                        >
+                          <div>
+                            <div className="font-bold text-amber-950">Report Due: {r.reference} — {r.clientName || 'Client'}</div>
+                            <div className="text-[11px] text-amber-800">{r.propertyAddress} {r.surveyor?.name ? `• ${r.surveyor.name}` : ''}</div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-bold shrink-0">Open Job</span>
+                        </button>
                       ))}
                       {dayAppts.map((a) => (
                         <button
@@ -732,6 +769,9 @@ export function AdminDiaryView() {
                 );
                 const uniqueAvailSurveyors = Array.from(
                   new Map(dayAvailList.map((av) => [av.surveyorId, av])).values()
+                );
+                const dayReportDues = (diary.reportDueJobs || []).filter(
+                  (r) => r.reportDueDate && toLondonDateStr(r.reportDueDate) === dayStr
                 );
                 return (
                   <div
@@ -798,6 +838,23 @@ export function AdminDiaryView() {
                     {dayAppts.length > 3 && (
                       <div className="text-[10px] text-slate-400">+{dayAppts.length - 3} more</div>
                     )}
+                    {dayReportDues.slice(0, 2).map((r) => (
+                      <button
+                        key={`due-${r.id}`}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/admin/jobs/${r.id}`);
+                        }}
+                        title={`Report Due: ${r.reference} — ${r.clientName || ''} (${r.propertyAddress || ''})`}
+                        className="w-full text-left px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 border-l-2 border-amber-500 text-amber-950 truncate text-[10px] font-bold cursor-pointer"
+                      >
+                        Due: {r.reference}
+                      </button>
+                    ))}
+                    {dayReportDues.length > 2 && (
+                      <div className="text-[10px] text-amber-800 font-semibold">+{dayReportDues.length - 2} due</div>
+                    )}
                   </div>
                 );
               })}
@@ -809,9 +866,23 @@ export function AdminDiaryView() {
                 <div className="text-slate-400">Time (UK)</div>
                 {visibleRange.days.map((dayStr) => {
                   const wd = new Date(`${dayStr}T12:00:00Z`).getUTCDay();
+                  const headerDues = (diary.reportDueJobs || []).filter(
+                    (r) => r.reportDueDate && toLondonDateStr(r.reportDueDate) === dayStr
+                  );
                   return (
-                    <div key={dayStr} className={`text-center ${dayStr === todayStr ? 'text-blue-600' : ''}`}>
-                      {WEEKDAY_NAMES[wd]} {formatUkDate(dayStr).slice(0, 5)}
+                    <div key={dayStr} className={`text-center space-y-0.5 ${dayStr === todayStr ? 'text-blue-600' : ''}`}>
+                      <div>{WEEKDAY_NAMES[wd]} {formatUkDate(dayStr).slice(0, 5)}</div>
+                      {headerDues.map((r) => (
+                        <button
+                          key={`wdue-${r.id}`}
+                          type="button"
+                          onClick={() => navigate(`/admin/jobs/${r.id}`)}
+                          className="inline-block px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[9px] font-bold cursor-pointer"
+                          title={`Report Due: ${r.reference} — ${r.clientName || ''}`}
+                        >
+                          Due: {r.reference}
+                        </button>
+                      ))}
                     </div>
                   );
                 })}
@@ -1305,24 +1376,52 @@ export function AdminDiaryView() {
               )}
               <div>
                 <label className="block font-bold text-slate-600 mb-1">Start</label>
-                <input
-                  type="time"
+                <select
                   required
                   value={editingWindow.startTime}
                   onChange={(e) => setEditingWindow((p) => ({ ...p, startTime: e.target.value }))}
                   className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
-                />
+                >
+                  {!AVAILABILITY_TIME_OPTIONS.some((o) => o.value === editingWindow.startTime) && editingWindow.startTime && (
+                    <option value={editingWindow.startTime}>{editingWindow.startTime}</option>
+                  )}
+                  {AVAILABILITY_TIME_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block font-bold text-slate-600 mb-1">End</label>
-                <input
-                  type="time"
+                <select
                   required
                   value={editingWindow.endTime}
                   onChange={(e) => setEditingWindow((p) => ({ ...p, endTime: e.target.value }))}
                   className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
-                />
+                >
+                  {!AVAILABILITY_TIME_OPTIONS.some((o) => o.value === editingWindow.endTime) && editingWindow.endTime && (
+                    <option value={editingWindow.endTime}>{editingWindow.endTime}</option>
+                  )}
+                  {AVAILABILITY_TIME_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
               </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {AVAILABILITY_SLOT_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setEditingWindow((p) => ({ ...p, startTime: preset.startTime, endTime: preset.endTime }))}
+                  className={`px-2 py-1 rounded-md text-[11px] font-bold border cursor-pointer ${
+                    editingWindow.startTime === preset.startTime && editingWindow.endTime === preset.endTime
+                      ? 'bg-emerald-700 text-white border-emerald-700'
+                      : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
             </div>
             <div className="flex items-center justify-between pt-2">
               <button
@@ -1445,18 +1544,41 @@ export function AdminDiaryView() {
                     ))}
                   </select>
                 )}
-                <input
-                  type="time"
+                <select
                   value={windowForm.startTime}
                   onChange={(e) => setWindowForm((p) => ({ ...p, startTime: e.target.value }))}
                   className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
-                />
-                <input
-                  type="time"
+                >
+                  {AVAILABILITY_TIME_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+                <select
                   value={windowForm.endTime}
                   onChange={(e) => setWindowForm((p) => ({ ...p, endTime: e.target.value }))}
                   className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
-                />
+                >
+                  {AVAILABILITY_TIME_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-emerald-900">Quick Slots:</span>
+                {AVAILABILITY_SLOT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setWindowForm((p) => ({ ...p, startTime: preset.startTime, endTime: preset.endTime }))}
+                    className={`px-2 py-1 rounded-md text-[11px] font-bold border cursor-pointer ${
+                      windowForm.startTime === preset.startTime && windowForm.endTime === preset.endTime
+                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        : 'bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
               </div>
               <button type="submit" className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold cursor-pointer">
                 Add Availability
@@ -1471,7 +1593,17 @@ export function AdminDiaryView() {
                   .filter((a) => String(a.surveyorId) === String(manageSurveyorId))
                   .map((a) => (
                     <span key={a.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200">
-                      {a.specificDate ? formatUkDate(a.specificDate) : WEEKDAY_NAMES[a.weekday]} {a.startTime}–{a.endTime}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsManageOpen(false);
+                          openEditWindowModal(a);
+                        }}
+                        className="hover:underline cursor-pointer text-left"
+                        title="Click to edit timings"
+                      >
+                        {a.specificDate ? formatUkDate(a.specificDate) : WEEKDAY_NAMES[a.weekday]} {a.startTime}–{a.endTime}
+                      </button>
                       <button type="button" onClick={() => handleDeleteWindow(a.id)} className="text-rose-600 cursor-pointer">
                         <Trash2 className="w-3 h-3" />
                       </button>

@@ -220,6 +220,42 @@ async function runBackfill({ apply = false } = {}) {
   const isBlankEmail = (e) => !e || e.endsWith('@historical.local');
   const isBlankAddr = (a) => !a || /^surveybooker imported property$/i.test(a.trim()) || /^uk property$/i.test(a.trim());
 
+  const existingAllLogs = await prisma.callLog.findMany({
+    select: { leadId: true, jobId: true, summary: true },
+  });
+  const leadNotesSetMap = new Map();
+  const jobNotesSetMap = new Map();
+  for (const log of existingAllLogs) {
+    const txt = (log.summary || '').trim();
+    if (!txt) continue;
+    if (log.leadId) {
+      if (!leadNotesSetMap.has(log.leadId)) leadNotesSetMap.set(log.leadId, new Set());
+      leadNotesSetMap.get(log.leadId).add(txt);
+    }
+    if (log.jobId) {
+      if (!jobNotesSetMap.has(log.jobId)) jobNotesSetMap.set(log.jobId, new Set());
+      jobNotesSetMap.get(log.jobId).add(txt);
+    }
+  }
+
+  const pendingCallLogs = [];
+
+  const withTimeout = (promise, ms = 8000) =>
+    Promise.race([
+      promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('DB_TIMEOUT')), ms)),
+    ]);
+
+  const runInBatches = async (items, size, label, fn) => {
+    for (let i = 0; i < items.length; i += size) {
+      await Promise.allSettled(items.slice(i, i + size).map((item) => withTimeout(fn(item), 8000)));
+      if ((i + size) % 500 === 0 || i + size >= items.length) {
+        console.log(`[backfill] ${label}: ${Math.min(i + size, items.length)}/${items.length}`);
+      }
+    }
+  };
+
+  const leadsToUpdate = [];
   for (const l of leads) {
     const sid = cleanVal(l.externalRef) || (String(l.reference || '').startsWith('SB-') ? String(l.reference).slice(3) : '');
     const rec = bySurveyId.get(sid);
@@ -246,35 +282,86 @@ async function runBackfill({ apply = false } = {}) {
     if (!l.estateAgentName && rec.accessName) data.estateAgentName = rec.accessName;
     if (!l.estateAgentPhone && rec.accessNumber) data.estateAgentPhone = rec.accessNumber;
     if (!l.estateAgentEmail && rec.accessEmail) data.estateAgentEmail = rec.accessEmail;
-
-    if (Object.keys(data).length > 0) {
-      await prisma.lead.update({ where: { id: l.id }, data });
-      leadsUpdated += 1;
-    }
+    if (Object.keys(data).length > 0) leadsToUpdate.push({ id: l.id, data });
 
     if (rec.notes.length > 0) {
-      const existingLeadLogs = await prisma.callLog.findMany({
-        where: { leadId: l.id },
-        select: { summary: true },
-      });
-      const existingLeadSet = new Set(existingLeadLogs.map((x) => (x.summary || '').trim()));
+      if (!leadNotesSetMap.has(l.id)) leadNotesSetMap.set(l.id, new Set());
+      const existingLeadSet = leadNotesSetMap.get(l.id);
       for (const n of rec.notes) {
         if (existingLeadSet.has(n.text)) continue;
-        await prisma.callLog.create({
-          data: {
-            leadId: l.id,
-            callerName: l.clientName || rec.name || 'SurveyBooker Note',
-            direction: 'Inbound',
-            summary: n.text,
-            callTime: n.callTime || l.createdAt || new Date(),
-          },
-        }).catch(() => {});
+        pendingCallLogs.push({
+          leadId: l.id,
+          callerName: l.clientName || rec.name || 'SurveyBooker Note',
+          handlerName: n.staff || 'SurveyBooker',
+          direction: 'Inbound',
+          summary: n.text,
+        });
         existingLeadSet.add(n.text);
-        notesInserted += 1;
       }
     }
   }
+  const trunc = (v, n) => (v == null ? null : String(v).slice(0, n));
+  const bulkUpdateRows = async (tableName, colDefs, rows, label) => {
+    let total = 0;
+    const chunkSize = 200;
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const activeCols = colDefs.filter(([col]) => chunk.some((r) => r.data[col] !== undefined));
+      if (activeCols.length === 0) {
+        total += chunk.length;
+        continue;
+      }
+      const params = [];
+      const setParts = [];
+      for (const [col, , maxLen] of activeCols) {
+        const colRows = chunk.filter((r) => r.data[col] !== undefined);
+        const whenSql = colRows.map((r) => {
+          let val = r.data[col];
+          if (val !== null && maxLen) val = trunc(val, maxLen);
+          params.push(r.id, val);
+          return 'WHEN ? THEN ?';
+        }).join(' ');
+        setParts.push(`\`${col}\` = CASE id ${whenSql} ELSE \`${col}\` END`);
+      }
+      const idPlaceholders = chunk.map((r) => {
+        params.push(r.id);
+        return '?';
+      }).join(',');
+      const sql = `UPDATE \`${tableName}\` SET ${setParts.join(', ')} WHERE id IN (${idPlaceholders})`;
+      await prisma.$executeRawUnsafe(sql, ...params);
+      total += chunk.length;
+      if (total % 1000 === 0 || total >= rows.length) {
+        console.log(`[backfill] ${label}: ${total}/${rows.length}`);
+      }
+    }
+    return total;
+  };
 
+  console.log(`[backfill] leads needing update: ${leadsToUpdate.length}, queued lead notes: ${pendingCallLogs.length}`);
+  leadsUpdated = await bulkUpdateRows(
+    'leads',
+    [
+      ['clientEmail', 'text', null],
+      ['clientHomeAddress', 'text', 255],
+      ['clientHomePostcode', 'text', 32],
+      ['propertyAddress', 'text', null],
+      ['postcode', 'text', null],
+      ['estimatedValue', 'double precision', null],
+      ['uprn', 'text', 64],
+      ['bedrooms', 'integer', null],
+      ['propertyType', 'text', null],
+      ['propertyLink', 'text', null],
+      ['tenure', 'text', 32],
+      ['listedBuilding', 'text', 16],
+      ['estateAgentName', 'text', 191],
+      ['estateAgentPhone', 'text', 64],
+      ['estateAgentEmail', 'text', 191],
+    ],
+    leadsToUpdate,
+    'leads'
+  );
+
+  const jobsToUpdate = [];
   for (const j of jobs) {
     const sid = cleanVal(j.externalRef) || (String(j.reference || '').startsWith('SB-') ? String(j.reference).slice(3) : '');
     const rec = bySurveyId.get(sid);
@@ -300,51 +387,51 @@ async function runBackfill({ apply = false } = {}) {
     if (!j.estateAgentPhone && rec.accessNumber) data.estateAgentPhone = rec.accessNumber;
     if (!j.estateAgentEmail && rec.accessEmail) data.estateAgentEmail = rec.accessEmail;
     if (!j.accessInstructions && rec.accessAddress) data.accessInstructions = rec.accessAddress;
-
-    if (Object.keys(data).length > 0) {
-      await prisma.job.update({ where: { id: j.id }, data });
-      jobsUpdated += 1;
-    }
-
-    if (data.clientEmail) {
-      const existingContact = await prisma.contact.findUnique({ where: { email: data.clientEmail } }).catch(() => null);
-      if (existingContact && !j.contactId) {
-        await prisma.job.update({ where: { id: j.id }, data: { contactId: existingContact.id } }).catch(() => {});
-      } else if (!existingContact) {
-        const createdContact = await prisma.contact.create({
-          data: {
-            name: j.clientName || rec.name || 'SurveyBooker Client',
-            email: data.clientEmail,
-            type: 'CUSTOMER',
-          },
-        }).catch(() => null);
-        if (createdContact && !j.contactId) {
-          await prisma.job.update({ where: { id: j.id }, data: { contactId: createdContact.id } }).catch(() => {});
-        }
-      }
-    }
+    if (Object.keys(data).length > 0) jobsToUpdate.push({ job: j, rec, data });
 
     if (rec.notes.length > 0) {
-      const existingLogs = await prisma.callLog.findMany({
-        where: { jobId: j.id },
-        select: { summary: true },
-      });
-      const existingSet = new Set(existingLogs.map((x) => (x.summary || '').trim()));
+      if (!jobNotesSetMap.has(j.id)) jobNotesSetMap.set(j.id, new Set());
+      const existingSet = jobNotesSetMap.get(j.id);
       for (const n of rec.notes) {
         if (existingSet.has(n.text)) continue;
-        await prisma.callLog.create({
-          data: {
-            jobId: j.id,
-            callerName: n.staff,
-            direction: 'Inbound',
-            summary: n.text,
-            tags: JSON.stringify(['SurveyBooker']),
-          },
+        pendingCallLogs.push({
+          jobId: j.id,
+          callerName: n.staff || 'SurveyBooker',
+          handlerName: n.staff || 'SurveyBooker',
+          direction: 'Inbound',
+          summary: n.text,
         });
         existingSet.add(n.text);
-        notesInserted += 1;
       }
     }
+  }
+  console.log(`[backfill] jobs needing update: ${jobsToUpdate.length}, total queued notes: ${pendingCallLogs.length}`);
+  jobsUpdated = await bulkUpdateRows(
+    'jobs',
+    [
+      ['clientEmail', 'text', null],
+      ['clientHomeAddress', 'text', 255],
+      ['clientHomePostcode', 'text', 32],
+      ['propertyAddress', 'text', null],
+      ['postcode', 'text', null],
+      ['uprn', 'text', 64],
+      ['bedrooms', 'integer', null],
+      ['propertyLink', 'text', null],
+      ['tenure', 'text', 32],
+      ['listedBuilding', 'text', 16],
+      ['estateAgentName', 'text', 191],
+      ['estateAgentPhone', 'text', 64],
+      ['estateAgentEmail', 'text', 191],
+      ['accessInstructions', 'text', null],
+    ],
+    jobsToUpdate.map(({ job, data }) => ({ id: job.id, data })),
+    'jobs'
+  );
+
+  for (let i = 0; i < pendingCallLogs.length; i += 250) {
+    const chunk = pendingCallLogs.slice(i, i + 250);
+    const res = await prisma.callLog.createMany({ data: chunk }).catch(() => ({ count: 0 }));
+    notesInserted += res.count || 0;
   }
 
   console.log(JSON.stringify({ mode: 'applied', filesScanned, rowsScanned, uniqueSurveys, leadsUpdated, jobsUpdated, notesInserted }, null, 2));

@@ -106,8 +106,20 @@ export const getSurveyJobs = async (req, res, next) => {
           terms: true,
           invoices: true,
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy:
+          dashboardFilter === 'reports-to-submit'
+            ? [{ reportDueDate: 'asc' }, { createdAt: 'desc' }]
+            : { createdAt: 'desc' },
       });
+
+      if (dashboardFilter === 'reports-to-submit') {
+        rawJobs.sort((a, b) => {
+          if (!a.reportDueDate && !b.reportDueDate) return new Date(b.createdAt) - new Date(a.createdAt);
+          if (!a.reportDueDate) return 1;
+          if (!b.reportDueDate) return -1;
+          return new Date(a.reportDueDate) - new Date(b.reportDueDate);
+        });
+      }
 
       const jobs = mapByRole(rawJobs);
       return ApiResponse.success(res, { jobs, total: jobs.length });
@@ -128,7 +140,10 @@ export const getSurveyJobs = async (req, res, next) => {
           terms: true,
           invoices: true,
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy:
+          dashboardFilter === 'reports-to-submit'
+            ? [{ reportDueDate: 'asc' }, { createdAt: 'desc' }]
+            : { createdAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
       }),
