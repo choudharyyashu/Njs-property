@@ -319,6 +319,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [savingCallEdit, setSavingCallEdit] = useState(false);
   const [callForm, setCallForm] = useState({
     direction: 'Inbound',
+    party: 'Client',
     staff: currentAdminName,
     duration: '5 mins',
     subject: '',
@@ -445,6 +446,13 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
       primaryJob?.keyCollectionDetails ||
       primaryJob?.clientAccessNote ||
       '',
+    additionalClients: Array.isArray(apiClient?.additionalClients)
+      ? apiClient.additionalClients
+      : Array.isArray(primaryJob?.additionalClients)
+        ? primaryJob.additionalClients
+        : Array.isArray(primaryLead?.additionalClients)
+          ? primaryLead.additionalClients
+          : [],
     totalSpent:
       totalSettledAmount !== null
         ? formatQuoteMoney(totalSettledAmount)
@@ -502,10 +510,15 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
     const durationMins = parseInt(String(callForm.duration || '').replace(/[^0-9]/g, ''), 10) || null;
     try {
+      const partyLabel = callForm.party && callForm.party !== 'Client'
+        ? (callForm.party === 'Estate Agent' && client.estateAgentName
+            ? `Estate Agent (${client.estateAgentName})`
+            : callForm.party)
+        : (client.name || client.email || 'Client');
       await adminCrmAndLeadsApi.addCallLog({
         leadId: primaryLeadId,
         jobId: primaryJobId,
-        callerName: client.name || client.email || 'Client',
+        callerName: partyLabel,
         direction: callForm.direction || 'Inbound',
         summary: callForm.subject.trim()
           ? `${callForm.subject.trim()}: ${callForm.notes.trim()}`
@@ -531,6 +544,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
 
     setCallForm({
       direction: 'Inbound',
+      party: 'Client',
       staff: currentAdminName,
       duration: '5 mins',
       subject: '',
@@ -1465,7 +1479,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 mb-1">
                           Call Direction *
@@ -1475,8 +1489,25 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                           onChange={(e) => setCallForm({ ...callForm, direction: e.target.value })}
                           className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                         >
-                          <option value="Inbound">Inbound (Client called us)</option>
-                          <option value="Outbound">Outbound (We phoned client)</option>
+                          <option value="Inbound">Inbound (Incoming call)</option>
+                          <option value="Outbound">Outbound (Outgoing call)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          Call With *
+                        </label>
+                        <select
+                          value={callForm.party || 'Client'}
+                          onChange={(e) => setCallForm({ ...callForm, party: e.target.value })}
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                        >
+                          <option value="Client">Client</option>
+                          <option value="Estate Agent">Estate Agent</option>
+                          <option value="Vendor">Vendor</option>
+                          <option value="Surveyor">Surveyor</option>
+                          <option value="Other">Other</option>
                         </select>
                       </div>
 
@@ -2499,7 +2530,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                               estateAgentPhone: client.estateAgentPhone || '',
                               estateAgentEmail: client.estateAgentEmail || '',
                               accessNotes: client.accessNotes || '',
-                              additionalClients: Array.isArray(apiClient?.additionalClients) ? apiClient.additionalClients : [],
+                              additionalClients: Array.isArray(client.additionalClients) ? client.additionalClients : [],
                             });
                             setEditDetailsMode('contacts');
                             setEditDetailsOpen(true);
@@ -2625,7 +2656,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             estateAgentPhone: client.estateAgentPhone || '',
                             estateAgentEmail: client.estateAgentEmail || '',
                             accessNotes: client.accessNotes || '',
-                            additionalClients: Array.isArray(apiClient?.additionalClients) ? apiClient.additionalClients : [],
+                            additionalClients: Array.isArray(client.additionalClients) ? client.additionalClients : [],
                           });
                           setEditDetailsMode('property');
                           setEditDetailsOpen(true);
@@ -3670,8 +3701,13 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     estateAgentEmail: editForm.estateAgentEmail || '',
                     accessNotes: editForm.accessNotes || '',
                     additionalClients: (editForm.additionalClients || []).filter((a) => a?.name?.trim()),
-                    leadId: lead?.dbId || lead?.id || undefined,
-                    jobId: jobId || undefined,
+                    leadId:
+                      primaryLeadId ||
+                      (typeof lead?.dbId === 'number' ? lead.dbId : undefined) ||
+                      (/^\d+$/.test(String(lead?.id || '')) ? Number(lead.id) : undefined),
+                    jobId:
+                      primaryJobId ||
+                      (/^\d+$/.test(String(jobId || '')) ? Number(jobId) : undefined),
                   });
                   addToast({ type: 'success', title: 'Details Updated', message: 'Client, company, and additional client details saved.' });
                   setEditDetailsOpen(false);
