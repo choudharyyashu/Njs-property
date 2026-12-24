@@ -1782,3 +1782,83 @@ export const sendBookingReminderEmail = async ({
     simulated: false,
   };
 };
+
+/**
+ * Notify client when their report due date is updated/changed by Admin
+ */
+export const sendReportDueDateChangedEmail = async ({
+  to,
+  clientName,
+  jobRef,
+  propertyAddress,
+  surveyType,
+  dueDateUk,
+  jobId = null,
+}) => {
+  const formattedClientName = capitalizeName(clientName);
+  const subject = `Report Due Date Update (${dueDateUk}) — ${propertyAddress || jobRef}`;
+  const frontendBase = getFrontendBaseUrl();
+  const trackUrl = `${frontendBase}/customer/track-survey`;
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden;">
+      ${buildEmailHeader('NJS PROPERTY GROUP — REPORT UPDATE', 'Report Due Date Updated')}
+      <div style="padding: 28px; color: #1e293b; font-size: 14px; line-height: 1.6;">
+        <h2 style="color: #0B1F4D; font-size: 18px; margin-top: 0;">Update on Your Survey Report</h2>
+        <p>Dear ${escapeHtml(formattedClientName)},</p>
+        <p>This is a quick update regarding your ${escapeHtml(surveyType || 'RICS Survey')} for <strong>${escapeHtml(propertyAddress || 'your property')}</strong> (Ref: <strong>${escapeHtml(jobRef || '')}</strong>).</p>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0B1F4D; border-radius: 10px; padding: 14px 16px; margin: 18px 0;">
+          <p style="margin: 0; font-size: 14px; color: #0f172a;">
+            Your report will now be due on <strong>${escapeHtml(dueDateUk)}</strong>.
+          </p>
+        </div>
+        <p>Thank you for your patience. You can track the progress of your survey anytime in your client portal, or reply to this email if you have any questions.</p>
+        <p style="margin-top: 20px;">Thank you,<br/><strong>NJS Property Group</strong></p>
+        <div style="text-align: center; margin: 24px 0 8px;">
+          <a href="${trackUrl}" style="background: #0B1F4D; color: #ffffff; padding: 12px 26px; border-radius: 10px; font-weight: 700; text-decoration: none; display: inline-block; font-size: 13.5px;">Track My Survey &rarr;</a>
+        </div>
+      </div>
+      ${buildEmailFooter()}
+    </div>
+  `;
+
+  if (!to || !to.includes('@')) {
+    return await handleUnconfiguredOrFailedEmail({
+      to,
+      subject,
+      html,
+      error: 'Invalid recipient email',
+      jobId,
+    });
+  }
+
+  const sendRes = await sendViaProvider({
+    from: SENDER_EMAIL,
+    to,
+    subject,
+    html,
+    jobId,
+    templateKey: 'REPORT_DUE_DATE_CHANGED',
+    recipientRole: 'CUSTOMER',
+  });
+
+  if (!sendRes?.success) {
+    return await handleUnconfiguredOrFailedEmail({
+      to,
+      subject,
+      html,
+      isUnconfigured: sendRes?.provider === 'not_configured',
+      error: sendRes?.error || 'Failed to dispatch report due date update email',
+      jobId,
+    });
+  }
+
+  return {
+    success: true,
+    emailSent: true,
+    messageId: sendRes.messageId || null,
+    error: null,
+    provider: sendRes.provider || 'provider',
+    simulated: false,
+  };
+};

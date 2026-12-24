@@ -1,7 +1,7 @@
 import { prisma } from '../config/db.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
-import { sendInspectionBookedEmail, sendReportReadyEmail, sendPostInspectionUpdateEmail, sendInspectionWentAheadEmail } from '../services/emailService.js';
+import { sendInspectionBookedEmail, sendReportReadyEmail, sendPostInspectionUpdateEmail, sendInspectionWentAheadEmail, sendReportDueDateChangedEmail } from '../services/emailService.js';
 import { dispatchAutomatedEventEmail } from '../services/emailAutomationService.js';
 import { logActivity } from '../services/activityService.js';
 import { clearHistoryCache } from '../services/dashboardHistoryService.js';
@@ -1314,6 +1314,8 @@ export const updateReportDueDate = async (req, res, next) => {
       nextDueYmd = formatLondonDate(nextDueDate);
     }
 
+    const previousDueYmd = job.reportDueDate ? formatLondonDate(job.reportDueDate) : null;
+
     const updatedJob = await prisma.job.update({
       where: { id: job.id },
       data: { reportDueDate: nextDueDate },
@@ -1334,6 +1336,23 @@ export const updateReportDueDate = async (req, res, next) => {
         : `Report due date cleared by ${req.user?.name || 'Admin'}.`,
       metadata: { reportDueDateYmd: nextDueYmd },
     }).catch(() => {});
+
+    // Notify client when report due date is set or changed
+    if (nextDueYmd && nextDueYmd !== previousDueYmd && job.clientEmail) {
+      const [yyyy, mm, dd] = nextDueYmd.split('-');
+      const dueDateUk = `${dd}/${mm}/${yyyy}`;
+      sendReportDueDateChangedEmail({
+        to: job.clientEmail,
+        clientName: job.clientName,
+        jobRef: job.reference,
+        propertyAddress: job.propertyAddress,
+        surveyType: job.serviceType,
+        dueDateUk,
+        jobId: job.id,
+      }).catch((err) => {
+        console.error('[updateReportDueDate] Failed to send client due date email:', err?.message || err);
+      });
+    }
 
     // If set to today's UK date, trigger due-day reminders immediately without waiting for the hourly scan
     if (nextDueYmd && nextDueYmd === formatLondonDate(new Date())) {

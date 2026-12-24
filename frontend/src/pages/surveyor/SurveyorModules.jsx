@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { triggerLiveRefresh } from '../../hooks/useLiveRefresh';
 import {
@@ -2227,6 +2227,7 @@ export const SurveyorAvailabilityPage = () => {
 
   const [isHolidayModalOpen, setIsHolidayModalOpen] = useState(false);
   const [newHoliday, setNewHoliday] = useState({ label: '', from: '', to: '' });
+  const holidayToRef = useRef(null);
 
   const toggleDay = (day) => {
     setWorkingDays((prev) => ({ ...prev, [day]: !prev[day] }));
@@ -2488,14 +2489,29 @@ export const SurveyorAvailabilityPage = () => {
                 <input
                   type="date"
                   value={newHoliday.from}
-                  onChange={(e) => setNewHoliday({ ...newHoliday, from: e.target.value })}
+                  onChange={(e) => {
+                    const nextFrom = e.target.value;
+                    setNewHoliday((p) => ({
+                      ...p,
+                      from: nextFrom,
+                      to: !p.to || p.to < nextFrom ? nextFrom : p.to,
+                    }));
+                    if (nextFrom) {
+                      setTimeout(() => {
+                        holidayToRef.current?.focus();
+                        try { holidayToRef.current?.showPicker?.(); } catch {}
+                      }, 0);
+                    }
+                  }}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
                 />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">To Date</label>
                 <input
+                  ref={holidayToRef}
                   type="date"
+                  min={newHoliday.from || undefined}
                   value={newHoliday.to}
                   onChange={(e) => setNewHoliday({ ...newHoliday, to: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -43,6 +43,17 @@ const CALENDAR_COLOUR_OPTIONS = [
   { id: 'slate', label: 'Grey', swatch: '#64748b', cls: 'bg-slate-100 border-slate-400 text-slate-900' },
 ];
 const isHexColour = (val) => typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val);
+
+const advanceDateByRepeat = (dateStr, repeat, stepIdx) => {
+  if (!dateStr || stepIdx <= 0 || repeat === 'none') return dateStr;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (repeat === 'daily') dt.setUTCDate(dt.getUTCDate() + stepIdx);
+  else if (repeat === 'weekly') dt.setUTCDate(dt.getUTCDate() + stepIdx * 7);
+  else if (repeat === 'monthly') dt.setUTCMonth(dt.getUTCMonth() + stepIdx);
+  else if (repeat === 'yearly') dt.setUTCFullYear(dt.getUTCFullYear() + stepIdx);
+  return dt.toISOString().slice(0, 10);
+};
 const getColourClass = (colourId, fallbackId = 'blue') => {
   if (isHexColour(colourId)) return 'text-slate-900';
   return (CALENDAR_COLOUR_OPTIONS.find((c) => c.id === colourId) || CALENDAR_COLOUR_OPTIONS.find((c) => c.id === fallbackId))?.cls || SURVEYOR_PALETTE[0];
@@ -161,12 +172,17 @@ export function AdminDiaryView() {
   const [savingColours, setSavingColours] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedAppt, setSelectedAppt] = useState(null);
+  const [dayPopupStr, setDayPopupStr] = useState(null);
   const [dragPayload, setDragPayload] = useState(null); // { type: 'job' | 'appt', item }
 
   // Time-off & availability manager modal
   const [isManageOpen, setIsManageOpen] = useState(false);
   const [manageSurveyorId, setManageSurveyorId] = useState('');
-  const [timeOffForm, setTimeOffForm] = useState({ from: '', to: '', reason: '', allDay: false });
+  const [timeOffForm, setTimeOffForm] = useState({ from: '', to: '', reason: '', allDay: false, repeat: 'none', repeatCount: 4 });
+  const timeOffToRef = useRef(null);
+  const timeOffReasonRef = useRef(null);
+  const editTimeOffToRef = useRef(null);
+  const editTimeOffReasonRef = useRef(null);
   const [windowForm, setWindowForm] = useState({
     mode: 'date',
     specificDate: toLondonDateStr(new Date()),
@@ -194,7 +210,7 @@ export function AdminDiaryView() {
     }
   });
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
-  const [taskForm, setTaskForm] = useState({ title: '', time: '10:00', notes: '' });
+  const [taskForm, setTaskForm] = useState({ title: '', time: '10:00', notes: '', repeat: 'none', repeatCount: 4 });
 
   const saveTasks = (nextTasks) => {
     setAdminTasks(nextTasks);
@@ -208,18 +224,30 @@ export function AdminDiaryView() {
   const handleAddTask = (e) => {
     e.preventDefault();
     if (!taskForm.title.trim()) return;
-    const nextTask = {
-      id: Date.now(),
-      date: selectedDayStr,
-      title: taskForm.title.trim(),
-      time: taskForm.time || '09:00',
-      notes: taskForm.notes.trim(),
-      done: false,
-    };
-    saveTasks([nextTask, ...adminTasks]);
-    setTaskForm({ title: '', time: '10:00', notes: '' });
+    const repeatMode = taskForm.repeat || 'none';
+    const count = repeatMode === 'none' ? 1 : Math.min(52, Math.max(1, Number(taskForm.repeatCount) || 1));
+    const baseId = Date.now();
+    const newTasks = [];
+    for (let i = 0; i < count; i += 1) {
+      newTasks.push({
+        id: baseId + i,
+        date: advanceDateByRepeat(selectedDayStr, repeatMode, i),
+        title: taskForm.title.trim(),
+        time: taskForm.time || '09:00',
+        notes: taskForm.notes.trim(),
+        done: false,
+      });
+    }
+    saveTasks([...newTasks, ...adminTasks]);
+    setTaskForm({ title: '', time: '10:00', notes: '', repeat: 'none', repeatCount: 4 });
     setIsTaskModalOpen(false);
-    addToast({ type: 'success', title: 'Task Added', message: `Task added for ${formatUkDate(selectedDayStr)}.` });
+    addToast({
+      type: 'success',
+      title: 'Task Added',
+      message: count > 1
+        ? `${count} recurring tasks added starting ${formatUkDate(selectedDayStr)}.`
+        : `Task added for ${formatUkDate(selectedDayStr)}.`,
+    });
   };
 
   const handleToggleTask = (id) => {
@@ -426,15 +454,27 @@ export function AdminDiaryView() {
     if (!manageSurveyorId || !timeOffForm.from || !timeOffForm.to) return;
     const baseReason = String(timeOffForm.reason || '').trim() || 'Unavailable / Day Off';
     const finalReason = timeOffForm.allDay ? `[ALL_DAY] ${baseReason}` : baseReason;
+    const repeatMode = timeOffForm.repeat || 'none';
+    const count = repeatMode === 'none' ? 1 : Math.min(52, Math.max(1, Number(timeOffForm.repeatCount) || 1));
     try {
-      await availabilityApi.addTimeOff({
-        surveyorId: Number(manageSurveyorId),
-        from: new Date(`${timeOffForm.from}T00:00:00Z`).toISOString(),
-        to: new Date(`${timeOffForm.to}T23:59:59Z`).toISOString(),
-        reason: finalReason,
+      for (let i = 0; i < count; i += 1) {
+        const fromStr = advanceDateByRepeat(timeOffForm.from, repeatMode, i);
+        const toStr = advanceDateByRepeat(timeOffForm.to, repeatMode, i);
+        await availabilityApi.addTimeOff({
+          surveyorId: Number(manageSurveyorId),
+          from: new Date(`${fromStr}T00:00:00Z`).toISOString(),
+          to: new Date(`${toStr}T23:59:59Z`).toISOString(),
+          reason: finalReason,
+        });
+      }
+      setTimeOffForm({ from: '', to: '', reason: '', allDay: false, repeat: 'none', repeatCount: 4 });
+      addToast({
+        type: 'success',
+        title: 'Time Off Added',
+        message: count > 1
+          ? `${count} recurring time-off entries saved to surveyor calendar.`
+          : 'Blocked range saved to surveyor calendar.',
       });
-      setTimeOffForm({ from: '', to: '', reason: '', allDay: false });
-      addToast({ type: 'success', title: 'Time Off Added', message: 'Blocked range saved to surveyor calendar.' });
       triggerLiveRefresh();
       await loadDiary();
     } catch (err) {
@@ -488,11 +528,14 @@ export function AdminDiaryView() {
   const openEditTimeOff = (t) => {
     setEditingTimeOff({
       id: t.id,
+      surveyorId: t.surveyorId,
       surveyorName: t.surveyor?.name || `Surveyor #${t.surveyorId}`,
       from: toLondonDateStr(t.from),
       to: toLondonDateStr(t.to),
       reason: displayTimeOffReason(t),
       allDay: isAllDayTimeOff(t),
+      repeat: 'none',
+      repeatCount: 4,
     });
   };
 
@@ -501,13 +544,33 @@ export function AdminDiaryView() {
     if (!editingTimeOff) return;
     const baseReason = String(editingTimeOff.reason || '').trim() || 'Day Off';
     const finalReason = editingTimeOff.allDay ? `[ALL_DAY] ${baseReason}` : baseReason;
+    const repeatMode = editingTimeOff.repeat || 'none';
+    const count = repeatMode === 'none' ? 1 : Math.min(52, Math.max(1, Number(editingTimeOff.repeatCount) || 1));
     try {
       await availabilityApi.updateTimeOff(editingTimeOff.id, {
         from: new Date(`${editingTimeOff.from}T00:00:00Z`).toISOString(),
         to: new Date(`${editingTimeOff.to}T23:59:59Z`).toISOString(),
         reason: finalReason,
       });
-      addToast({ type: 'success', title: 'Time Off Updated', message: 'Blocked dates updated.' });
+      if (repeatMode !== 'none' && editingTimeOff.surveyorId) {
+        for (let i = 1; i < count; i += 1) {
+          const nextFrom = advanceDateByRepeat(editingTimeOff.from, repeatMode, i);
+          const nextTo = advanceDateByRepeat(editingTimeOff.to, repeatMode, i);
+          await availabilityApi.addTimeOff({
+            surveyorId: Number(editingTimeOff.surveyorId),
+            from: new Date(`${nextFrom}T00:00:00Z`).toISOString(),
+            to: new Date(`${nextTo}T23:59:59Z`).toISOString(),
+            reason: finalReason,
+          });
+        }
+      }
+      addToast({
+        type: 'success',
+        title: 'Time Off Updated',
+        message: repeatMode !== 'none' && count > 1
+          ? `Updated and repeated ${count - 1} more time(s).`
+          : 'Blocked dates updated.',
+      });
       setEditingTimeOff(null);
       triggerLiveRefresh();
       await loadDiary();
@@ -868,7 +931,29 @@ export function AdminDiaryView() {
               )}
             </div>
           ) : viewMode === 'month' ? (
-            <div className="grid grid-cols-7 gap-1.5 min-w-[680px]" data-testid="calendar-month-view">
+            <div className="min-w-[680px]" data-testid="calendar-month-view">
+              <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => navigateStep(-1)}
+                  aria-label="Previous month"
+                  className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <h3 className="text-lg font-extrabold tracking-tight text-[#0B1F4D]">
+                  {activeMonthLabel}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => navigateStep(1)}
+                  aria-label="Next month"
+                  className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-7 gap-1.5">
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
                 <div key={d} className="text-[11px] font-bold text-slate-500 text-center py-1">{d}</div>
               ))}
@@ -897,6 +982,11 @@ export function AdminDiaryView() {
                   <div
                     key={dayStr}
                     onClick={() => setSelectedDayStr(dayStr)}
+                    onDoubleClick={() => {
+                      setSelectedDayStr(dayStr);
+                      setDayPopupStr(dayStr);
+                    }}
+                    title="Double-click to view full day summary"
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => handleDropOnSlot(dayStr, 10)}
                     className={`min-h-[104px] p-1.5 rounded-xl border text-[11px] space-y-1 cursor-pointer ${
@@ -997,6 +1087,7 @@ export function AdminDiaryView() {
                   </div>
                 );
               })}
+              </div>
             </div>
           ) : (
             /* Week & Day Time Grid */
@@ -1020,6 +1111,11 @@ export function AdminDiaryView() {
                     <div
                       key={dayStr}
                       onClick={() => setSelectedDayStr(dayStr)}
+                      onDoubleClick={() => {
+                        setSelectedDayStr(dayStr);
+                        setDayPopupStr(dayStr);
+                      }}
+                      title="Double-click to view full day summary"
                       className={`px-1 text-center space-y-1 cursor-pointer ${dayStr === todayStr ? 'text-blue-600' : ''}`}
                     >
                       <div>{WEEKDAY_NAMES[wd]} {formatUkDate(dayStr).slice(0, 5)}</div>
@@ -1352,6 +1448,35 @@ export function AdminDiaryView() {
                   className="w-full px-3 py-2 border rounded-xl bg-white"
                 />
               </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Repeat</label>
+                  <select
+                    value={taskForm.repeat}
+                    onChange={(e) => setTaskForm((p) => ({ ...p, repeat: e.target.value }))}
+                    className="w-full px-3 py-2 border rounded-xl bg-white"
+                  >
+                    <option value="none">Does not repeat</option>
+                    <option value="daily">Every Day (Daily)</option>
+                    <option value="weekly">Every Week (Weekly)</option>
+                    <option value="monthly">Every Month (Monthly)</option>
+                    <option value="yearly">Every Year (Yearly)</option>
+                  </select>
+                </div>
+                {taskForm.repeat !== 'none' && (
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">Times (max 52)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={52}
+                      value={taskForm.repeatCount}
+                      onChange={(e) => setTaskForm((p) => ({ ...p, repeatCount: Number(e.target.value) || 1 }))}
+                      className="w-full px-3 py-2 border rounded-xl bg-white"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setIsTaskModalOpen(false)} className="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer">
@@ -1500,17 +1625,38 @@ export function AdminDiaryView() {
                   type="date"
                   required
                   value={editingTimeOff.from}
-                  onChange={(e) => setEditingTimeOff((p) => ({ ...p, from: e.target.value }))}
+                  onChange={(e) => {
+                    const nextFrom = e.target.value;
+                    setEditingTimeOff((p) => ({
+                      ...p,
+                      from: nextFrom,
+                      to: !p.to || p.to < nextFrom ? nextFrom : p.to,
+                    }));
+                    if (nextFrom) {
+                      setTimeout(() => {
+                        editTimeOffToRef.current?.focus();
+                        try { editTimeOffToRef.current?.showPicker?.(); } catch {}
+                      }, 0);
+                    }
+                  }}
                   className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
                 />
               </div>
               <div>
                 <label className="block font-bold text-slate-600 mb-1">To Date</label>
                 <input
+                  ref={editTimeOffToRef}
                   type="date"
                   required
+                  min={editingTimeOff.from || undefined}
                   value={editingTimeOff.to}
-                  onChange={(e) => setEditingTimeOff((p) => ({ ...p, to: e.target.value }))}
+                  onChange={(e) => {
+                    const nextTo = e.target.value;
+                    setEditingTimeOff((p) => ({ ...p, to: nextTo }));
+                    if (nextTo) {
+                      setTimeout(() => editTimeOffReasonRef.current?.focus(), 0);
+                    }
+                  }}
                   className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
                 />
               </div>
@@ -1518,6 +1664,7 @@ export function AdminDiaryView() {
             <div className="text-xs">
               <label className="block font-bold text-slate-600 mb-1">Reason</label>
               <input
+                ref={editTimeOffReasonRef}
                 type="text"
                 value={editingTimeOff.reason}
                 onChange={(e) => setEditingTimeOff((p) => ({ ...p, reason: e.target.value }))}
@@ -1533,6 +1680,35 @@ export function AdminDiaryView() {
               />
               <span>OFF – All Day (show as compact header badge in Week/Day view)</span>
             </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Repeat</label>
+                <select
+                  value={editingTimeOff.repeat || 'none'}
+                  onChange={(e) => setEditingTimeOff((p) => ({ ...p, repeat: e.target.value }))}
+                  className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
+                >
+                  <option value="none">Does not repeat</option>
+                  <option value="daily">Every Day (Daily)</option>
+                  <option value="weekly">Every Week (Weekly)</option>
+                  <option value="monthly">Every Month (Monthly)</option>
+                  <option value="yearly">Every Year (Yearly)</option>
+                </select>
+              </div>
+              {editingTimeOff.repeat && editingTimeOff.repeat !== 'none' && (
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Total occurrences (max 52)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={52}
+                    value={editingTimeOff.repeatCount || 4}
+                    onChange={(e) => setEditingTimeOff((p) => ({ ...p, repeatCount: Number(e.target.value) || 1 }))}
+                    className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
+                  />
+                </div>
+              )}
+            </div>
             <div className="flex items-center justify-between pt-2">
               <button
                 type="button"
@@ -1700,17 +1876,39 @@ export function AdminDiaryView() {
                   type="date"
                   required
                   value={timeOffForm.from}
-                  onChange={(e) => setTimeOffForm((p) => ({ ...p, from: e.target.value }))}
+                  onChange={(e) => {
+                    const nextFrom = e.target.value;
+                    setTimeOffForm((p) => ({
+                      ...p,
+                      from: nextFrom,
+                      to: !p.to || p.to < nextFrom ? nextFrom : p.to,
+                    }));
+                    if (nextFrom) {
+                      setTimeout(() => {
+                        timeOffToRef.current?.focus();
+                        try { timeOffToRef.current?.showPicker?.(); } catch {}
+                      }, 0);
+                    }
+                  }}
                   className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
                 />
                 <input
+                  ref={timeOffToRef}
                   type="date"
                   required
+                  min={timeOffForm.from || undefined}
                   value={timeOffForm.to}
-                  onChange={(e) => setTimeOffForm((p) => ({ ...p, to: e.target.value }))}
+                  onChange={(e) => {
+                    const nextTo = e.target.value;
+                    setTimeOffForm((p) => ({ ...p, to: nextTo }));
+                    if (nextTo) {
+                      setTimeout(() => timeOffReasonRef.current?.focus(), 0);
+                    }
+                  }}
                   className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
                 />
                 <input
+                  ref={timeOffReasonRef}
                   type="text"
                   placeholder="Reason (e.g. Annual Leave)"
                   value={timeOffForm.reason}
@@ -1727,6 +1925,32 @@ export function AdminDiaryView() {
                 />
                 <span>OFF – All Day (show as small top badge instead of blocking all day in red)</span>
               </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select
+                  value={timeOffForm.repeat}
+                  onChange={(e) => setTimeOffForm((p) => ({ ...p, repeat: e.target.value }))}
+                  className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
+                >
+                  <option value="none">Does not repeat</option>
+                  <option value="daily">Every Day (Daily)</option>
+                  <option value="weekly">Every Week (Weekly)</option>
+                  <option value="monthly">Every Month (Monthly)</option>
+                  <option value="yearly">Every Year (Yearly)</option>
+                </select>
+                {timeOffForm.repeat !== 'none' && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-rose-900 whitespace-nowrap">Repeat times:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={52}
+                      value={timeOffForm.repeatCount}
+                      onChange={(e) => setTimeOffForm((p) => ({ ...p, repeatCount: Number(e.target.value) || 1 }))}
+                      className="w-20 px-2.5 py-1.5 border rounded-lg text-xs bg-white"
+                    />
+                  </div>
+                )}
+              </div>
               <button type="submit" className="px-3 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-bold cursor-pointer">
                 Block Time Off
               </button>
@@ -1951,6 +2175,215 @@ export function AdminDiaryView() {
           </form>
         </div>
       )}
+
+      {/* Double-Click Day Overview Pop-up */}
+      {dayPopupStr && (() => {
+        const wd = new Date(`${dayPopupStr}T12:00:00Z`).getUTCDay();
+        const popAppts = diary.appointments.filter((a) => toLondonDateStr(a.start) === dayPopupStr);
+        const popTimeOffs = diary.timeOffs.filter(
+          (t) => toLondonDateStr(t.from) <= dayPopupStr && toLondonDateStr(t.to) >= dayPopupStr
+        );
+        const offIds = new Set(popTimeOffs.map((t) => t.surveyorId));
+        const popAvails = diary.availabilities.filter(
+          (av) => availMatchesDay(av, dayPopupStr, wd) && !offIds.has(av.surveyorId)
+        );
+        const popDues = (diary.reportDueJobs || []).filter(
+          (r) => r.reportDueDate && toLondonDateStr(r.reportDueDate) === dayPopupStr
+        );
+        const popTasks = adminTasks.filter((t) => t.date === dayPopupStr);
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+            onClick={() => setDayPopupStr(null)}
+          >
+            <div
+              className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[88vh] overflow-y-auto p-6 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="space-y-3 pb-3 border-b border-slate-200">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h4 className="text-base font-extrabold text-[#0B1F4D]">
+                      {WEEKDAY_NAMES[wd]} {formatUkDate(dayPopupStr)} {dayPopupStr === todayStr ? '(Today)' : ''}
+                    </h4>
+                    <p className="text-[11px] text-slate-500">All scheduled inspections, reports due, surveyor availability, days off, and admin tasks</p>
+                  </div>
+                  <button type="button" onClick={() => setDayPopupStr(null)} className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 shrink-0 cursor-pointer">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDayStr(dayPopupStr);
+                      setDayPopupStr(null);
+                      setIsTaskModalOpen(true);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer"
+                  >
+                    + Add Task
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimeOffForm((p) => ({ ...p, from: dayPopupStr, to: dayPopupStr }));
+                      setWindowForm((p) => ({ ...p, mode: 'date', specificDate: dayPopupStr }));
+                      setDayPopupStr(null);
+                      setIsManageOpen(true);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    + Availability / Off
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-4 text-xs">
+                {/* Scheduled Inspections */}
+                <div className="space-y-1.5">
+                  <div className="font-extrabold uppercase tracking-wider text-slate-500 text-[11px]">
+                    Scheduled Inspections ({popAppts.length})
+                  </div>
+                  {popAppts.length === 0 ? (
+                    <p className="text-slate-400">No inspections scheduled.</p>
+                  ) : (
+                    popAppts.map((a) => (
+                      <button
+                        key={`pop-appt-${a.id}`}
+                        type="button"
+                        style={!conflictSet.has(a.id) ? getCustomHexStyle(diary.colourPreferences?.surveyors?.[String(a.surveyorId)]) : undefined}
+                        onClick={() => {
+                          setDayPopupStr(null);
+                          setSelectedAppt(a);
+                        }}
+                        className={`w-full text-left p-2.5 rounded-xl border-l-4 cursor-pointer flex items-center justify-between gap-2 ${
+                          conflictSet.has(a.id) ? 'bg-rose-50 border-rose-600 text-rose-950' : surveyorColorMap.get(a.surveyorId) || 'bg-slate-50 border-slate-400'
+                        }`}
+                      >
+                        <div>
+                          <div className="font-bold">{toLondonTimeStr(a.start)}–{toLondonTimeStr(a.end)} • {a.job?.reference}</div>
+                          <div className="text-[11px] opacity-80">{a.job?.propertyAddress} ({a.job?.postcode})</div>
+                        </div>
+                        <span className="font-semibold text-[11px] shrink-0">{a.surveyor?.name || 'Unassigned'}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+
+                {/* Reports Due */}
+                <div className="space-y-1.5">
+                  <div className="font-extrabold uppercase tracking-wider text-amber-800 text-[11px]">
+                    Reports Due ({popDues.length})
+                  </div>
+                  {popDues.length === 0 ? (
+                    <p className="text-slate-400">No reports due on this date.</p>
+                  ) : (
+                    popDues.map((r) => (
+                      <button
+                        key={`pop-due-${r.id}`}
+                        type="button"
+                        onClick={() => {
+                          setDayPopupStr(null);
+                          navigate(`/admin/jobs/${r.id}`);
+                        }}
+                        className="w-full text-left p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 border-l-4 border-l-amber-500 cursor-pointer flex items-center justify-between gap-2"
+                      >
+                        <div>
+                          <div className="font-bold text-amber-950">Due: {r.reference} — {r.clientName || 'Client'}</div>
+                          <div className="text-[11px] text-amber-800">{r.propertyAddress} ({r.postcode})</div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-bold shrink-0">Open Job</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+
+                {/* Surveyor Availability & Time Off */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <div className="font-extrabold uppercase tracking-wider text-emerald-800 text-[11px]">
+                      Surveyor Availability ({popAvails.length})
+                    </div>
+                    {popAvails.length === 0 ? (
+                      <p className="text-slate-400">No availability windows.</p>
+                    ) : (
+                      popAvails.map((av) => {
+                        const surv = diary.surveyors.find((s) => s.id === av.surveyorId);
+                        return (
+                          <button
+                            key={`pop-av-${av.id}`}
+                            type="button"
+                            onClick={() => {
+                              setDayPopupStr(null);
+                              openEditWindowModal(av);
+                            }}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-semibold cursor-pointer"
+                          >
+                            {surv?.name || `Surveyor #${av.surveyorId}`}: {av.startTime}–{av.endTime}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="font-extrabold uppercase tracking-wider text-rose-800 text-[11px]">
+                      Days Off / Leave ({popTimeOffs.length})
+                    </div>
+                    {popTimeOffs.length === 0 ? (
+                      <p className="text-slate-400">No time off blocked.</p>
+                    ) : (
+                      popTimeOffs.map((t) => (
+                        <button
+                          key={`pop-to-${t.id}`}
+                          type="button"
+                          onClick={() => {
+                            setDayPopupStr(null);
+                            openEditTimeOff(t);
+                          }}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-900 font-semibold cursor-pointer"
+                        >
+                          {t.surveyor?.name}: {displayTimeOffReason(t)}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {/* Admin Tasks */}
+                <div className="space-y-1.5">
+                  <div className="font-extrabold uppercase tracking-wider text-slate-500 text-[11px]">
+                    Admin Tasks ({popTasks.length})
+                  </div>
+                  {popTasks.length === 0 ? (
+                    <p className="text-slate-400">No admin tasks for this date.</p>
+                  ) : (
+                    popTasks.map((t) => (
+                      <div key={`pop-task-${t.id}`} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(t.done)}
+                            onChange={() => handleToggleTask(t.id)}
+                            className="rounded border-slate-300"
+                          />
+                          <span className={t.done ? 'line-through text-slate-400' : 'font-semibold text-slate-800'}>
+                            {t.time ? `${t.time} • ` : ''}{t.title}
+                          </span>
+                        </label>
+                        <button type="button" onClick={() => handleDeleteTask(t.id)} className="text-rose-600 text-[11px] font-semibold cursor-pointer">
+                          Delete
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

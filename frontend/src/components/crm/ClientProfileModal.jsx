@@ -3414,6 +3414,28 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                           >
                             Download
                           </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm(`Delete "${doc.originalName}"?`)) return;
+                              try {
+                                await api.delete(`/documents/${doc.id}`);
+                                clientFileCache.clear();
+                                await fetchClientFile(true);
+                                triggerLiveRefresh();
+                                addToast({ type: 'success', title: 'Document Deleted', message: `${doc.originalName} removed.` });
+                              } catch (err) {
+                                addToast({
+                                  type: 'error',
+                                  title: 'Delete Failed',
+                                  message: err?.response?.data?.message || err?.message || 'Unable to delete document.',
+                                });
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 cursor-pointer"
+                          >
+                            Delete
+                          </button>
                         </div>
                       </div>
                     ))}

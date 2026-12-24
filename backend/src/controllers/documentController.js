@@ -292,3 +292,56 @@ export const uploadProtectedDocument = async (req, res, next) => {
     next(error);
   }
 };
+
+/**
+ * DELETE /api/v1/documents/:id
+ * Admin-only deletion of an uploaded document (disk file + DB record).
+ */
+export const deleteProtectedDocument = async (req, res, next) => {
+  try {
+    const docId = parseInt(req.params.id, 10);
+    if (!docId || Number.isNaN(docId)) {
+      throw ApiError.badRequest('Invalid document ID');
+    }
+
+    const doc = await prisma.document.findUnique({ where: { id: docId } });
+    if (!doc) {
+      throw ApiError.notFound('Document not found');
+    }
+
+    if (doc.storagePath) {
+      try {
+        const absPath = resolveStoragePath(doc.storagePath);
+        cleanupFile(absPath);
+      } catch {
+        // ignore missing file on disk
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.reportVersion.deleteMany({ where: { documentId: docId } }).catch(() => {});
+      if (doc.jobId) {
+        const expectedUrl = buildDocumentDownloadUrl(docId);
+        await tx.job.updateMany({
+          where: { id: doc.jobId, reportPdfUrl: expectedUrl },
+          data: { reportPdfUrl: null },
+        });
+      }
+      await tx.document.delete({ where: { id: docId } });
+    });
+
+    if (doc.jobId) {
+      await logActivity({
+        jobId: doc.jobId,
+        type: 'DOCUMENT_DELETED',
+        actorType: 'ADMIN',
+        actorId: req.user?.id || null,
+        summary: `Document "${doc.originalName}" (${doc.type}) deleted by ${req.user?.name || req.user?.email || 'Admin'}.`,
+      }).catch(() => {});
+    }
+
+    return ApiResponse.success(res, { deletedId: docId }, 'Document deleted');
+  } catch (error) {
+    next(error);
+  }
+};

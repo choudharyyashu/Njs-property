@@ -21,6 +21,7 @@ import {
   Send,
   ShieldAlert,
   StickyNote,
+  Trash2,
   Upload,
   User,
   Ban,
@@ -1831,13 +1832,31 @@ export const JobFilePage = () => {
                           </div>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => downloadProtectedFile(`/documents/${doc.id}/download`, doc.originalName)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-[#0B1F4D] hover:bg-slate-50 cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5" /> Download
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => downloadProtectedFile(`/documents/${doc.id}/download`, doc.originalName)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-[#0B1F4D] hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" /> Download
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Delete "${doc.originalName}"?`)) return;
+                            try {
+                              await api.delete(`/documents/${doc.id}`);
+                              addToast({ type: 'success', title: 'Deleted', message: 'Document deleted' });
+                              await loadJobFile();
+                            } catch (err) {
+                              addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to delete document' });
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Delete
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
