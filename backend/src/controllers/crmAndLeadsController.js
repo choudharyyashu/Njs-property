@@ -511,6 +511,7 @@ export const addInternalNote = async (req, res, next) => {
         authorName: req.user?.name || null,
         title: String(title || '').trim() || null,
         fullNote: cleanNote,
+        ...(jobNote ? { jobNoteId: jobNote.id } : {}),
       },
     });
 
@@ -554,6 +555,17 @@ export const updateInternalNote = async (req, res, next) => {
         },
       },
     });
+
+    if (existingMeta.jobNoteId) {
+      const effectiveTitle = hasTitleField ? cleanTitle : (existingMeta.title || '');
+      const syncedContent = effectiveTitle ? `${effectiveTitle}: ${cleanNote}` : cleanNote;
+      await prisma.jobNote
+        .update({
+          where: { id: Number(existingMeta.jobNoteId) },
+          data: { content: syncedContent },
+        })
+        .catch(() => {});
+    }
 
     return ApiResponse.success(res, { activity: updated }, 'Internal note updated');
   } catch (error) {

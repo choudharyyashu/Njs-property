@@ -105,6 +105,8 @@ const mapBackendJobToFrontend = (bj) => {
     surveyorId: sId,
     status: mappedStatus,
     stage: stage,
+    cancelled: Boolean(bj.cancelled),
+    cancelReason: bj.cancellationReason || bj.cancelReason || '',
     timelineStep: Number(bj.timelineStep) || calculatedTimelineStep,
     termsStatus,
     paymentStatus,
@@ -1246,15 +1248,17 @@ export const AdminJobsPage = () => {
                     );
                     const isWaiting = !row.canBook || row.termsStatus !== 'Signed' || row.paymentStatus !== 'Paid';
                     const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
-                    const isDueToday = Boolean(row.reportDueIso && row.stage !== 'COMPLETE' && row.reportDueIso === todayIso);
-                    const isOverdue = Boolean(row.reportDueIso && row.stage !== 'COMPLETE' && row.reportDueIso < todayIso);
+                    const isDueToday = Boolean(row.reportDueIso && !row.cancelled && row.stage !== 'COMPLETE' && row.reportDueIso === todayIso);
+                    const isOverdue = Boolean(row.reportDueIso && !row.cancelled && row.stage !== 'COMPLETE' && row.reportDueIso < todayIso);
 
                     return (
                       <tr
                         key={row.id}
                         onClick={() => navigate(`${baseJobsPath}/${row.id}`)}
                         className={`hover:bg-slate-50/80 transition-colors cursor-pointer group ${
-                          dashboardFilter === 'reports-to-submit' && (isDueToday || isOverdue)
+                          row.cancelled
+                            ? 'bg-rose-50/40 hover:bg-rose-50/70'
+                            : dashboardFilter === 'reports-to-submit' && (isDueToday || isOverdue)
                             ? 'bg-rose-50/50 hover:bg-rose-50/80'
                             : ''
                         }`}
@@ -1281,7 +1285,7 @@ export const AdminJobsPage = () => {
                             <Clock className="w-2.5 h-2.5 text-slate-400 shrink-0" />
                             <span>{row.timeSlot}</span>
                           </div>
-                          {row.reportDueDate && row.stage !== 'COMPLETE' && (
+                          {row.reportDueDate && !row.cancelled && row.stage !== 'COMPLETE' && (
                             <div
                               className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${
                                 isDueToday || isOverdue
@@ -1372,6 +1376,14 @@ export const AdminJobsPage = () => {
                         {/* 5. SurveyBooker Stage */}
                         <td className="py-3.5 px-4 min-w-[170px] whitespace-nowrap">
                           <div className="flex flex-col items-start gap-1">
+                            {row.cancelled && (
+                              <span
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300 uppercase"
+                                title={row.cancelReason ? `Reason: ${row.cancelReason}` : 'Job Cancelled'}
+                              >
+                                Cancelled
+                              </span>
+                            )}
                             <StatusPill status={row.status} />
                             {row.bookingReminderCount ? (
                               <span

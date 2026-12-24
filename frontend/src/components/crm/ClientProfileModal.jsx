@@ -790,6 +790,14 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                     {lead?.isHistorical || clientFile?.leads?.some((l) => l.isHistorical) ? 'Archived' : (client.status || 'Active Client')}
                   </span>
+                  {(primaryJob?.cancelled || String(primaryLead?.status || '').toUpperCase() === 'LOST') && (
+                    <span
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-500/30 text-rose-200 border border-rose-400/50 uppercase"
+                      title={primaryJob?.cancelReason ? `Reason: ${primaryJob.cancelReason}` : 'Service Cancelled'}
+                    >
+                      Cancelled
+                    </span>
+                  )}
                 </div>
 
                 {/* Contact Pill Row */}

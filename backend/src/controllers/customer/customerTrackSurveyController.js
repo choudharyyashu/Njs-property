@@ -319,6 +319,9 @@ export const getSurveyTracking = async (req, res, next) => {
       stageModel: getStageModelMeta(),
       inspectionDate: job.inspectionDate,
       inspectionTime: job.inspectionTime,
+      cancelled: Boolean(job.cancelled),
+      cancelReason: job.cancellationReason || null,
+      cancelledAt: job.cancelledAt || null,
       surveyor: toCustomerSurveyorDTO(job.surveyor),
     });
   } catch (error) {

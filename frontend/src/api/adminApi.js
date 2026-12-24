@@ -351,6 +351,7 @@ export const availabilityApi = {
   getSlots: (params) => api.get('/availability/slots', { params }),
   bookSlot: (data) => api.post('/availability/book', data),
   getDiary: (params) => api.get('/availability/diary', { params }),
+  saveColours: (data) => api.put('/availability/colours', data),
   rescheduleAppointment: (id, data) => api.patch(`/availability/appointments/${id}/reschedule`, data),
   getScheduleConfig: (surveyorId) =>
     api.get('/availability/schedule-config', { params: surveyorId ? { surveyorId } : {} }),

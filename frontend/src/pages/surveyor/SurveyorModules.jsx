@@ -61,9 +61,19 @@ export const SurveyorCalendarPage = () => {
   const { user } = useAuth();
   const { jobs, updateJob } = useJobs();
 
-  // Fetch surveyor calendar API
+  const [myWindows, setMyWindows] = useState([]);
+  const [myTimeOffs, setMyTimeOffs] = useState([]);
+
+  // Fetch surveyor calendar API & availability/time-off schedule
   useEffect(() => {
     surveyorCalendarApi.getCalendar().catch((err) => { console.warn('Surveyor API fetch note:', err); });
+    surveyorAvailabilityApi.getSchedule()
+      .then((res) => {
+        const data = res?.data?.data || res?.data || res || {};
+        setMyWindows(Array.isArray(data.windows) ? data.windows : []);
+        setMyTimeOffs(Array.isArray(data.timeOffs) ? data.timeOffs : []);
+      })
+      .catch(() => {});
   }, []);
 
   const isAdminView = user?.role === 'super_admin' || user?.role === 'admin' || user?.email === 'admin@demo.com';
@@ -236,6 +246,36 @@ export const SurveyorCalendarPage = () => {
   const selectedDayObj = dynamicDays.find((d) => d.dateFormatted === selectedDateFormatted);
   const selectedDayLabel = selectedDayObj ? selectedDayObj.label : selectedDateFormatted;
 
+  const selectedDayIso = useMemo(() => {
+    const [dd, mm, yyyy] = String(selectedDateFormatted || '').split('/');
+    return dd && mm && yyyy ? `${yyyy}-${mm}-${dd}` : '';
+  }, [selectedDateFormatted]);
+
+  const selectedDayTimeOffs = useMemo(() => {
+    if (!selectedDayIso) return [];
+    return myTimeOffs.filter((t) => {
+      const f = String(t.from || '').slice(0, 10);
+      const to = String(t.to || '').slice(0, 10);
+      return f && to && f <= selectedDayIso && to >= selectedDayIso;
+    });
+  }, [myTimeOffs, selectedDayIso]);
+
+  const selectedDayWindows = useMemo(() => {
+    if (!selectedDayIso) return [];
+    const wd = new Date(`${selectedDayIso}T12:00:00Z`).getUTCDay();
+    return myWindows.filter((w) => {
+      if (w.specificDate) return String(w.specificDate).slice(0, 10) === selectedDayIso;
+      return Number(w.weekday) === wd;
+    });
+  }, [myWindows, selectedDayIso]);
+
+  const selectedDayReportDues = useMemo(() => {
+    return myJobs.filter((j) => {
+      if (!j || j.status === 'Completed' || !j.reportDueDate) return false;
+      return normalizeToUKDate(j.reportDueDate) === selectedDateFormatted;
+    });
+  }, [myJobs, selectedDateFormatted]);
+
   const handleJumpToAppointmentDate = (aptDate) => {
     if (!aptDate) return;
     const parts = aptDate.split('/');
@@ -406,6 +446,32 @@ export const SurveyorCalendarPage = () => {
             {dayAppointments.length} Appointment{dayAppointments.length !== 1 ? 's' : ''} on this date
           </span>
         </div>
+
+        {/* Availability / Leave & Reports Due Strip */}
+        {(selectedDayTimeOffs.length > 0 || selectedDayWindows.length > 0 || selectedDayReportDues.length > 0) && (
+          <div className="flex flex-wrap gap-2">
+            {selectedDayTimeOffs.map((t) => (
+              <span key={`to-${t.id}`} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
+                Leave / Blocked: {t.reason || 'Day Off'}
+              </span>
+            ))}
+            {selectedDayTimeOffs.length === 0 && selectedDayWindows.map((w) => (
+              <span key={`win-${w.id}`} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                Available: {w.startTime}–{w.endTime}
+              </span>
+            ))}
+            {selectedDayReportDues.map((r) => (
+              <button
+                key={`due-${r.id}`}
+                type="button"
+                onClick={() => navigate(`/surveyor/upload-reports?jobId=${encodeURIComponent(r.jobNo || r.id)}`)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer"
+              >
+                Report Due: {r.jobNo || r.id} ({r.property || r.propertyAddress || 'Property'})
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="space-y-4">
           {dayAppointments.map((apt) => (

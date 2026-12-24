@@ -197,6 +197,8 @@ export const CustomerDashboardPage = () => {
             propertyAddress: dashPayload.activeJob.propertyAddress || dashPayload.activeJob.property,
             surveyType: dashPayload.activeJob.serviceType,
             status: syncedStatus,
+            cancelled: Boolean(dashPayload.activeJob.cancelled),
+            cancelReason: dashPayload.activeJob.cancelReason || null,
             stage: dashPayload.activeJob.stage || (isDelivered ? 'COMPLETE' : (isQA ? 'QA_REVIEW' : (isBooked ? 'BOOKED' : (hasPaid ? 'PAID' : (isTermsSigned ? 'SIGNED' : (isAccepted ? 'ACCEPTED' : (isQuoted ? 'QUOTE' : 'ENQUIRY'))))))),
             timelineStep: calculatedStep,
             surveyor: dashPayload.activeJob.surveyor?.name || dashPayload.activeJob.surveyor || 'Pending Allocation',
@@ -295,6 +297,8 @@ export const CustomerDashboardPage = () => {
       1
     ),
     status: getStageLabel(normApiStage) || (isApiJobPaid ? 'Paid' : (baseJob?.status || apiActiveJob?.status || 'Enquiry')),
+    cancelled: Boolean(apiActiveJob?.cancelled || apiTracking?.cancelled || baseJob?.cancelled),
+    cancelReason: apiActiveJob?.cancelReason || apiTracking?.cancelReason || baseJob?.cancelReason || null,
     stage: normApiStage || 'ENQUIRY',
     paymentStatus: (isApiJobPaid || baseJob?.paymentStatus === 'Paid')
       ? 'Paid'

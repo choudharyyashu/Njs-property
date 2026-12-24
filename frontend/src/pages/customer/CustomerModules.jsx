@@ -4341,7 +4341,7 @@ export const CustomerTrackSurveyPage = () => {
       )}
 
       {/* Authoritative Next Step Action Card from DB State */}
-      {apiTracking?.nextStep && (
+      {apiTracking?.nextStep && !(myJob?.cancelled || apiTracking?.cancelled) && (
         <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-[#0B1F4D] via-[#1E3A8A] to-[#1E40AF] text-white shadow-md border border-blue-400/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div className="p-3 rounded-2xl bg-white/10 text-white shrink-0 border border-white/15">
@@ -4385,6 +4385,8 @@ export const CustomerTrackSurveyPage = () => {
           surveyor: surveyorName,
           surveyType: surveyType || apiTracking?.serviceType || 'RICS Level 2 Home Survey',
           timelineStep: currentStep,
+          cancelled: Boolean(myJob?.cancelled || apiTracking?.cancelled),
+          cancelReason: myJob?.cancelReason || apiTracking?.cancelReason || null,
           termsStatus: termsSigned ? 'Signed' : 'Pending',
           paymentStatus: paymentSettled ? 'Paid' : (myJob?.paymentStatus || 'Pending'),
           date: (() => {

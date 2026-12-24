@@ -6,7 +6,17 @@ import { getAdminOperationsEmail } from './adminNotificationService.js';
 import { buildEmailHeader, buildEmailFooter, escapeHtml } from './emailService.js';
 import { isUserInactiveByEmail } from './emailAutomationService.js';
 
-const ONE_HOUR_MS = 60 * 60 * 1000;
+const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+
+function getLondonHour(date = new Date()) {
+  return Number(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/London',
+      hour: '2-digit',
+      hour12: false,
+    }).format(date)
+  );
+}
 
 function formatUkDisplayDate(dateStr) {
   if (!dateStr) return 'Today';
@@ -22,16 +32,27 @@ function formatUkDisplayDate(dateStr) {
 
 /**
  * Scan active inspected/drafting/QA jobs whose reportDueDate falls on today's UK date.
+ * - Runs between 2:00 PM and 3:00 PM UK time (14:00–14:59 Europe/London) unless force=true.
  * - Sends 1 email reminder per job per due day to Admin operations email (deduped via EmailLog).
- * - Creates 1 in-portal Notification per job per due day for the assigned Surveyor.
+ * - Sends 1 email reminder + 1 in-portal Notification per job per due day to the assigned Surveyor.
  */
-export async function runReportDueReminderScan() {
+export async function runReportDueReminderScan({ force = false } = {}) {
   const { todayStr, startUtc, endUtc } = getLondonTodayRange();
+  const londonHour = getLondonHour();
+  if (!force && londonHour !== 14) {
+    return {
+      skipped: true,
+      reason: 'outside_2pm_3pm_uk_window',
+      londonHour,
+      todayStr,
+    };
+  }
 
   const dueTodayJobs = await prisma.job.findMany({
     where: {
       cancelled: false,
       isHistorical: false,
+      qaApprovedAt: null,
       stage: { in: ['INSPECTED', 'DRAFTING', 'QA_REVIEW'] },
       reportDueDate: { gte: startUtc, lt: endUtc },
     },
@@ -50,6 +71,7 @@ export async function runReportDueReminderScan() {
   const adminInactive = await isUserInactiveByEmail(adminEmail);
 
   let adminEmailsSent = 0;
+  let surveyorEmailsSent = 0;
   let surveyorNotificationsCreated = 0;
 
   for (const job of dueTodayJobs) {
@@ -131,12 +153,63 @@ export async function runReportDueReminderScan() {
         }).catch(() => {});
         surveyorNotificationsCreated++;
       }
+
+      // 3. Individual Surveyor email reminder (1 per job per due day)
+      const surveyorEmail = job.surveyor?.email ? String(job.surveyor.email).toLowerCase().trim() : '';
+      if (surveyorEmail && !(await isUserInactiveByEmail(surveyorEmail))) {
+        const survDedupeKey = `REPORT_DUE_SURVEYOR_${job.id}_${todayStr}`;
+        const existingSurvLog = await prisma.emailLog.findUnique({ where: { dedupeKey: survDedupeKey } }).catch(() => null);
+        if (!existingSurvLog) {
+          const survSubject = `Reminder: Survey Report Due Today — ${job.reference} (${job.propertyAddress})`;
+          const survHtml = `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;">
+              ${buildEmailHeader('NJS PROPERTY GROUP — SURVEYOR REPORT REMINDER', `Report Due Today (${dueDisplay})`)}
+              <div style="padding: 24px; color: #1e293b; font-size: 14px; line-height: 1.6;">
+                <p>Dear ${escapeHtml(surveyorName)},</p>
+                <p>This is an automated reminder that your survey report for the instruction below is <strong>due today (${escapeHtml(dueDisplay)})</strong>:</p>
+                <table style="width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px;">
+                  <tr><td style="padding: 6px 0; color: #64748b; width: 150px;"><strong>Job Reference:</strong></td><td style="padding: 6px 0;">${escapeHtml(job.reference)}</td></tr>
+                  <tr><td style="padding: 6px 0; color: #64748b;"><strong>Property:</strong></td><td style="padding: 6px 0;">${escapeHtml(job.propertyAddress)} (${escapeHtml(job.postcode)})</td></tr>
+                  <tr><td style="padding: 6px 0; color: #64748b;"><strong>Current Stage:</strong></td><td style="padding: 6px 0;">${escapeHtml(job.stage)}</td></tr>
+                  <tr><td style="padding: 6px 0; color: #64748b;"><strong>Report Due Date:</strong></td><td style="padding: 6px 0;"><strong>${escapeHtml(dueDisplay)}</strong></td></tr>
+                </table>
+                <p>Please upload and submit the completed report via your Surveyor Portal.</p>
+              </div>
+              ${buildEmailFooter()}
+            </div>
+          `;
+          const survEmailRes = await sendViaProvider({
+            from,
+            to: [surveyorEmail],
+            subject: survSubject,
+            html: survHtml,
+          }).catch((e) => ({ success: false, error: e.message }));
+
+          await prisma.emailLog.create({
+            data: {
+              jobId: job.id,
+              recipientEmail: surveyorEmail,
+              recipientRole: 'SURVEYOR',
+              templateKey: 'REPORT_DUE_TODAY_SURVEYOR',
+              dedupeKey: survDedupeKey,
+              status: survEmailRes?.success ? 'SENT' : 'FAILED',
+              providerId: survEmailRes?.messageId || null,
+              subject: survSubject,
+              htmlBody: survHtml,
+              errorMessage: survEmailRes?.error || null,
+            },
+          }).catch(() => {});
+
+          if (survEmailRes?.success) surveyorEmailsSent++;
+        }
+      }
     }
   }
 
   return {
     scanned: dueTodayJobs.length,
     adminEmailsSent,
+    surveyorEmailsSent,
     surveyorNotificationsCreated,
     todayStr,
   };
@@ -152,7 +225,7 @@ export function startReportDueReminderScheduler() {
     runReportDueReminderScan().catch((err) => {
       logger.warn(`[reportDueReminderJob] scan failed: ${err?.message || err}`);
     });
-  }, ONE_HOUR_MS);
+  }, FIFTEEN_MINUTES_MS);
 
   if (typeof timer.unref === 'function') {
     timer.unref();

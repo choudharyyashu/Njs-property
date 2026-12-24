@@ -28,6 +28,31 @@ const SURVEYOR_PALETTE = [
   'bg-cyan-50 border-cyan-400 text-cyan-950',
   'bg-rose-50 border-rose-400 text-rose-950',
 ];
+const CALENDAR_COLOUR_OPTIONS = [
+  { id: 'blue', label: 'Blue', swatch: '#3b82f6', cls: 'bg-blue-50 border-blue-400 text-blue-950' },
+  { id: 'emerald', label: 'Green', swatch: '#10b981', cls: 'bg-emerald-50 border-emerald-400 text-emerald-950' },
+  { id: 'violet', label: 'Purple', swatch: '#8b5cf6', cls: 'bg-violet-50 border-violet-400 text-violet-950' },
+  { id: 'amber', label: 'Amber', swatch: '#f59e0b', cls: 'bg-amber-100 border-amber-500 text-amber-950' },
+  { id: 'orange', label: 'Orange', swatch: '#f97316', cls: 'bg-orange-50 border-orange-400 text-orange-950' },
+  { id: 'cyan', label: 'Teal', swatch: '#06b6d4', cls: 'bg-cyan-50 border-cyan-400 text-cyan-950' },
+  { id: 'sky', label: 'Sky', swatch: '#0ea5e9', cls: 'bg-sky-50 border-sky-400 text-sky-950' },
+  { id: 'rose', label: 'Red', swatch: '#f43f5e', cls: 'bg-rose-50 border-rose-400 text-rose-950' },
+  { id: 'indigo', label: 'Indigo', swatch: '#6366f1', cls: 'bg-indigo-50 border-indigo-400 text-indigo-950' },
+  { id: 'pink', label: 'Pink', swatch: '#ec4899', cls: 'bg-pink-50 border-pink-400 text-pink-950' },
+  { id: 'lime', label: 'Lime', swatch: '#84cc16', cls: 'bg-lime-50 border-lime-500 text-lime-950' },
+  { id: 'slate', label: 'Grey', swatch: '#64748b', cls: 'bg-slate-100 border-slate-400 text-slate-900' },
+];
+const isHexColour = (val) => typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val);
+const getColourClass = (colourId, fallbackId = 'blue') => {
+  if (isHexColour(colourId)) return 'text-slate-900';
+  return (CALENDAR_COLOUR_OPTIONS.find((c) => c.id === colourId) || CALENDAR_COLOUR_OPTIONS.find((c) => c.id === fallbackId))?.cls || SURVEYOR_PALETTE[0];
+};
+const getColourSwatch = (colourId, fallbackId = 'blue') => {
+  if (isHexColour(colourId)) return colourId;
+  return (CALENDAR_COLOUR_OPTIONS.find((c) => c.id === colourId) || CALENDAR_COLOUR_OPTIONS.find((c) => c.id === fallbackId))?.swatch || '#3b82f6';
+};
+const getCustomHexStyle = (colourId) =>
+  isHexColour(colourId) ? { backgroundColor: `${colourId}1F`, borderColor: colourId, color: '#0f172a' } : undefined;
 
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
@@ -129,7 +154,11 @@ export function AdminDiaryView() {
     conflictIds: [],
     services: [],
     timeOffRequiresApproval: false,
+    colourPreferences: { surveyors: {}, reportDue: 'amber', adminTask: 'blue' },
   });
+  const [isColourModalOpen, setIsColourModalOpen] = useState(false);
+  const [colourForm, setColourForm] = useState({ surveyors: {}, reportDue: 'amber', adminTask: 'blue' });
+  const [savingColours, setSavingColours] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedAppt, setSelectedAppt] = useState(null);
   const [dragPayload, setDragPayload] = useState(null); // { type: 'job' | 'appt', item }
@@ -137,7 +166,7 @@ export function AdminDiaryView() {
   // Time-off & availability manager modal
   const [isManageOpen, setIsManageOpen] = useState(false);
   const [manageSurveyorId, setManageSurveyorId] = useState('');
-  const [timeOffForm, setTimeOffForm] = useState({ from: '', to: '', reason: '' });
+  const [timeOffForm, setTimeOffForm] = useState({ from: '', to: '', reason: '', allDay: false });
   const [windowForm, setWindowForm] = useState({
     mode: 'date',
     specificDate: toLondonDateStr(new Date()),
@@ -147,11 +176,15 @@ export function AdminDiaryView() {
   });
   const availMatchesDay = (av, dayStr, wd) =>
     av?.specificDate ? av.specificDate === dayStr : av?.weekday === wd;
+  const isAllDayTimeOff = (t) => String(t?.reason || '').startsWith('[ALL_DAY]');
+  const displayTimeOffReason = (t) =>
+    String(t?.reason || '').replace(/^\[ALL_DAY\]\s*/i, '').trim() || 'Day Off';
   const [editingTimeOff, setEditingTimeOff] = useState(null);
   const [editingWindow, setEditingWindow] = useState(null);
 
   const todayStr = toLondonDateStr(new Date());
   const [selectedDayStr, setSelectedDayStr] = useState(() => toLondonDateStr(new Date()));
+  const [expandedMonthDays, setExpandedMonthDays] = useState(() => new Set());
   const [adminTasks, setAdminTasks] = useState(() => {
     try {
       const saved = localStorage.getItem('njs_admin_calendar_tasks');
@@ -238,6 +271,7 @@ export function AdminDiaryView() {
         conflictIds: data.conflictIds || [],
         services: data.services || [],
         timeOffRequiresApproval: Boolean(data.timeOffRequiresApproval),
+        colourPreferences: data.colourPreferences || { surveyors: {}, reportDue: 'amber', adminTask: 'blue' },
       });
       if (!manageSurveyorId && data.surveyors?.length > 0) {
         setManageSurveyorId(String(data.surveyors[0].id));
@@ -275,11 +309,45 @@ export function AdminDiaryView() {
 
   const surveyorColorMap = useMemo(() => {
     const map = new Map();
+    const custom = diary.colourPreferences?.surveyors || {};
     diary.surveyors.forEach((s, idx) => {
-      map.set(s.id, SURVEYOR_PALETTE[idx % SURVEYOR_PALETTE.length]);
+      const customId = custom[String(s.id)];
+      map.set(s.id, customId ? getColourClass(customId) : SURVEYOR_PALETTE[idx % SURVEYOR_PALETTE.length]);
     });
     return map;
-  }, [diary.surveyors]);
+  }, [diary.surveyors, diary.colourPreferences]);
+
+  const openColourModal = () => {
+    const current = diary.colourPreferences || { surveyors: {}, reportDue: 'amber', adminTask: 'blue' };
+    const surveyorsMap = { ...(current.surveyors || {}) };
+    diary.surveyors.forEach((s, idx) => {
+      if (!surveyorsMap[String(s.id)]) {
+        surveyorsMap[String(s.id)] = CALENDAR_COLOUR_OPTIONS[idx % 6].id;
+      }
+    });
+    setColourForm({
+      surveyors: surveyorsMap,
+      reportDue: current.reportDue || 'amber',
+      adminTask: current.adminTask || 'blue',
+    });
+    setIsColourModalOpen(true);
+  };
+
+  const handleSaveColours = async (e) => {
+    e.preventDefault();
+    setSavingColours(true);
+    try {
+      await availabilityApi.saveColours(colourForm);
+      setDiary((prev) => ({ ...prev, colourPreferences: colourForm }));
+      setIsColourModalOpen(false);
+      addToast({ type: 'success', title: 'Colours Updated', message: 'Calendar colours saved.' });
+      triggerLiveRefresh();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to save calendar colours.' });
+    } finally {
+      setSavingColours(false);
+    }
+  };
 
   const conflictSet = useMemo(() => new Set(diary.conflictIds || []), [diary.conflictIds]);
 
@@ -356,14 +424,16 @@ export function AdminDiaryView() {
   const handleAddTimeOff = async (e) => {
     e.preventDefault();
     if (!manageSurveyorId || !timeOffForm.from || !timeOffForm.to) return;
+    const baseReason = String(timeOffForm.reason || '').trim() || 'Unavailable / Day Off';
+    const finalReason = timeOffForm.allDay ? `[ALL_DAY] ${baseReason}` : baseReason;
     try {
       await availabilityApi.addTimeOff({
         surveyorId: Number(manageSurveyorId),
         from: new Date(`${timeOffForm.from}T00:00:00Z`).toISOString(),
         to: new Date(`${timeOffForm.to}T23:59:59Z`).toISOString(),
-        reason: timeOffForm.reason || 'Unavailable / Day Off',
+        reason: finalReason,
       });
-      setTimeOffForm({ from: '', to: '', reason: '' });
+      setTimeOffForm({ from: '', to: '', reason: '', allDay: false });
       addToast({ type: 'success', title: 'Time Off Added', message: 'Blocked range saved to surveyor calendar.' });
       triggerLiveRefresh();
       await loadDiary();
@@ -421,18 +491,21 @@ export function AdminDiaryView() {
       surveyorName: t.surveyor?.name || `Surveyor #${t.surveyorId}`,
       from: toLondonDateStr(t.from),
       to: toLondonDateStr(t.to),
-      reason: t.reason || '',
+      reason: displayTimeOffReason(t),
+      allDay: isAllDayTimeOff(t),
     });
   };
 
   const handleSaveEditTimeOff = async (e) => {
     e.preventDefault();
     if (!editingTimeOff) return;
+    const baseReason = String(editingTimeOff.reason || '').trim() || 'Day Off';
+    const finalReason = editingTimeOff.allDay ? `[ALL_DAY] ${baseReason}` : baseReason;
     try {
       await availabilityApi.updateTimeOff(editingTimeOff.id, {
         from: new Date(`${editingTimeOff.from}T00:00:00Z`).toISOString(),
         to: new Date(`${editingTimeOff.to}T23:59:59Z`).toISOString(),
-        reason: editingTimeOff.reason || null,
+        reason: finalReason,
       });
       addToast({ type: 'success', title: 'Time Off Updated', message: 'Blocked dates updated.' });
       setEditingTimeOff(null);
@@ -476,9 +549,27 @@ export function AdminDiaryView() {
   };
 
   const navigateStep = (dir) => {
-    const step = viewMode === 'day' ? dir : viewMode === 'week' ? dir * 7 : viewMode === 'month' ? dir * 28 : dir * 14;
+    if (viewMode === 'month') {
+      setAnchorDate((d) => {
+        const [y, m] = d.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1 + dir, 1));
+        return dt.toISOString().slice(0, 10);
+      });
+      return;
+    }
+    const step = viewMode === 'day' ? dir : viewMode === 'week' ? dir * 7 : dir * 14;
     setAnchorDate((d) => addDaysStr(d, step));
   };
+
+  const activeMonthLabel = useMemo(() => {
+    const [y, m] = anchorDate.split('-').map(Number);
+    if (!y || !m) return '';
+    return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  }, [anchorDate]);
 
   return (
     <div className="space-y-4">
@@ -509,9 +600,14 @@ export function AdminDiaryView() {
             >
               <ChevronRight className="w-4 h-4" />
             </button>
-            <span className="text-xs font-bold text-[#0B1F4D] ml-1">
-              {formatUkDate(visibleRange.from)} → {formatUkDate(visibleRange.to)} <span className="text-slate-400 font-normal">(Europe/London)</span>
-            </span>
+            <div className="ml-1 flex flex-wrap items-baseline gap-2">
+              <span className="text-base font-extrabold text-[#0B1F4D]">
+                {activeMonthLabel}
+              </span>
+              <span className="text-xs font-semibold text-slate-500">
+                ({formatUkDate(visibleRange.from)} → {formatUkDate(visibleRange.to)} • Europe/London)
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -531,6 +627,14 @@ export function AdminDiaryView() {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              onClick={openColourModal}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0B1F4D] text-xs font-bold cursor-pointer"
+              title="Customize surveyor and calendar colours"
+            >
+              Colours
+            </button>
             <button
               type="button"
               onClick={() => setIsManageOpen(true)}
@@ -582,19 +686,29 @@ export function AdminDiaryView() {
 
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
             {diary.surveyors.map((s) => (
-              <span
+              <button
                 key={s.id}
-                className={`px-2 py-0.5 rounded-full border font-semibold ${surveyorColorMap.get(s.id) || ''}`}
+                type="button"
+                onClick={openColourModal}
+                title="Click to customize calendar colours"
+                style={getCustomHexStyle(diary.colourPreferences?.surveyors?.[String(s.id)])}
+                className={`px-2 py-0.5 rounded-full border font-semibold cursor-pointer hover:opacity-80 ${surveyorColorMap.get(s.id) || ''}`}
               >
                 {s.name}
-              </span>
+              </button>
             ))}
             <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 font-semibold">
               Time Off / Blocked
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-400 font-semibold">
+            <button
+              type="button"
+              onClick={openColourModal}
+              title="Click to customize Report Due colour"
+              style={getCustomHexStyle(diary.colourPreferences?.reportDue)}
+              className={`px-2 py-0.5 rounded-full border font-semibold cursor-pointer hover:opacity-80 ${getColourClass(diary.colourPreferences?.reportDue, 'amber')}`}
+            >
               Report Due
-            </span>
+            </button>
           </div>
         </div>
       </div>
@@ -698,7 +812,7 @@ export function AdminDiaryView() {
                             onClick={() => openEditTimeOff(t)}
                             className="text-rose-800 font-semibold hover:underline cursor-pointer text-left"
                           >
-                            Blocked: {t.surveyor?.name} — {t.reason || 'Day Off'}
+                            Blocked: {t.surveyor?.name} — {displayTimeOffReason(t)}
                           </button>
                           <button type="button" onClick={() => handleDeleteTimeOff(t.id)} className="text-rose-600 hover:underline text-[11px] cursor-pointer">
                             Remove
@@ -726,6 +840,7 @@ export function AdminDiaryView() {
                           draggable
                           onDragStart={() => setDragPayload({ type: 'appt', item: a })}
                           onClick={() => setSelectedAppt(a)}
+                          style={!conflictSet.has(a.id) ? getCustomHexStyle(diary.colourPreferences?.surveyors?.[String(a.surveyorId)]) : undefined}
                           className={`w-full text-left p-3 rounded-xl border-l-4 cursor-pointer flex flex-wrap items-center justify-between gap-2 ${
                             conflictSet.has(a.id) ? 'ring-2 ring-rose-500 bg-rose-50 border-rose-600' : surveyorColorMap.get(a.surveyorId) || 'bg-slate-50 border-slate-400'
                           }`}
@@ -748,8 +863,8 @@ export function AdminDiaryView() {
                   </div>
                 );
               })}
-              {diary.appointments.length === 0 && diary.timeOffs.length === 0 && (
-                <div className="py-10 text-center text-xs text-slate-400">No appointments or time off in this range.</div>
+              {diary.appointments.length === 0 && diary.timeOffs.length === 0 && (diary.reportDueJobs || []).length === 0 && (
+                <div className="py-10 text-center text-xs text-slate-400">No appointments, time off, or reports due in this range.</div>
               )}
             </div>
           ) : viewMode === 'month' ? (
@@ -773,6 +888,11 @@ export function AdminDiaryView() {
                 const dayReportDues = (diary.reportDueJobs || []).filter(
                   (r) => r.reportDueDate && toLondonDateStr(r.reportDueDate) === dayStr
                 );
+                const isCurrentMonth = dayStr.slice(0, 7) === anchorDate.slice(0, 7);
+                const dayNum = Number(dayStr.slice(8));
+                const shortMonth = (!isCurrentMonth || dayNum === 1)
+                  ? new Date(`${dayStr}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })
+                  : '';
                 return (
                   <div
                     key={dayStr}
@@ -784,11 +904,13 @@ export function AdminDiaryView() {
                         ? 'border-[#0B1F4D] ring-1 ring-[#0B1F4D]/30 bg-blue-50/40'
                         : dayStr === todayStr
                         ? 'border-blue-500 bg-blue-50/30'
-                        : 'border-slate-200 bg-white'
+                        : isCurrentMonth
+                        ? 'border-slate-200 bg-white'
+                        : 'border-slate-200/70 bg-slate-100/80 opacity-70'
                     }`}
                   >
-                    <div className="flex items-center justify-between font-bold text-slate-700">
-                      <span>{dayStr.slice(8)}</span>
+                    <div className={`flex items-center justify-between font-bold ${isCurrentMonth ? 'text-slate-700' : 'text-slate-400'}`}>
+                      <span>{dayStr.slice(8)}{shortMonth ? ` ${shortMonth}` : ''}</span>
                       {dayStr === todayStr && <span className="w-2 h-2 rounded-full bg-blue-600" />}
                     </div>
                     {dayTimeOffs.slice(0, 1).map((t) => (
@@ -821,13 +943,17 @@ export function AdminDiaryView() {
                         +{uniqueAvailSurveyors.length - 2} more avail
                       </div>
                     )}
-                    {dayAppts.slice(0, 3).map((a) => (
+                    {(expandedMonthDays.has(dayStr) ? dayAppts : dayAppts.slice(0, 3)).map((a) => (
                       <button
                         key={a.id}
                         type="button"
                         draggable
                         onDragStart={() => setDragPayload({ type: 'appt', item: a })}
-                        onClick={() => setSelectedAppt(a)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedAppt(a);
+                        }}
+                        style={!conflictSet.has(a.id) ? getCustomHexStyle(diary.colourPreferences?.surveyors?.[String(a.surveyorId)]) : undefined}
                         className={`w-full text-left px-1.5 py-0.5 rounded border-l-2 truncate text-[10px] font-semibold cursor-pointer ${
                           conflictSet.has(a.id) ? 'bg-rose-100 border-rose-600 text-rose-900' : surveyorColorMap.get(a.surveyorId) || 'bg-slate-100'
                         }`}
@@ -835,10 +961,7 @@ export function AdminDiaryView() {
                         {toLondonTimeStr(a.start)} {a.job?.reference}
                       </button>
                     ))}
-                    {dayAppts.length > 3 && (
-                      <div className="text-[10px] text-slate-400">+{dayAppts.length - 3} more</div>
-                    )}
-                    {dayReportDues.slice(0, 2).map((r) => (
+                    {(expandedMonthDays.has(dayStr) ? dayReportDues : dayReportDues.slice(0, 2)).map((r) => (
                       <button
                         key={`due-${r.id}`}
                         type="button"
@@ -852,8 +975,24 @@ export function AdminDiaryView() {
                         Due: {r.reference}
                       </button>
                     ))}
-                    {dayReportDues.length > 2 && (
-                      <div className="text-[10px] text-amber-800 font-semibold">+{dayReportDues.length - 2} due</div>
+                    {(dayAppts.length > 3 || dayReportDues.length > 2) && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExpandedMonthDays((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(dayStr)) next.delete(dayStr);
+                            else next.add(dayStr);
+                            return next;
+                          });
+                        }}
+                        className="text-[10px] text-blue-700 hover:underline font-bold cursor-pointer"
+                      >
+                        {expandedMonthDays.has(dayStr)
+                          ? 'Show less'
+                          : `+${Math.max(0, dayAppts.length - 3) + Math.max(0, dayReportDues.length - 2)} more`}
+                      </button>
                     )}
                   </div>
                 );
@@ -869,14 +1008,59 @@ export function AdminDiaryView() {
                   const headerDues = (diary.reportDueJobs || []).filter(
                     (r) => r.reportDueDate && toLondonDateStr(r.reportDueDate) === dayStr
                   );
+                  const offHourAppts = diary.appointments.filter((a) => {
+                    if (toLondonDateStr(a.start) !== dayStr) return false;
+                    const startHr = parseInt(toLondonTimeStr(a.start).split(':')[0], 10);
+                    return startHr < HOURS[0] || startHr > HOURS[HOURS.length - 1];
+                  });
+                  const headerTimeOffs = diary.timeOffs.filter(
+                    (t) => isAllDayTimeOff(t) && toLondonDateStr(t.from) <= dayStr && toLondonDateStr(t.to) >= dayStr
+                  );
                   return (
-                    <div key={dayStr} className={`text-center space-y-0.5 ${dayStr === todayStr ? 'text-blue-600' : ''}`}>
+                    <div
+                      key={dayStr}
+                      onClick={() => setSelectedDayStr(dayStr)}
+                      className={`px-1 text-center space-y-1 cursor-pointer ${dayStr === todayStr ? 'text-blue-600' : ''}`}
+                    >
                       <div>{WEEKDAY_NAMES[wd]} {formatUkDate(dayStr).slice(0, 5)}</div>
+                      {headerTimeOffs.map((t) => (
+                        <button
+                          key={`htoff-${t.id}`}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditTimeOff(t);
+                          }}
+                          title={`${t.surveyor?.name} — ${displayTimeOffReason(t)} (Click to edit)`}
+                          className="inline-block px-1.5 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 text-[9px] font-bold cursor-pointer"
+                        >
+                          OFF – All Day: {t.surveyor?.name}
+                        </button>
+                      ))}
+                      {offHourAppts.map((a) => (
+                        <button
+                          key={`oh-${a.id}`}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedAppt(a);
+                          }}
+                          style={getCustomHexStyle(diary.colourPreferences?.surveyors?.[String(a.surveyorId)])}
+                          className={`inline-block px-1.5 py-0.5 rounded border-l-2 text-[9px] font-bold cursor-pointer ${
+                            surveyorColorMap.get(a.surveyorId) || 'bg-slate-100 border-slate-400'
+                          }`}
+                        >
+                          {toLondonTimeStr(a.start)} {a.job?.reference}
+                        </button>
+                      ))}
                       {headerDues.map((r) => (
                         <button
                           key={`wdue-${r.id}`}
                           type="button"
-                          onClick={() => navigate(`/admin/jobs/${r.id}`)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/admin/jobs/${r.id}`);
+                          }}
                           className="inline-block px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[9px] font-bold cursor-pointer"
                           title={`Report Due: ${r.reference} — ${r.clientName || ''}`}
                         >
@@ -899,16 +1083,17 @@ export function AdminDiaryView() {
                     });
                     const slotStartIso = londonSlotToIso(dayStr, hr, 0);
                     const slotEndIso = londonSlotToIso(dayStr, hr + 1, 0);
-                    const slotTimeOffs = diary.timeOffs.filter(
+                    const allSlotTimeOffs = diary.timeOffs.filter(
                       (t) => new Date(t.from) < new Date(slotEndIso) && new Date(t.to) > new Date(slotStartIso)
                     );
+                    const slotTimeOffs = allSlotTimeOffs.filter((t) => !isAllDayTimeOff(t));
                     const slotAppts = diary.appointments.filter((a) => {
                       if (toLondonDateStr(a.start) !== dayStr) return false;
                       const startHr = parseInt(toLondonTimeStr(a.start).split(':')[0], 10);
                       return startHr === hr;
                     });
                     const busyIds = new Set([
-                      ...slotTimeOffs.map((t) => t.surveyorId),
+                      ...allSlotTimeOffs.map((t) => t.surveyorId),
                       ...slotAppts.map((a) => a.surveyorId),
                     ]);
                     const slotAvailSurveyors = Array.from(
@@ -975,6 +1160,7 @@ export function AdminDiaryView() {
                             draggable
                             onDragStart={() => setDragPayload({ type: 'appt', item: a })}
                             onClick={() => setSelectedAppt(a)}
+                            style={!conflictSet.has(a.id) ? getCustomHexStyle(diary.colourPreferences?.surveyors?.[String(a.surveyorId)]) : undefined}
                             className={`w-full text-left p-1.5 rounded-lg border-l-4 text-[10px] cursor-pointer shadow-2xs ${
                               conflictSet.has(a.id)
                                 ? 'bg-rose-100 border-rose-600 text-rose-950 ring-1 ring-rose-500'
@@ -1042,6 +1228,7 @@ export function AdminDiaryView() {
                     key={`daily-${a.id}`}
                     type="button"
                     onClick={() => setSelectedAppt(a)}
+                    style={getCustomHexStyle(diary.colourPreferences?.surveyors?.[String(a.surveyorId)])}
                     className={`w-full text-left p-3 rounded-xl border-l-4 text-xs cursor-pointer ${
                       surveyorColorMap.get(a.surveyorId) || 'bg-slate-50 border-slate-400'
                     }`}
@@ -1053,6 +1240,30 @@ export function AdminDiaryView() {
                     <div className="truncate text-[11px] opacity-80">{a.job?.propertyAddress} ({a.job?.postcode})</div>
                   </button>
                 ))
+            )}
+
+            {(diary.reportDueJobs || []).filter((r) => r.reportDueDate && toLondonDateStr(r.reportDueDate) === selectedDayStr).length > 0 && (
+              <div className="pt-2 space-y-1.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
+                  Reports Due on {formatUkDate(selectedDayStr)}
+                </div>
+                {(diary.reportDueJobs || [])
+                  .filter((r) => r.reportDueDate && toLondonDateStr(r.reportDueDate) === selectedDayStr)
+                  .map((r) => (
+                    <button
+                      key={`daily-due-${r.id}`}
+                      type="button"
+                      onClick={() => navigate(`/admin/jobs/${r.id}`)}
+                      className="w-full text-left p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 border-l-4 border-l-amber-500 text-xs cursor-pointer"
+                    >
+                      <div className="font-bold text-amber-950 flex items-center justify-between">
+                        <span>Due: {r.reference} — {r.clientName || 'Client'}</span>
+                        <span className="text-[10px] font-semibold">{r.surveyor?.name || 'Unassigned'}</span>
+                      </div>
+                      <div className="truncate text-[11px] text-amber-800">{r.propertyAddress} ({r.postcode})</div>
+                    </button>
+                  ))}
+              </div>
             )}
           </div>
 
@@ -1313,6 +1524,15 @@ export function AdminDiaryView() {
                 className="w-full px-2.5 py-1.5 border rounded-lg bg-white"
               />
             </div>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(editingTimeOff.allDay)}
+                onChange={(e) => setEditingTimeOff((p) => ({ ...p, allDay: e.target.checked }))}
+                className="rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+              />
+              <span>OFF – All Day (show as compact header badge in Week/Day view)</span>
+            </label>
             <div className="flex items-center justify-between pt-2">
               <button
                 type="button"
@@ -1498,6 +1718,15 @@ export function AdminDiaryView() {
                   className="px-2.5 py-1.5 border rounded-lg text-xs bg-white"
                 />
               </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-rose-950 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(timeOffForm.allDay)}
+                  onChange={(e) => setTimeOffForm((p) => ({ ...p, allDay: e.target.checked }))}
+                  className="rounded border-rose-300 text-rose-600 focus:ring-rose-500"
+                />
+                <span>OFF – All Day (show as small top badge instead of blocking all day in red)</span>
+              </label>
               <button type="submit" className="px-3 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-bold cursor-pointer">
                 Block Time Off
               </button>
@@ -1612,6 +1841,114 @@ export function AdminDiaryView() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Customize Calendar Colours Modal */}
+      {isColourModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <form onSubmit={handleSaveColours} className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h4 className="text-base font-extrabold text-[#0B1F4D]">Customize Calendar Colours</h4>
+              <button type="button" onClick={() => setIsColourModalOpen(false)} className="p-1.5 rounded-lg border border-slate-200 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1 text-xs">
+              {diary.surveyors.map((s) => (
+                <div key={s.id} className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100">
+                  <span className="font-bold text-slate-800">{s.name}</span>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {CALENDAR_COLOUR_OPTIONS.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        title={c.label}
+                        onClick={() =>
+                          setColourForm((p) => ({
+                            ...p,
+                            surveyors: { ...(p.surveyors || {}), [String(s.id)]: c.id },
+                          }))
+                        }
+                        style={{ backgroundColor: c.swatch }}
+                        className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${
+                          colourForm.surveyors?.[String(s.id)] === c.id ? 'ring-2 ring-offset-2 ring-[#0B1F4D] scale-110' : 'opacity-75 hover:opacity-100'
+                        }`}
+                      />
+                    ))}
+                    <input
+                      type="color"
+                      title="Pick any custom colour"
+                      value={getColourSwatch(colourForm.surveyors?.[String(s.id)])}
+                      onChange={(e) =>
+                        setColourForm((p) => ({
+                          ...p,
+                          surveyors: { ...(p.surveyors || {}), [String(s.id)]: e.target.value },
+                        }))
+                      }
+                      className="w-6 h-6 rounded border border-slate-300 cursor-pointer p-0 bg-transparent"
+                    />
+                  </div>
+                </div>
+              ))}
+              <div className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100">
+                <span className="font-bold text-slate-800">Reports Due</span>
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  {CALENDAR_COLOUR_OPTIONS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      title={c.label}
+                      onClick={() => setColourForm((p) => ({ ...p, reportDue: c.id }))}
+                      style={{ backgroundColor: c.swatch }}
+                      className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${
+                        colourForm.reportDue === c.id ? 'ring-2 ring-offset-2 ring-[#0B1F4D] scale-110' : 'opacity-75 hover:opacity-100'
+                      }`}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    title="Pick any custom colour"
+                    value={getColourSwatch(colourForm.reportDue, 'amber')}
+                    onChange={(e) => setColourForm((p) => ({ ...p, reportDue: e.target.value }))}
+                    className="w-6 h-6 rounded border border-slate-300 cursor-pointer p-0 bg-transparent"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-1.5">
+                <span className="font-bold text-slate-800">Admin Tasks</span>
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  {CALENDAR_COLOUR_OPTIONS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      title={c.label}
+                      onClick={() => setColourForm((p) => ({ ...p, adminTask: c.id }))}
+                      style={{ backgroundColor: c.swatch }}
+                      className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${
+                        colourForm.adminTask === c.id ? 'ring-2 ring-offset-2 ring-[#0B1F4D] scale-110' : 'opacity-75 hover:opacity-100'
+                      }`}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    title="Pick any custom colour"
+                    value={getColourSwatch(colourForm.adminTask, 'blue')}
+                    onChange={(e) => setColourForm((p) => ({ ...p, adminTask: e.target.value }))}
+                    className="w-6 h-6 rounded border border-slate-300 cursor-pointer p-0 bg-transparent"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setIsColourModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" disabled={savingColours} className="px-4 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold cursor-pointer disabled:opacity-50">
+                {savingColours ? 'Saving...' : 'Save Colours'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

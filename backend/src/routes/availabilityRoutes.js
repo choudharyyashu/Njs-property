@@ -11,6 +11,7 @@ import {
   addTimeOff,
   updateTimeOff,
   deleteTimeOff,
+  saveCalendarColours,
 } from '../controllers/availabilityController.js';
 import { verifyJWT, authorizeRoles } from '../middlewares/authMiddleware.js';
 
@@ -21,6 +22,7 @@ router.use(verifyJWT);
 router.get('/slots', authorizeRoles('ADMIN', 'CUSTOMER', 'SURVEYOR'), getSlots);
 router.post('/book', authorizeRoles('ADMIN'), postBookSlot);
 router.get('/diary', authorizeRoles('ADMIN'), getAdminDiary);
+router.put('/colours', authorizeRoles('ADMIN'), saveCalendarColours);
 router.patch('/appointments/:id/reschedule', authorizeRoles('ADMIN'), rescheduleAppointment);
 
 router.get('/schedule-config', authorizeRoles('ADMIN', 'SURVEYOR'), getMyScheduleConfig);

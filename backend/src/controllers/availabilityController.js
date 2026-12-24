@@ -134,7 +134,7 @@ export const getAdminDiary = async (req, res, next) => {
       ...(filterService ? { job: { serviceType: filterService } } : {}),
     };
 
-    const [surveyors, appointments, scheduledJobsWithoutAppt, timeOffs, availabilities, specificAvails, unscheduledJobs, reportDueJobs, approvalSetting, secondaryMap] = await Promise.all([
+    const [surveyors, appointments, scheduledJobsWithoutAppt, timeOffs, availabilities, specificAvails, unscheduledJobs, reportDueJobs, approvalSetting, colourSetting, secondaryMap] = await Promise.all([
       prisma.user.findMany({
         where: { role: 'SURVEYOR', status: 'ACTIVE' },
         select: { id: true, name: true, email: true, surveyorProfile: true },
@@ -253,6 +253,7 @@ export const getAdminDiary = async (req, res, next) => {
         take: 300,
       }),
       prisma.systemSetting.findUnique({ where: { key: 'time_off_requires_approval' } }).catch(() => null),
+      prisma.systemSetting.findUnique({ where: { key: 'calendar_colour_preferences' } }).catch(() => null),
       getSecondarySurveyorsMap(),
     ]);
 
@@ -336,6 +337,22 @@ export const getAdminDiary = async (req, res, next) => {
       (a) => a && a.active !== false && (!filterSurveyorId || Number(a.surveyorId) === filterSurveyorId)
     );
 
+    let colourPreferences = { surveyors: {}, reportDue: 'amber', adminTask: 'blue' };
+    try {
+      if (colourSetting?.value) {
+        const parsed = JSON.parse(colourSetting.value);
+        if (parsed && typeof parsed === 'object') {
+          colourPreferences = {
+            surveyors: parsed.surveyors && typeof parsed.surveyors === 'object' ? parsed.surveyors : {},
+            reportDue: parsed.reportDue || 'amber',
+            adminTask: parsed.adminTask || 'blue',
+          };
+        }
+      }
+    } catch {
+      // default palette
+    }
+
     return ApiResponse.success(res, {
       from,
       to,
@@ -349,7 +366,27 @@ export const getAdminDiary = async (req, res, next) => {
       conflictIds: Array.from(conflictSet),
       services,
       timeOffRequiresApproval: String(approvalSetting?.value || '').toLowerCase() === 'true',
+      colourPreferences,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const saveCalendarColours = async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const nextPrefs = {
+      surveyors: body.surveyors && typeof body.surveyors === 'object' ? body.surveyors : {},
+      reportDue: String(body.reportDue || 'amber'),
+      adminTask: String(body.adminTask || 'blue'),
+    };
+    await prisma.systemSetting.upsert({
+      where: { key: 'calendar_colour_preferences' },
+      update: { value: JSON.stringify(nextPrefs) },
+      create: { key: 'calendar_colour_preferences', value: JSON.stringify(nextPrefs) },
+    });
+    return ApiResponse.success(res, { colourPreferences: nextPrefs }, 'Calendar colours updated.');
   } catch (error) {
     next(error);
   }

@@ -33,6 +33,9 @@ export const CUSTOMER_JOB_SELECT = {
   reportPdfUrl: true,
   reportGeneratedAt: true,
   qaApprovedAt: true,
+  cancelled: true,
+  cancellationReason: true,
+  cancelledAt: true,
   createdAt: true,
   updatedAt: true,
 };
@@ -64,6 +67,9 @@ export const SURVEYOR_JOB_SELECT = {
   reportPdfUrl: true,
   reportGeneratedAt: true,
   qaApprovedAt: true,
+  cancelled: true,
+  cancellationReason: true,
+  cancelledAt: true,
   createdAt: true,
   updatedAt: true,
 };
@@ -192,6 +198,9 @@ export const toCustomerJobDTO = (job) => {
     reportPdfUrl: isReportReleased ? job.reportPdfUrl : null,
     reportGeneratedAt: isReportReleased ? job.reportGeneratedAt : null,
     qaApprovedAt: job.qaApprovedAt || null,
+    cancelled: Boolean(job.cancelled),
+    cancelReason: job.cancellationReason || null,
+    cancelledAt: job.cancelledAt || null,
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
   };

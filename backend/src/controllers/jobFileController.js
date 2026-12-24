@@ -81,7 +81,7 @@ const inlinePatchSchema = z
 
 const noteSchema = z.object({
   noteType: z.enum(['INTERNAL', 'ACCESS']).default('INTERNAL'),
-  content: z.string().trim().min(1, 'Note content is required').max(4000),
+  content: z.string().trim().min(1, 'Note content is required').max(50000),
 });
 
 const manualPaymentSchema = z.object({
@@ -582,7 +582,7 @@ export const addJobNote = async (req, res, next) => {
       type: 'NOTE_ADDED',
       actorType: req.user.role,
       actorId: req.user.id,
-      summary: parsed.data.content,
+      summary: parsed.data.content.slice(0, 440),
       dedupeKey: `note-${note.id}`,
       metadata: { noteId: note.id, noteType: parsed.data.noteType, fullNote: parsed.data.content, authorName: req.user.name || req.user.email },
     }).catch(() => {});
@@ -635,6 +635,35 @@ export const updateJobNote = async (req, res, next) => {
       });
       return updated;
     });
+
+    // Keep linked ActivityEvent in sync with JobNote edit
+    try {
+      const candidateEvents = await prisma.activityEvent.findMany({
+        where: { jobId, type: { in: ['NOTE_ADDED', 'INTERNAL_NOTE'] } },
+        take: 50,
+      });
+      const linked = candidateEvents.find((ev) => {
+        const m = ev.metadata && typeof ev.metadata === 'object' ? ev.metadata : {};
+        return Number(m.noteId) === noteId || Number(m.jobNoteId) === noteId;
+      });
+      if (linked) {
+        const prevMeta = linked.metadata && typeof linked.metadata === 'object' ? linked.metadata : {};
+        await prisma.activityEvent.update({
+          where: { id: linked.id },
+          data: {
+            summary: content.slice(0, 440),
+            metadata: {
+              ...prevMeta,
+              fullNote: content,
+              editedBy: req.user.name || req.user.email,
+              editedAt: new Date().toISOString(),
+            },
+          },
+        });
+      }
+    } catch {
+      // non-fatal sync
+    }
 
     return ApiResponse.success(res, { note }, 'Note updated');
   } catch (error) {

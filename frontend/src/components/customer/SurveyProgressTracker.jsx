@@ -189,16 +189,38 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
 
   const safeStep = Math.min(10, Math.max(1, Number(currentStep) || 1));
   const activeStageObj = stages.find((s) => s.step === selectedStep) || stages[safeStep - 1] || stages[0];
+  const isCancelled = Boolean(
+    job?.cancelled ||
+    apiTracking?.cancelled ||
+    String(job?.status || '').toLowerCase() === 'cancelled' ||
+    String(job?.stage || '').toUpperCase() === 'CANCELLED'
+  );
+  const cancelReason = job?.cancelReason || apiTracking?.cancelReason || '';
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5">
+    <div className={`bg-white rounded-2xl border shadow-xs p-4 sm:p-5 ${isCancelled ? 'border-rose-300' : 'border-slate-200/90'}`}>
+      {isCancelled && (
+        <div className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="font-bold">
+            Survey Cancelled at Stage {safeStep} ({stages[safeStep - 1]?.shortName || 'Current Stage'})
+            {cancelReason ? ` — Reason: ${cancelReason}` : ''}
+          </div>
+          <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase">
+            Cancelled
+          </span>
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-              Live Instruction Progress
+            <span className={`w-2 h-2 rounded-full ${isCancelled ? 'bg-rose-600' : 'bg-emerald-500 animate-pulse'}`} />
+            <span className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+              isCancelled
+                ? 'text-rose-800 bg-rose-50 border-rose-300'
+                : 'text-emerald-700 bg-emerald-50 border-emerald-200'
+            }`}>
+              {isCancelled ? 'Instruction Cancelled' : 'Live Instruction Progress'}
             </span>
           </div>
           <h2 className="text-lg sm:text-xl font-bold text-[#0B1F4D] mt-1">
@@ -210,10 +232,16 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
         </div>
 
         {/* Current status pill */}
-        <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl self-start sm:self-auto">
-          <span className="text-xs text-slate-600">Current Phase:</span>
-          <span className="text-xs font-bold text-[#0B1F4D] bg-white px-2 py-0.5 rounded-lg border border-slate-200 shadow-xs">
-            Stage {safeStep} of 10: {stages[safeStep - 1]?.title || 'Progress'}
+        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl self-start sm:self-auto border ${
+          isCancelled ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'
+        }`}>
+          <span className="text-xs text-slate-600">{isCancelled ? 'Cancelled At:' : 'Current Phase:'}</span>
+          <span className={`text-xs font-bold px-2 py-0.5 rounded-lg border shadow-xs ${
+            isCancelled
+              ? 'text-rose-800 bg-white border-rose-300'
+              : 'text-[#0B1F4D] bg-white border-slate-200'
+          }`}>
+            Stage {safeStep} of 10: {stages[safeStep - 1]?.title || 'Progress'}{isCancelled ? ' (Cancelled)' : ''}
           </span>
         </div>
       </div>
@@ -222,11 +250,17 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
       <div className="mb-6">
         <div className="flex justify-between items-center text-xs font-semibold text-slate-600 mb-1.5">
           <span>Overall Journey Completion</span>
-          <span className="text-[#0B1F4D]">{Math.round((currentStep / 10) * 100)}%</span>
+          <span className={isCancelled ? 'text-rose-700 font-bold' : 'text-[#0B1F4D]'}>
+            {isCancelled ? `Cancelled at ${Math.round((currentStep / 10) * 100)}%` : `${Math.round((currentStep / 10) * 100)}%`}
+          </span>
         </div>
         <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200/60">
           <div
-            className="h-full bg-gradient-to-r from-[#0B1F4D] via-blue-600 to-emerald-500 rounded-full transition-all duration-700 ease-out"
+            className={`h-full rounded-full transition-all duration-700 ease-out ${
+              isCancelled
+                ? 'bg-gradient-to-r from-rose-500 to-rose-600'
+                : 'bg-gradient-to-r from-[#0B1F4D] via-blue-600 to-emerald-500'
+            }`}
             style={{ width: `${(currentStep / 10) * 100}%` }}
           />
         </div>
@@ -261,7 +295,9 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
                       status === 'completed'
                         ? 'bg-emerald-600 text-white ring-4 ring-emerald-100 group-hover:scale-110'
                         : status === 'current'
-                        ? 'bg-[#0B1F4D] text-white ring-4 ring-blue-100 scale-110 animate-bounce-subtle'
+                        ? (isCancelled
+                            ? 'bg-rose-600 text-white ring-4 ring-rose-100 scale-110'
+                            : 'bg-[#0B1F4D] text-white ring-4 ring-blue-100 scale-110 animate-bounce-subtle')
                         : 'bg-white border-2 border-slate-300 text-slate-400 group-hover:border-slate-400'
                     }
                     ${isSelected ? 'ring-[#0B1F4D]/30 border-2 border-[#0B1F4D]' : ''}
@@ -281,7 +317,7 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
                       status === 'completed'
                         ? 'text-slate-800'
                         : status === 'current'
-                        ? 'text-[#0B1F4D] font-bold'
+                        ? (isCancelled ? 'text-rose-700 font-bold' : 'text-[#0B1F4D] font-bold')
                         : 'text-slate-400'
                     }
                   `}
@@ -313,7 +349,7 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
               className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3
                 ${
                   isCurrent
-                    ? 'bg-blue-50/70 border-blue-200 ring-1 ring-blue-300/50'
+                    ? (isCancelled ? 'bg-rose-50 border-rose-300 ring-1 ring-rose-300' : 'bg-blue-50/70 border-blue-200 ring-1 ring-blue-300/50')
                     : isDone
                     ? 'bg-white border-slate-200/80 hover:bg-slate-50'
                     : 'bg-slate-50/60 border-slate-200/50 opacity-60'
@@ -326,7 +362,7 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
                     isDone
                       ? 'bg-emerald-600 text-white'
                       : isCurrent
-                      ? 'bg-[#0B1F4D] text-white ring-2 ring-blue-200'
+                      ? (isCancelled ? 'bg-rose-600 text-white ring-2 ring-rose-200' : 'bg-[#0B1F4D] text-white ring-2 ring-blue-200')
                       : 'bg-slate-200 text-slate-600'
                   }
                 `}
@@ -352,7 +388,9 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
       {/* Selected Stage Detail Card */}
       <div className="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#0B1F4D] text-white flex items-center justify-center shrink-0">
+          <div className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 ${
+            isCancelled && getStepStatus(activeStageObj.step) === 'current' ? 'bg-rose-600' : 'bg-[#0B1F4D]'
+          }`}>
             <activeStageObj.icon className="w-5 h-5" />
           </div>
           <div>
@@ -366,7 +404,7 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
                     getStepStatus(activeStageObj.step) === 'completed'
                       ? 'bg-emerald-100 text-emerald-800'
                       : getStepStatus(activeStageObj.step) === 'current'
-                      ? 'bg-blue-100 text-blue-800'
+                      ? (isCancelled ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-blue-100 text-blue-800')
                       : 'bg-slate-200 text-slate-700'
                   }
                 `}
@@ -374,7 +412,7 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
                 {getStepStatus(activeStageObj.step) === 'completed'
                   ? 'Completed'
                   : getStepStatus(activeStageObj.step) === 'current'
-                  ? 'Active Stage'
+                  ? (isCancelled ? 'Cancelled' : 'Active Stage')
                   : 'Pending'}
               </span>
             </div>
