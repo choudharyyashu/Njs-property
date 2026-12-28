@@ -209,17 +209,24 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
           setSurveyLookupMsg(`${data.addresses.length} addresses found — select below.`);
         }
       } else if (data?.success) {
-        const formatted = [data.ward, data.district, data.postcode].filter(Boolean).join(', ');
         if (isHome) {
-          if (formatted) {
-            setEditForm((p) => ({ ...p, clientHomeAddress: formatted, clientHomePostcode: data.postcode || p.clientHomePostcode }));
+          if (data.postcode) {
+            setEditForm((p) => ({ ...p, clientHomePostcode: data.postcode }));
           }
-          setHomeLookupMsg(data.district ? `Verified: ${data.district}${data.region ? `, ${data.region}` : ''}` : 'Postcode verified.');
+          setHomeLookupMsg(
+            data.district
+              ? `Postcode verified (${data.district}${data.region ? `, ${data.region}` : ''}) — enter street address manually.`
+              : 'Postcode verified — enter street address manually.'
+          );
         } else {
-          if (formatted) {
-            setEditForm((p) => ({ ...p, propertyAddress: formatted, postcode: data.postcode || p.postcode }));
+          if (data.postcode) {
+            setEditForm((p) => ({ ...p, postcode: data.postcode }));
           }
-          setSurveyLookupMsg(data.district ? `Verified: ${data.district}${data.region ? `, ${data.region}` : ''}` : 'Postcode verified.');
+          setSurveyLookupMsg(
+            data.district
+              ? `Postcode verified (${data.district}${data.region ? `, ${data.region}` : ''}) — enter street address manually.`
+              : 'Postcode verified — enter street address manually.'
+          );
         }
       } else {
         if (isHome) setHomeLookupMsg('Postcode not found.');
@@ -239,6 +246,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [profileDocFile, setProfileDocFile] = useState(null);
   const [profileDocVisible, setProfileDocVisible] = useState(false);
   const [uploadingProfileDoc, setUploadingProfileDoc] = useState(false);
+  const [confirmPaymentModal, setConfirmPaymentModal] = useState(null);
+  const [isConfirmingPayment, setIsConfirmingPayment] = useState(false);
 
   // Keep activeTab in sync when initialTab changes on open
   React.useEffect(() => {
@@ -1412,6 +1421,49 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
             preferredJobId={jobId}
             preferredLeadId={lead?.dbId || (typeof lead?.id === 'number' ? lead.id : null)}
             title="Client Progress Tracker"
+            onStepClick={(stepKey, ctx) => {
+              if (stepKey === 'payment_received') {
+                if (ctx?.isDone) {
+                  setActiveTab('documents');
+                  return;
+                }
+                const targetJob = ctx?.job || apiJobs[0] || null;
+                const invoicesList = Array.isArray(ctx?.invoices) && ctx.invoices.length > 0
+                  ? ctx.invoices
+                  : (Array.isArray(targetJob?.invoices) ? targetJob.invoices : []);
+                const unpaidInv = invoicesList.find(
+                  (inv) => String(inv?.status || '').toUpperCase() !== 'PAID'
+                );
+                if (!unpaidInv && !targetJob?.id) {
+                  addToast({
+                    type: 'info',
+                    title: 'No Job / Invoice Yet',
+                    message: 'Please issue terms or create a job before confirming payment.',
+                  });
+                  return;
+                }
+                const fallbackAmount =
+                  unpaidInv?.total ??
+                  unpaidInv?.totalAmount ??
+                  ctx?.quotes?.[0]?.totalAmount ??
+                  targetJob?.totalIncVat ??
+                  targetJob?.fee ??
+                  '';
+                setConfirmPaymentModal({
+                  job: targetJob,
+                  invoice: unpaidInv || null,
+                  amount: fallbackAmount ? String(fallbackAmount) : '',
+                  reference: unpaidInv?.invoiceNumber || targetJob?.reference || '',
+                  method: 'BACS_TRANSFER',
+                });
+                return;
+              }
+              if (stepKey === 'quote' || stepKey === 'quote_accepted') {
+                setActiveTab('quotes');
+              } else if (stepKey === 'terms_sent' || stepKey === 'terms_signed') {
+                setActiveTab('documents');
+              }
+            }}
           />
         </div>
 
@@ -3336,17 +3388,17 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                     className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 font-semibold text-slate-800"
                   >
                     {[
-                      'REPORT_DRAFT',
-                      'REPORT_FINAL',
-                      'INVOICE',
-                      'RECEIPT',
-                      'CREDIT_NOTE',
-                      'SIGNED_TERMS',
-                      'SITE_PHOTO',
-                      'PAYMENT_PROOF',
-                      'MESSAGE_ATTACHMENT',
+                      { value: 'REPORT_DRAFT', label: 'Draft Report' },
+                      { value: 'REPORT_FINAL', label: 'Final Report' },
+                      { value: 'INVOICE', label: 'Invoice' },
+                      { value: 'RECEIPT', label: 'Receipt' },
+                      { value: 'CREDIT_NOTE', label: 'Credit Note' },
+                      { value: 'SIGNED_TERMS', label: 'Signed Terms' },
+                      { value: 'SITE_PHOTO', label: 'Site Photo' },
+                      { value: 'PAYMENT_PROOF', label: 'Payment Proof' },
+                      { value: 'MESSAGE_ATTACHMENT', label: 'Message Attachment' },
                     ].map((t) => (
-                      <option key={t} value={t}>{t}</option>
+                      <option key={t.value} value={t.value}>{t.label}</option>
                     ))}
                   </select>
                 </div>
@@ -4609,6 +4661,124 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                   className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold cursor-pointer"
                 >
                   {isCancellingLead ? 'Cancelling...' : 'Confirm Cancel'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Payment Received Modal (from Progress Tracker Step 5) */}
+      {confirmPaymentModal && (
+        <div className="fixed inset-0 z-[70] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h4 className="text-sm font-extrabold text-[#0B1F4D]">Confirm Payment Received</h4>
+              <button
+                type="button"
+                onClick={() => setConfirmPaymentModal(null)}
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setIsConfirmingPayment(true);
+                try {
+                  if (confirmPaymentModal.invoice?.id) {
+                    await api.post(
+                      `/quotations-and-payments/invoices/${confirmPaymentModal.invoice.id}/settle-bacs`,
+                      { bacsReference: confirmPaymentModal.reference || undefined }
+                    );
+                  } else if (confirmPaymentModal.job?.id) {
+                    const amt = Number(confirmPaymentModal.amount);
+                    if (!amt || amt <= 0) {
+                      addToast({
+                        type: 'error',
+                        title: 'Amount Required',
+                        message: 'Please enter a valid payment amount.',
+                      });
+                      setIsConfirmingPayment(false);
+                      return;
+                    }
+                    await api.post(`/survey-jobs/${confirmPaymentModal.job.id}/payments/manual`, {
+                      amount: amt,
+                      method: confirmPaymentModal.method || 'BACS_TRANSFER',
+                      reference: confirmPaymentModal.reference || confirmPaymentModal.job.reference,
+                    });
+                  }
+                  addToast({
+                    type: 'success',
+                    title: 'Payment Confirmed',
+                    message: 'Payment has been marked as received.',
+                  });
+                  setConfirmPaymentModal(null);
+                  clientFileCache.clear();
+                  await fetchClientFile(true);
+                  triggerLiveRefresh();
+                } catch (err) {
+                  addToast({
+                    type: 'error',
+                    title: 'Could Not Confirm Payment',
+                    message: err?.response?.data?.message || err?.message || 'Failed to confirm payment.',
+                  });
+                } finally {
+                  setIsConfirmingPayment(false);
+                }
+              }}
+              className="space-y-3 text-xs"
+            >
+              <p className="text-slate-600">
+                {confirmPaymentModal.invoice
+                  ? `Confirm that payment has been received for ${confirmPaymentModal.invoice.invoiceNumber || `INV-${confirmPaymentModal.invoice.id}`}?`
+                  : `Record & confirm payment received for ${confirmPaymentModal.job?.reference || client.name}?`}
+              </p>
+              {!confirmPaymentModal.invoice && (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Amount Received (£) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={confirmPaymentModal.amount}
+                    onChange={(e) =>
+                      setConfirmPaymentModal((prev) => ({ ...prev, amount: e.target.value }))
+                    }
+                    placeholder="e.g. 600.00"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Payment Reference</label>
+                <input
+                  type="text"
+                  value={confirmPaymentModal.reference}
+                  onChange={(e) =>
+                    setConfirmPaymentModal((prev) => ({ ...prev, reference: e.target.value }))
+                  }
+                  placeholder="Bank transfer / BACS reference"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={isConfirmingPayment}
+                  onClick={() => setConfirmPaymentModal(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isConfirmingPayment}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+                >
+                  {isConfirmingPayment ? 'Confirming...' : 'Confirm Payment Received'}
                 </button>
               </div>
             </form>

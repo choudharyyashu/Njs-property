@@ -57,13 +57,13 @@ const TABS = [
 ];
 
 const DOC_TYPES = [
-  'SURVEY_INSTRUCTION',
-  'REPORT_DRAFT',
-  'REPORT_FINAL',
-  'SIGNED_TERMS',
-  'PAYMENT_PROOF',
-  'SITE_PHOTO',
-  'OTHER',
+  { value: 'SURVEY_INSTRUCTION', label: 'Survey Instruction' },
+  { value: 'REPORT_DRAFT', label: 'Draft Report' },
+  { value: 'REPORT_FINAL', label: 'Final Report' },
+  { value: 'SIGNED_TERMS', label: 'Signed Terms' },
+  { value: 'PAYMENT_PROOF', label: 'Payment Proof' },
+  { value: 'SITE_PHOTO', label: 'Site Photo' },
+  { value: 'OTHER', label: 'Other' },
 ];
 
 const ACCESS_ARRANGEMENTS = [
@@ -794,7 +794,32 @@ export const JobFilePage = () => {
       </div>
 
       {/* Clear Admin Progress Tracker */}
-      <AdminStageTracker job={job} title="Survey Progress Tracker" />
+      <AdminStageTracker
+        job={job}
+        title="Survey Progress Tracker"
+        onStepClick={(stepKey, ctx) => {
+          if (stepKey === 'payment_received') {
+            if (!ctx?.isDone) {
+              const unpaidInv = (job?.invoices || []).find(
+                (inv) => String(inv?.status || '').toUpperCase() !== 'PAID'
+              );
+              if (unpaidInv) {
+                handleVerifyPaid(unpaidInv.id);
+                return;
+              }
+            }
+            setActiveTab('payments');
+            return;
+          }
+          if (stepKey === 'quote' || stepKey === 'quote_accepted') {
+            setActiveTab('quotes');
+          } else if (stepKey === 'terms_sent' || stepKey === 'terms_signed') {
+            setActiveTab('terms');
+          } else if (stepKey === 'preparing_report' || stepKey === 'completed') {
+            setActiveTab('documents');
+          }
+        }}
+      />
 
       {/* Summary Header Card — Client Name First + Inline Editable */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
@@ -843,14 +868,14 @@ export const JobFilePage = () => {
                         setPostcodeSuggestions(data.addresses);
                         setPostcodeLookupMsg(`${data.addresses.length} addresses found — select below.`);
                       } else if (data?.success) {
-                        const formatted = [data.ward, data.district, data.postcode].filter(Boolean).join(', ');
-                        if (formatted) {
-                          await handleInlineSave('propertyAddress', formatted);
-                        }
                         if (data.postcode && data.postcode !== job.postcode) {
                           await handleInlineSave('postcode', data.postcode);
                         }
-                        setPostcodeLookupMsg(data.district ? `Verified: ${data.district}${data.region ? `, ${data.region}` : ''}` : 'Postcode verified.');
+                        setPostcodeLookupMsg(
+                          data.district
+                            ? `Postcode verified (${data.district}${data.region ? `, ${data.region}` : ''}) — enter street address manually.`
+                            : 'Postcode verified — enter street address manually.'
+                        );
                       } else {
                         setPostcodeLookupMsg('Postcode not found.');
                       }
@@ -873,18 +898,33 @@ export const JobFilePage = () => {
               <select
                 value=""
                 onChange={async (e) => {
-                  const chosen = e.target.value;
+                  const idx = Number(e.target.value);
+                  const picked = Number.isInteger(idx) ? postcodeSuggestions[idx] : null;
+                  if (!picked) return;
+                  const chosen =
+                    typeof picked === 'string'
+                      ? picked
+                      : [picked.line_1, picked.line_2, picked.post_town].filter(Boolean).join(', ') || picked.fullAddress;
                   if (!chosen) return;
                   await handleInlineSave('propertyAddress', chosen);
+                  if (picked?.postcode && picked.postcode !== job.postcode) {
+                    await handleInlineSave('postcode', picked.postcode);
+                  }
                   setPostcodeSuggestions([]);
                   setPostcodeLookupMsg('Address updated.');
                 }}
                 className="w-full mt-1.5 px-2.5 py-1.5 rounded-lg border border-blue-300 bg-blue-50/70 text-xs font-medium text-[#0B1F4D] focus:outline-none"
               >
                 <option value="">Select suggested address...</option>
-                {postcodeSuggestions.map((addr, i) => (
-                  <option key={i} value={addr}>{addr}</option>
-                ))}
+                {postcodeSuggestions.map((addr, i) => {
+                  const label =
+                    typeof addr === 'string'
+                      ? addr
+                      : addr.fullAddress || [addr.line_1, addr.line_2, addr.post_town, addr.postcode].filter(Boolean).join(', ');
+                  return (
+                    <option key={i} value={i}>{label}</option>
+                  );
+                })}
               </select>
             )}
           </div>
@@ -1785,8 +1825,8 @@ export const JobFilePage = () => {
                     className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                   >
                     {DOC_TYPES.map((dt) => (
-                      <option key={dt} value={dt}>
-                        {dt}
+                      <option key={dt.value} value={dt.value}>
+                        {dt.label}
                       </option>
                     ))}
                   </select>

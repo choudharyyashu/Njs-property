@@ -190,6 +190,7 @@ export const AdminStageTracker = ({
   preferredJobId = null,
   preferredLeadId = null,
   title = 'Client & Job Progress Tracker',
+  onStepClick = null,
 }) => {
   const instructions = useMemo(
     () => (job ? [] : buildClientInstructions(clientFile)),
@@ -217,9 +218,8 @@ export const AdminStageTracker = ({
   }, [defaultKey, instructions]);
 
   const activeInstruction = instructions.find((i) => i.key === selectedKey) || instructions[0] || null;
-  const { doneMap, activeIdx } = resolveProgress(
-    job ? { job } : (activeInstruction ? activeInstruction.payload : { clientFile })
-  );
+  const trackerPayload = job ? { job } : (activeInstruction ? activeInstruction.payload : { clientFile });
+  const { doneMap, activeIdx } = resolveProgress(trackerPayload);
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-2xs">
@@ -256,17 +256,23 @@ export const AdminStageTracker = ({
         {STEPS.map((step, idx) => {
           const isDone = Boolean(doneMap[step.key]);
           const isCurrent = !isDone && idx === activeIdx;
-          return (
-            <div
-              key={step.key}
-              className={`rounded-xl px-2.5 py-2 border text-left transition-colors ${
-                isDone
-                  ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
-                  : isCurrent
-                  ? 'bg-amber-50 border-amber-300 text-amber-950'
-                  : 'bg-slate-50/70 border-slate-200 text-slate-500'
-              }`}
-            >
+          const isClickable = typeof onStepClick === 'function';
+          const canConfirmPayment = isClickable && step.key === 'payment_received' && !isDone;
+          const cardClass = `rounded-xl px-2.5 py-2 border text-left transition-colors ${
+            isDone
+              ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+              : isCurrent
+              ? 'bg-amber-50 border-amber-300 text-amber-950'
+              : 'bg-slate-50/70 border-slate-200 text-slate-500'
+          } ${
+            canConfirmPayment
+              ? 'cursor-pointer hover:border-amber-500 hover:bg-amber-100/80 ring-1 ring-amber-300/60'
+              : isClickable
+              ? 'cursor-pointer hover:opacity-90'
+              : ''
+          }`;
+          const content = (
+            <>
               <div className="flex items-center gap-1.5 mb-0.5">
                 {isDone ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -280,6 +286,34 @@ export const AdminStageTracker = ({
                 </span>
               </div>
               <div className="text-xs font-bold leading-tight">{step.label}</div>
+              {canConfirmPayment && (
+                <div className="text-[10px] font-bold text-amber-800 mt-1 underline">
+                  Click to confirm
+                </div>
+              )}
+            </>
+          );
+
+          return isClickable ? (
+            <button
+              key={step.key}
+              type="button"
+              onClick={() =>
+                onStepClick(step.key, {
+                  ...trackerPayload,
+                  isDone,
+                  isCurrent,
+                  stepIndex: idx,
+                  label: step.label,
+                })
+              }
+              className={cardClass}
+            >
+              {content}
+            </button>
+          ) : (
+            <div key={step.key} className={cardClass}>
+              {content}
             </div>
           );
         })}

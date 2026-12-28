@@ -24,6 +24,7 @@ import {
   MapPin,
   ChevronLeft,
   ChevronRight,
+  LogOut,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { Tabs } from '../../components/common/Tabs';
@@ -586,6 +587,34 @@ export const AdminUsersPage = () => {
     }
   };
 
+  const handleForceLogoutUser = async (row) => {
+    const targetId = row?.dbId || row?.id;
+    if (!targetId) return;
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(`Force log out "${row.name || row.email}" from all active devices and sessions?`)
+    ) {
+      return;
+    }
+    try {
+      await adminUsersAndRolesApi.forceLogout(targetId);
+      setUsers((prev) =>
+        prev.map((u) => ((u.dbId || u.id) === targetId ? { ...u, isOnline: false } : u))
+      );
+      addToast({
+        type: 'success',
+        title: 'Sessions Revoked',
+        message: `${row.name || row.email} has been logged out everywhere.`,
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Force Logout Failed',
+        message: err?.response?.data?.message || err?.message || 'Could not revoke user sessions.',
+      });
+    }
+  };
+
   const handleDeleteUser = async (userOrId, maybeName, maybeEmail) => {
     const targetUser = typeof userOrId === 'object' && userOrId !== null ? userOrId : null;
     const userId = targetUser ? (targetUser.dbId || targetUser.id) : userOrId;
@@ -820,6 +849,18 @@ export const AdminUsersPage = () => {
             aria-label="Edit user"
           >
             <Pencil className="w-4 h-4" />
+          </button>
+
+          {/* 2.5 Force Logout All Sessions */}
+          <button
+            type="button"
+            onClick={() => handleForceLogoutUser(row)}
+            disabled={!row.dbId}
+            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-25 transition-colors cursor-pointer"
+            title="Force Logout All Sessions"
+            aria-label="Force logout user"
+          >
+            <LogOut className="w-4 h-4" />
           </button>
 
           {/* 3. Delete User */}
