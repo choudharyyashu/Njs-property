@@ -29,6 +29,7 @@ import { Table } from '../../components/common/Table';
 import { Modal } from '../../components/common/Modal';
 import { useToast } from '../../components/ToastContext';
 import { adminQuotationsAndPaymentsApi } from '../../api/adminApi';
+import { publicApi } from '../../api/publicApi';
 import { useQuotes } from '../../data/quotes';
 import { ClientProfileModal } from '../../components/crm/ClientProfileModal';
 import { RecordBacsPaymentModal } from '../../components/crm/RecordBacsPaymentModal';
@@ -813,6 +814,44 @@ export const AdminQuotesPage = () => {
   }, [formSubtotalExVat, formVat20]);
 
   // Handle form field change
+  const [quotePostcodeLoading, setQuotePostcodeLoading] = useState(false);
+  const [quotePostcodeAddresses, setQuotePostcodeAddresses] = useState([]);
+  const [quotePostcodeMsg, setQuotePostcodeMsg] = useState('');
+
+  const handleQuotePostcodeLookup = async () => {
+    const raw = String(formData.location || '').trim().toUpperCase();
+    if (!raw || raw.length < 3) {
+      setQuotePostcodeMsg('Enter a UK postcode first (e.g. W8 4EP).');
+      return;
+    }
+    setQuotePostcodeLoading(true);
+    setQuotePostcodeMsg('');
+    setQuotePostcodeAddresses([]);
+    try {
+      const res = await publicApi.lookupPostcode(raw);
+      const data = res?.data?.data || res?.data || res || {};
+      if (data?.success && Array.isArray(data.addresses) && data.addresses.length > 0) {
+        setQuotePostcodeAddresses(data.addresses);
+        setQuotePostcodeMsg(`${data.addresses.length} addresses found — select below.`);
+      } else if (data?.success) {
+        if (data.postcode) {
+          setFormData((prev) => ({ ...prev, location: data.postcode }));
+        }
+        setQuotePostcodeMsg(
+          data.district
+            ? `Postcode verified (${data.district}${data.region ? `, ${data.region}` : ''}) — enter street address manually.`
+            : 'Postcode verified — enter street address manually.'
+        );
+      } else {
+        setQuotePostcodeMsg('Postcode not found.');
+      }
+    } catch {
+      setQuotePostcodeMsg('Lookup failed — enter address manually.');
+    } finally {
+      setQuotePostcodeLoading(false);
+    }
+  };
+
   const handleFormChange = (e) => {
     const { name, value, type, checked } = e.target;
     if (name === 'baseFee') setFormFeeMode('ex');
@@ -1470,9 +1509,19 @@ export const AdminQuotesPage = () => {
           {/* Location & Client */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                City / Postcode
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-semibold text-slate-700">
+                  City / Postcode
+                </label>
+                <button
+                  type="button"
+                  onClick={handleQuotePostcodeLookup}
+                  disabled={quotePostcodeLoading}
+                  className="px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-[#0B1F4D] border border-blue-200 text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {quotePostcodeLoading ? 'Looking up...' : 'Lookup'}
+                </button>
+              </div>
               <input
                 type="text"
                 name="location"
@@ -1481,6 +1530,35 @@ export const AdminQuotesPage = () => {
                 onChange={handleFormChange}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 focus:bg-white"
               />
+              {quotePostcodeMsg && (
+                <p className="text-[11px] font-medium text-blue-700 mt-1">{quotePostcodeMsg}</p>
+              )}
+              {quotePostcodeAddresses.length > 0 && (
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const idx = Number(e.target.value);
+                    const picked = Number.isInteger(idx) ? quotePostcodeAddresses[idx] : null;
+                    if (!picked) return;
+                    const line = [picked.line_1, picked.line_2, picked.post_town].filter(Boolean).join(', ') || picked.fullAddress;
+                    setFormData((prev) => ({
+                      ...prev,
+                      property: line || prev.property,
+                      location: picked.postcode || prev.location,
+                    }));
+                    setQuotePostcodeAddresses([]);
+                    setQuotePostcodeMsg('Address selected.');
+                  }}
+                  className="w-full mt-1.5 px-2.5 py-1.5 rounded-lg border border-blue-300 bg-blue-50/70 text-xs font-medium text-[#0B1F4D] focus:outline-none"
+                >
+                  <option value="">Select address ({quotePostcodeAddresses.length} found)...</option>
+                  {quotePostcodeAddresses.map((addr, idx) => (
+                    <option key={idx} value={idx}>
+                      {addr.fullAddress || [addr.line_1, addr.line_2, addr.post_town, addr.postcode].filter(Boolean).join(', ')}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div>

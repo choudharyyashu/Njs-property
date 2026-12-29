@@ -1462,6 +1462,48 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 setActiveTab('quotes');
               } else if (stepKey === 'terms_sent' || stepKey === 'terms_signed') {
                 setActiveTab('documents');
+              } else if (stepKey === 'booked') {
+                const targetJob = ctx?.job || apiJobs[0] || null;
+                if (targetJob?.id) {
+                  navigate(`/admin/jobs/${targetJob.id}`);
+                } else {
+                  addToast({
+                    type: 'info',
+                    title: 'No Survey Job Yet',
+                    message: 'Please create or link a survey job before booking an inspection.',
+                  });
+                }
+              } else if (stepKey === 'preparing_report') {
+                const targetJob = ctx?.job || apiJobs[0] || null;
+                if (targetJob?.id) {
+                  const defaultDue = targetJob.reportDueDate
+                    ? new Date(targetJob.reportDueDate).toISOString().slice(0, 10)
+                    : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+                  setWentAheadDueModal({
+                    job: targetJob,
+                    refLabel: targetJob.reference || `JOB-${targetJob.id}`,
+                    date: defaultDue,
+                  });
+                } else {
+                  addToast({
+                    type: 'info',
+                    title: 'No Survey Job Yet',
+                    message: 'Please create or link a survey job first.',
+                  });
+                }
+              } else if (stepKey === 'completed') {
+                const targetJob = ctx?.job || apiJobs[0] || null;
+                if (ctx?.isDone) {
+                  setActiveTab('documents');
+                } else if (targetJob?.id) {
+                  setUploadReportJob(targetJob);
+                } else {
+                  addToast({
+                    type: 'info',
+                    title: 'No Survey Job Yet',
+                    message: 'Please create or link a survey job before uploading a report.',
+                  });
+                }
               }
             }}
           />

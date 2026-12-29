@@ -67,7 +67,7 @@ export const SurveyorCalendarPage = () => {
   // Fetch surveyor calendar API & availability/time-off schedule
   useEffect(() => {
     surveyorCalendarApi.getCalendar().catch((err) => { console.warn('Surveyor API fetch note:', err); });
-    surveyorAvailabilityApi.getSchedule()
+    surveyorAvailabilityApi.getScheduleConfig()
       .then((res) => {
         const data = res?.data?.data || res?.data || res || {};
         setMyWindows(Array.isArray(data.windows) ? data.windows : []);

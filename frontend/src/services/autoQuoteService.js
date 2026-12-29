@@ -13,7 +13,7 @@ import { api } from '../api/apiClient';
  * Format an explicit backend-calculated UK VAT fee breakdown.
  * Authoritative pricing lives in backend RateCard / PricingRule tables.
  */
-export const calculateSurveyQuoteFee = (_surveyType = '', explicitAmount = null) => {
+export const calculateSurveyQuoteFee = (_surveyType = '', explicitAmount = null, explicitVatRate = 20) => {
   const parsed = explicitAmount !== null && explicitAmount !== undefined ? parseFloat(explicitAmount) : NaN;
   if (!Number.isFinite(parsed) || parsed <= 0) {
     return {
@@ -23,15 +23,16 @@ export const calculateSurveyQuoteFee = (_surveyType = '', explicitAmount = null)
       vatRate: null,
     };
   }
+  const vatRate = Number.isFinite(Number(explicitVatRate)) ? Number(explicitVatRate) : 20.0;
   const baseFee = parsed;
-  const vatAmount = parseFloat((baseFee * 0.2).toFixed(2));
+  const vatAmount = parseFloat((baseFee * (vatRate / 100)).toFixed(2));
   const totalAmount = parseFloat((baseFee + vatAmount).toFixed(2));
 
   return {
     baseFee,
     vatAmount,
     totalAmount,
-    vatRate: 20.0,
+    vatRate,
   };
 };
 
@@ -51,7 +52,11 @@ export const dispatchAutoQuoteForLead = async (lead, customOverrides = {}) => {
   // 1. Calculate pricing breakdown
   const rawAmount = customOverrides.price || customOverrides.amount || lead.estimatedValue;
   const cleanNum = rawAmount ? parseFloat(String(rawAmount).replace(/[^0-9.]/g, '')) : null;
-  const pricing = calculateSurveyQuoteFee(lead.enquiry || lead.serviceName, cleanNum);
+  const pricing = calculateSurveyQuoteFee(
+    lead.enquiry || lead.serviceName,
+    cleanNum,
+    customOverrides.vatRate ?? 20
+  );
 
   const quoteRef = lead.quoteReference || `QUO-2026-${Math.floor(100 + Math.random() * 900)}`;
   const propertyAddress = lead.property || lead.location || 'Subject Property, London';

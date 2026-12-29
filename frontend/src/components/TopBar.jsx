@@ -43,7 +43,8 @@ const SYSTEM_PAGES = [
 ];
 
 export const TopBar = ({ onToggleSidebar }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, getRoleDashboard } = useAuth();
+  const dashboardPath = typeof getRoleDashboard === 'function' ? getRoleDashboard(user?.role) : '/admin/dashboard';
   const { addToast } = useToast();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -305,11 +306,16 @@ export const TopBar = ({ onToggleSidebar }) => {
         </button>
 
         {/* Mobile/Tablet Brand Name (when sidebar is a drawer below 1024px) */}
-        <div className="lg:hidden flex items-center gap-1.5 truncate">
+        <button
+          type="button"
+          onClick={() => navigate(dashboardPath)}
+          className="lg:hidden flex items-center gap-1.5 truncate cursor-pointer hover:opacity-80 transition-opacity text-left"
+          title="Go to main dashboard"
+        >
           <span className="font-extrabold text-xs tracking-tight text-[#0B1F4D] truncate">
             NJS Property Group
           </span>
-        </div>
+        </button>
 
         {/* Desktop Tagline */}
         <div className="hidden xl:flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-100/90 border border-slate-300/80 text-[11px] font-bold text-[#0B1F4D] tracking-wide shrink-0">

@@ -714,15 +714,15 @@ export const JobFilePage = () => {
             </button>
           )}
           {!job.cancelled && (
-          <button
-            type="button"
-            onClick={openConfirmInspectionModal}
-            disabled={confirmingInspection}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>{confirmingInspection ? 'Sending...' : 'Confirm Inspection Went Ahead'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={openConfirmInspectionModal}
+              disabled={confirmingInspection}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{confirmingInspection ? 'Sending...' : 'Confirm Inspection Went Ahead'}</span>
+            </button>
           )}
           <button
             type="button"
@@ -815,8 +815,14 @@ export const JobFilePage = () => {
             setActiveTab('quotes');
           } else if (stepKey === 'terms_sent' || stepKey === 'terms_signed') {
             setActiveTab('terms');
-          } else if (stepKey === 'preparing_report' || stepKey === 'completed') {
-            setActiveTab('documents');
+          } else if (stepKey === 'booked' || stepKey === 'preparing_report') {
+            setActiveTab('overview');
+          } else if (stepKey === 'completed') {
+            if (!ctx?.isDone) {
+              setUploadReportOpen(true);
+            } else {
+              setActiveTab('documents');
+            }
           }
         }}
       />
