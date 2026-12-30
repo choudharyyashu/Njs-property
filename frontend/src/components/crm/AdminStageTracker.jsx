@@ -18,16 +18,16 @@ function resolveProgress({ job = null, lead = null, quotes: scopedQuotes = null,
   const quotes = Array.isArray(scopedQuotes)
     ? scopedQuotes
     : [
-        ...(Array.isArray(job?.quotes) ? job.quotes : []),
-        ...(Array.isArray(lead?.quotes) ? lead.quotes : []),
-        ...(!job && !lead && Array.isArray(clientFile?.quotes) ? clientFile.quotes : []),
-      ];
+      ...(Array.isArray(job?.quotes) ? job.quotes : []),
+      ...(Array.isArray(lead?.quotes) ? lead.quotes : []),
+      ...(!job && !lead && Array.isArray(clientFile?.quotes) ? clientFile.quotes : []),
+    ];
   const terms = Array.isArray(scopedTerms)
     ? scopedTerms
     : [
-        ...jobs.flatMap((j) => (Array.isArray(j?.terms) ? j.terms : [])),
-        ...(!job && !lead && Array.isArray(clientFile?.terms) ? clientFile.terms : []),
-      ];
+      ...jobs.flatMap((j) => (Array.isArray(j?.terms) ? j.terms : [])),
+      ...(!job && !lead && Array.isArray(clientFile?.terms) ? clientFile.terms : []),
+    ];
 
   const stages = jobs.map((j) => String(j?.stage || '').toUpperCase());
 
@@ -71,9 +71,9 @@ function resolveProgress({ job = null, lead = null, quotes: scopedQuotes = null,
   const invoices = Array.isArray(scopedInvoices)
     ? scopedInvoices
     : [
-        ...jobs.flatMap((j) => (Array.isArray(j?.invoices) ? j.invoices : [])),
-        ...(!job && !lead && Array.isArray(clientFile?.invoices) ? clientFile.invoices : []),
-      ];
+      ...jobs.flatMap((j) => (Array.isArray(j?.invoices) ? j.invoices : [])),
+      ...(!job && !lead && Array.isArray(clientFile?.invoices) ? clientFile.invoices : []),
+    ];
   const paymentReceived =
     booked ||
     preparingReportDone ||
@@ -241,56 +241,116 @@ export const AdminStageTracker = ({
               key={inst.key}
               type="button"
               onClick={() => setSelectedKey(inst.key)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                activeInstruction?.key === inst.key
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${activeInstruction?.key === inst.key
                   ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-              }`}
+                }`}
             >
               {inst.label}
             </button>
           ))}
         </div>
       )}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {/* Desktop Round Stepper (Matches Customer Portal Tracker) */}
+      <div className="hidden sm:block overflow-x-auto pb-2">
+        <div className="flex items-start justify-between min-w-[680px] relative pt-1">
+          <div className="absolute top-5 left-6 right-6 h-0.5 bg-slate-200 -z-0" />
+          <div
+            className="absolute top-5 left-6 h-0.5 bg-emerald-500 transition-all duration-500 -z-0"
+            style={{ width: `${(Math.max(0, activeIdx) / (STEPS.length - 1)) * 92}%` }}
+          />
+          {STEPS.map((step, idx) => {
+            const isDone = Boolean(doneMap[step.key]);
+            const isCurrent = !isDone && idx === activeIdx;
+            const isClickable = typeof onStepClick === 'function';
+            const canConfirmPayment = isClickable && step.key === 'payment_received' && !isDone;
+            const handleClick = () =>
+              onStepClick?.(step.key, {
+                ...trackerPayload,
+                isDone,
+                isCurrent,
+                stepIndex: idx,
+                label: step.label,
+              });
+
+            const inner = (
+              <>
+                <div
+                  className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all shadow-xs ${isDone
+                      ? 'bg-emerald-600 text-white ring-4 ring-emerald-100'
+                      : isCurrent
+                        ? 'bg-amber-500 text-white ring-4 ring-amber-100'
+                        : canConfirmPayment
+                          ? 'bg-amber-50 border-2 border-amber-400 text-amber-800 hover:bg-amber-100'
+                          : 'bg-white border-2 border-slate-300 text-slate-500'
+                    }`}
+                >
+                  {isDone ? (
+                    <CheckCircle2 className="w-4 h-4 text-white" />
+                  ) : isCurrent ? (
+                    <Clock className="w-4 h-4 text-white" />
+                  ) : (
+                    <span>{idx + 1}</span>
+                  )}
+                </div>
+                <span
+                  className={`mt-2 text-[11px] font-bold leading-tight text-center max-w-[92px] ${isDone ? 'text-emerald-900' : isCurrent ? 'text-amber-900' : 'text-slate-500'
+                    }`}
+                >
+                  {step.label}
+                </span>
+              </>
+            );
+
+            return isClickable ? (
+              <button
+                key={step.key}
+                type="button"
+                onClick={handleClick}
+                className="flex flex-col items-center relative z-10 text-center cursor-pointer group hover:scale-[1.03] transition-transform focus:outline-none px-1"
+              >
+                {inner}
+              </button>
+            ) : (
+              <div key={step.key} className="flex flex-col items-center relative z-10 text-center px-1">
+                {inner}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Mobile Round Stepper (< sm) */}
+      <div className="sm:hidden space-y-2">
         {STEPS.map((step, idx) => {
           const isDone = Boolean(doneMap[step.key]);
           const isCurrent = !isDone && idx === activeIdx;
           const isClickable = typeof onStepClick === 'function';
           const canConfirmPayment = isClickable && step.key === 'payment_received' && !isDone;
-          const cardClass = `rounded-xl px-2.5 py-2 border text-left transition-colors ${
-            isDone
+          const rowClass = `w-full rounded-xl px-3 py-2 border flex items-center gap-3 text-left transition-colors ${isDone
               ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
               : isCurrent
-              ? 'bg-amber-50 border-amber-300 text-amber-950'
-              : 'bg-slate-50/70 border-slate-200 text-slate-500'
-          } ${
-            canConfirmPayment
-              ? 'cursor-pointer hover:border-amber-500 hover:bg-amber-100/80 ring-1 ring-amber-300/60'
-              : isClickable
-              ? 'cursor-pointer hover:opacity-90'
-              : ''
-          }`;
+                ? 'bg-amber-50 border-amber-300 text-amber-950'
+                : canConfirmPayment
+                  ? 'bg-amber-50/60 border-amber-300 text-amber-900'
+                  : 'bg-slate-50/70 border-slate-200 text-slate-500'
+            } ${isClickable ? 'cursor-pointer' : ''}`;
+
           const content = (
             <>
-              <div className="flex items-center gap-1.5 mb-0.5">
-                {isDone ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                ) : isCurrent ? (
-                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                ) : (
-                  <Circle className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                )}
-                <span className="text-[10px] font-bold uppercase tracking-wide">
-                  Step {idx + 1}
-                </span>
+              <div
+                className={`w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-xs font-bold ${isDone
+                    ? 'bg-emerald-600 text-white'
+                    : isCurrent
+                      ? 'bg-amber-500 text-white ring-2 ring-amber-200'
+                      : 'bg-slate-200 text-slate-600'
+                  }`}
+              >
+                {isDone ? <CheckCircle2 className="w-4 h-4" /> : idx + 1}
               </div>
-              <div className="text-xs font-bold leading-tight">{step.label}</div>
-              {canConfirmPayment && (
-                <div className="text-[10px] font-bold text-amber-800 mt-1 underline">
-                  Click to confirm
-                </div>
-              )}
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-bold leading-tight">{step.label}</div>
+              </div>
             </>
           );
 
@@ -307,12 +367,12 @@ export const AdminStageTracker = ({
                   label: step.label,
                 })
               }
-              className={cardClass}
+              className={rowClass}
             >
               {content}
             </button>
           ) : (
-            <div key={step.key} className={cardClass}>
+            <div key={step.key} className={rowClass}>
               {content}
             </div>
           );

@@ -856,6 +856,20 @@ export const SurveyorDashboardPage = () => {
             <div className="p-3 bg-slate-50 rounded-xl">
               Access: <strong>{secondaryJob.propertyDetails?.accessDetails || 'Keys with estate agent'}</strong>
             </div>
+            {secondaryJob.reportDueDateYmd && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 sm:col-span-2 flex items-center gap-1.5 font-bold">
+                <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span>
+                  Report Due:{' '}
+                  {new Date(`${secondaryJob.reportDueDateYmd}T12:00:00Z`).toLocaleDateString('en-GB', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    timeZone: 'Europe/London',
+                  })}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -9,6 +9,7 @@ const adminNavConfig = {
     { id: 'contacts', name: 'Contacts', path: '/admin/contacts', icon: 'Users', badge: null },
     { id: 'quotations-payments', name: 'Quotes', path: '/admin/quotes', icon: 'CreditCard', badge: null },
     { id: 'survey-jobs', name: 'Jobs', path: '/admin/jobs', icon: 'ClipboardCheck', badge: null },
+    { id: 'booked-appointments', name: 'Booked Appointments', path: '/admin/booked-appointments', icon: 'CalendarCheck', badge: null },
     { id: 'reports-analytics', name: 'Reports', path: '/admin/reports-and-analytics', icon: 'BarChart3', badge: null },
     { id: 'messages', name: 'Support', path: '/admin/messages', icon: 'MessageSquare', badge: null },
     { id: 'settings', name: 'Settings & More', path: '/admin/settings', icon: 'Settings', badge: null },

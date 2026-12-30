@@ -104,6 +104,7 @@ const JobDetailsPage = lazyNamed(() => import('./pages/jobs/JobDetailsPage'), 'J
 const JobFilePage = lazyNamed(() => import('./pages/jobs/JobFilePage'), 'JobFilePage');
 const AdminTermsPage = lazyNamed(() => import('./pages/admin/AdminTermsPage'), 'AdminTermsPage');
 const AdminImportReportPage = lazyNamed(() => import('./pages/admin/AdminImportReportPage'), 'AdminImportReportPage');
+const AdminBookedAppointmentsPage = lazyNamed(() => import('./pages/admin/AdminBookedAppointmentsPage'), 'AdminBookedAppointmentsPage');
 
 // Admin / Staff Pages (Lazy loaded)
 const StaffDashboardPage = lazyNamed(() => import('./pages/staff/StaffDashboardPage'), 'StaffDashboardPage');
@@ -324,6 +325,7 @@ function AppRoutes() {
             <Route path="/admin/survey-jobs/:jobId" element={<JobFilePage />} />
 
             {/* Booking Calendar + Friendly Aliases */}
+            <Route path="/admin/booked-appointments" element={<AdminBookedAppointmentsPage />} />
             <Route path="/admin/calendar" element={<StaffCalendarPage />} />
             <Route path="/admin/booking-calendar" element={<StaffCalendarPage />} />
             <Route path="/admin/surveys/schedule" element={<Navigate to="/admin/calendar" replace />} />

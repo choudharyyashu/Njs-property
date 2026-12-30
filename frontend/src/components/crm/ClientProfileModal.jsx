@@ -41,7 +41,7 @@ import { useToast } from '../ToastContext';
 import { useAuth } from '../../auth/AuthContext';
 import { api, downloadProtectedFile } from '../../api/apiClient';
 import { publicApi } from '../../api/publicApi';
-import { adminCrmAndLeadsApi, adminSurveyJobsApi, bookingChangesApi } from '../../api/adminApi';
+import { adminCrmAndLeadsApi, adminSurveyJobsApi, adminQuotationsAndPaymentsApi, bookingChangesApi } from '../../api/adminApi';
 import { quoteServices } from '../../config/services';
 import {
   dispatchUnbookedBookingReminder,
@@ -3296,13 +3296,42 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                             Issued: {q.createdAt ? new Date(q.createdAt).toLocaleDateString('en-GB') : '—'}
                           </p>
                         </div>
-                        <div className="text-right flex items-center gap-3">
+                        <div className="text-right flex items-center gap-2 sm:gap-3">
                           <div className="text-sm font-extrabold font-mono text-emerald-700">
                             {formatQuoteMoney(quoteTotal)}
                           </div>
                           <span className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-[11px] font-bold text-[#0B1F4D]">
                             {targetJobId ? 'Open →' : isExpanded ? 'Hide ↑' : 'Open →'}
                           </span>
+                          <button
+                            type="button"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              const qLabel = q.reference || q.quoteRef || `QT-${q.id}`;
+                              if (!window.confirm(`Delete quote ${qLabel}? It will be removed from the client's portal.`)) return;
+                              try {
+                                await adminQuotationsAndPaymentsApi.deleteQuote(q.id);
+                                addToast({
+                                  type: 'success',
+                                  title: 'Quote Deleted',
+                                  message: `${qLabel} has been removed.`,
+                                });
+                                clientFileCache.clear();
+                                await fetchClientFile(true);
+                                triggerLiveRefresh();
+                              } catch (err) {
+                                addToast({
+                                  type: 'error',
+                                  title: 'Delete Failed',
+                                  message: err?.response?.data?.message || err?.message || 'Could not delete quote.',
+                                });
+                              }
+                            }}
+                            title="Delete Quote"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
 

@@ -294,6 +294,8 @@ export const JobFilePage = () => {
   const [sendTermsOpen, setSendTermsOpen] = useState(false);
   const [clientModalOpen, setClientModalOpen] = useState(false);
   const [clientModalTab, setClientModalTab] = useState('calls');
+  const [confirmPaymentModal, setConfirmPaymentModal] = useState(null);
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
 
   // Notes form
   const [noteType, setNoteType] = useState('INTERNAL');
@@ -803,10 +805,18 @@ export const JobFilePage = () => {
               const unpaidInv = (job?.invoices || []).find(
                 (inv) => String(inv?.status || '').toUpperCase() !== 'PAID'
               );
-              if (unpaidInv) {
-                handleVerifyPaid(unpaidInv.id);
-                return;
-              }
+              const fallbackAmt =
+                unpaidInv?.total ??
+                unpaidInv?.totalAmount ??
+                job?.totalIncVat ??
+                job?.fee ??
+                '';
+              setConfirmPaymentModal({
+                invoice: unpaidInv || null,
+                amount: fallbackAmt ? String(fallbackAmt) : '',
+                reference: unpaidInv?.invoiceNumber || job?.reference || '',
+              });
+              return;
             }
             setActiveTab('payments');
             return;
@@ -815,8 +825,14 @@ export const JobFilePage = () => {
             setActiveTab('quotes');
           } else if (stepKey === 'terms_sent' || stepKey === 'terms_signed') {
             setActiveTab('terms');
-          } else if (stepKey === 'booked' || stepKey === 'preparing_report') {
+          } else if (stepKey === 'booked') {
             setActiveTab('overview');
+          } else if (stepKey === 'preparing_report') {
+            if (!ctx?.isDone) {
+              openConfirmInspectionModal();
+            } else {
+              setActiveTab('overview');
+            }
           } else if (stepKey === 'completed') {
             if (!ctx?.isDone) {
               setUploadReportOpen(true);
@@ -2315,6 +2331,96 @@ export const JobFilePage = () => {
           triggerLiveRefresh();
         }}
       />
+
+      <Modal
+        isOpen={Boolean(confirmPaymentModal)}
+        onClose={() => !confirmingPayment && setConfirmPaymentModal(null)}
+        title="Confirm Payment Received"
+        subtitle={`${job.reference || `JOB-${job.id}`} • ${job.clientName || ''}`}
+        maxWidth="max-w-md"
+        footer={
+          <div className="flex justify-end gap-2 w-full">
+            <button
+              type="button"
+              disabled={confirmingPayment}
+              onClick={() => setConfirmPaymentModal(null)}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={confirmingPayment}
+              onClick={async () => {
+                if (!confirmPaymentModal || confirmingPayment) return;
+                setConfirmingPayment(true);
+                try {
+                  if (confirmPaymentModal.invoice?.id) {
+                    await handleVerifyPaid(confirmPaymentModal.invoice.id);
+                  } else {
+                    const amt = Number(confirmPaymentModal.amount);
+                    if (!amt || amt <= 0) {
+                      addToast({ type: 'error', title: 'Error', message: 'Enter a valid payment amount' });
+                      setConfirmingPayment(false);
+                      return;
+                    }
+                    await api.post(`/survey-jobs/${jobId}/payments/manual`, {
+                      amount: amt,
+                      method: 'BACS_TRANSFER',
+                      reference: confirmPaymentModal.reference || job.reference,
+                    });
+                    addToast({ type: 'success', title: 'Payment Confirmed', message: 'Payment marked as received.' });
+                    await loadJobFile();
+                  }
+                  setConfirmPaymentModal(null);
+                  triggerLiveRefresh();
+                } catch (err) {
+                  addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to confirm payment' });
+                } finally {
+                  setConfirmingPayment(false);
+                }
+              }}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+            >
+              {confirmingPayment ? 'Confirming...' : 'Confirm Payment'}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3 text-xs text-slate-700">
+          <p>
+            {confirmPaymentModal?.invoice
+              ? `Confirm that payment has been received for ${confirmPaymentModal.invoice.invoiceNumber || `INV-${confirmPaymentModal.invoice.id}`}?`
+              : `Confirm and record payment received for ${job.reference || `JOB-${job.id}`}?`}
+          </p>
+          {!confirmPaymentModal?.invoice && (
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Amount Received (£) *</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={confirmPaymentModal?.amount || ''}
+                onChange={(e) =>
+                  setConfirmPaymentModal((prev) => (prev ? { ...prev, amount: e.target.value } : prev))
+                }
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+              />
+            </div>
+          )}
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Payment Reference</label>
+            <input
+              type="text"
+              value={confirmPaymentModal?.reference || ''}
+              onChange={(e) =>
+                setConfirmPaymentModal((prev) => (prev ? { ...prev, reference: e.target.value } : prev))
+              }
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+            />
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         isOpen={cancelModalOpen}

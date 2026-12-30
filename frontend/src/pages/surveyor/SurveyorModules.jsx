@@ -203,6 +203,9 @@ export const SurveyorCalendarPage = () => {
           access: j.accessInstructions || j.keyCollectionDetails || j.accessNotes || j.propertyDetails?.accessDetails || 'No access details recorded',
           status: j.status || 'Scheduled',
           countdown: j.countdown || '48h SLA Target',
+          reportDueDateYmd:
+            j.reportDueDateYmd ||
+            (j.reportDueDate ? new Date(j.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) : null),
           surveyor: j.surveyor || user?.name || 'test surveyor',
         };
       });
@@ -489,7 +492,18 @@ export const SurveyorCalendarPage = () => {
                   </h4>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {apt.reportDueDateYmd && (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">
+                      Report Due:{' '}
+                      {new Date(`${apt.reportDueDateYmd}T12:00:00Z`).toLocaleDateString('en-GB', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        timeZone: 'Europe/London',
+                      })}
+                    </span>
+                  )}
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 font-mono">
                     {apt.countdown}
                   </span>
@@ -1394,6 +1408,22 @@ export const SurveyorSiteVisitsPage = () => {
               <h4 className="text-base font-bold text-slate-900 mt-1">
                 {primaryJob.property}, {primaryJob.location}
               </h4>
+              {(primaryJob.reportDueDateYmd || primaryJob.reportDueDate) && (
+                <div className="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">
+                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>
+                    Report Due:{' '}
+                    {new Date(
+                      `${primaryJob.reportDueDateYmd || new Date(primaryJob.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' })}T12:00:00Z`
+                    ).toLocaleDateString('en-GB', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                      timeZone: 'Europe/London',
+                    })}
+                  </span>
+                </div>
+              )}
               <span className="text-xs text-slate-500">Appointment Slot: {primaryJob.timeSlot || '10:00 - 13:00'} (Today)</span>
             </div>
 
