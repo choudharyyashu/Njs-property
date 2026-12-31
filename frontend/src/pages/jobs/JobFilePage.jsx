@@ -205,7 +205,9 @@ function InlineEditField({
           <span className={`text-sm ${(saving ? draft : value) ? 'text-slate-700 font-normal' : 'text-slate-400 italic'}`}>
             {options
               ? options.find((o) => String(o.value) === String((saving ? draft : value) ?? ''))?.label || (saving ? draft : value) || placeholder
-              : (saving ? draft : value) || placeholder}
+              : type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(String((saving ? draft : value) ?? ''))
+                ? String(saving ? draft : value).split('-').reverse().join('/')
+                : (saving ? draft : value) || placeholder}
           </span>
           <Edit3 className="w-3.5 h-3.5 text-slate-400 opacity-0 group-hover:opacity-100 shrink-0" />
         </button>
