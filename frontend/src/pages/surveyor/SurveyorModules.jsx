@@ -144,7 +144,7 @@ export const SurveyorCalendarPage = () => {
     emitNotification({
       role: 'SURVEYOR',
       userId: user?.id || user?.surveyorId,
-      title: `Site Inspection Concluded — ${jobRef}`,
+      title: `Site Inspection Concluded — ${propertyAddr}`,
       desc: `Inspection completed for ${propertyAddr}. Job moved to report drafting.`,
       type: 'booking',
       link: '/surveyor/my-calendar',
@@ -470,7 +470,7 @@ export const SurveyorCalendarPage = () => {
                 onClick={() => navigate(`/surveyor/upload-reports?jobId=${encodeURIComponent(r.jobNo || r.id)}`)}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer"
               >
-                Report Due: {r.jobNo || r.id} ({r.property || r.propertyAddress || 'Property'})
+                Report Due: {r.property || r.propertyAddress || 'Property'}
               </button>
             ))}
           </div>
@@ -539,11 +539,7 @@ export const SurveyorCalendarPage = () => {
               </div>
 
               {/* Action Buttons: Clean Report Upload & Navigation */}
-              <div className="pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-slate-400 font-mono text-[11px]">
-                  Ref: {apt.jobNo}
-                </span>
-
+              <div className="pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-end gap-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   {/* 1-Click Sync to Google Calendar */}
                   <a
@@ -562,7 +558,7 @@ export const SurveyorCalendarPage = () => {
                     type="button"
                     onClick={() => {
                       const content = generateJobIcsContent(apt);
-                      downloadIcsFile(`RICS-${apt.jobNo || apt.id}.ics`, content);
+                      downloadIcsFile(`njs-survey-${apt.dbId || 'inspection'}.ics`, content);
                       addToast({
                         type: 'success',
                         title: 'Calendar Event Downloaded',
@@ -709,11 +705,7 @@ export const SurveyorCalendarPage = () => {
                 </div>
 
                 {/* Action Buttons */}
-                <div className="pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-400 font-mono text-[11px]">
-                    Ref: {apt.jobNo}
-                  </span>
-
+                <div className="pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-end gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
@@ -739,7 +731,7 @@ export const SurveyorCalendarPage = () => {
                       type="button"
                       onClick={() => {
                         const content = generateJobIcsContent(apt);
-                        downloadIcsFile(`RICS-${apt.jobNo || apt.id}.ics`, content);
+                        downloadIcsFile(`njs-survey-${apt.dbId || 'inspection'}.ics`, content);
                         addToast({
                           type: 'success',
                           title: 'Calendar Event Downloaded',
@@ -901,10 +893,7 @@ export const SurveyorJobsPage = () => {
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-50 text-[#0B1F4D]">
-                  {j.id}
-                </span>
-                <h4 className="text-base font-bold text-slate-900 mt-1">{j.property}</h4>
+                <h4 className="text-base font-bold text-slate-900">{j.property}</h4>
                 <span className="text-xs text-[#2563EB] font-semibold">{j.surveyType || j.type}</span>
               </div>
 
@@ -989,7 +978,7 @@ export const SurveyorJobsPage = () => {
         <Modal
           isOpen={Boolean(viewingJob)}
           onClose={closeViewingJob}
-          title={`Assigned Survey Job: ${viewingJob.jobNo || viewingJob.id}`}
+          title={`Assigned Survey: ${viewingJob.property || 'Property Details'}`}
           size="lg"
         >
           <div className="space-y-5">
@@ -1402,10 +1391,7 @@ export const SurveyorSiteVisitsPage = () => {
         <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
-              <span className="font-mono text-xs font-bold text-[#0B1F4D] bg-blue-50 px-2 py-0.5 rounded">
-                {primaryJob.id}
-              </span>
-              <h4 className="text-base font-bold text-slate-900 mt-1">
+              <h4 className="text-base font-bold text-slate-900">
                 {primaryJob.property}, {primaryJob.location}
               </h4>
               {(primaryJob.reportDueDateYmd || primaryJob.reportDueDate) && (
@@ -1712,39 +1698,7 @@ export const SurveyorUploadReportsPage = () => {
       });
     }
 
-    // 1. Dispatch Customer In-App Notification
-    emitNotification({
-      role: 'CUSTOMER',
-      userId: activeJobObj?.clientId || activeJobObj?.userId,
-      recipientEmail: targetEmail,
-      jobId: activeJobObj?.dbId || activeJobObj?.id || selectedJob,
-      jobRef,
-      title: 'ðŸ›¡ï¸ Quality Assurance Review Underway',
-      desc: `Surveyor ${currentSurveyor} has completed the draft report for ${propertyAddr} and submitted it to our RICS QA Desk for peer-review audit.`,
-      type: 'report',
-      link: '/customer/track-my-survey',
-    }).catch((err) => { console.warn('Surveyor action sync note:', err); });
-
-    // 2. Dispatch Admin In-App Notification
-    emitNotification({
-      role: 'ADMIN',
-      title: `Draft Report Submitted for QA Review — ${jobRef}`,
-      desc: `Surveyor ${currentSurveyor} uploaded draft report & evidence for ${propertyAddr}. Ready for QA sign-off & customer release.`,
-      type: 'report',
-      link: '/admin/reports-and-analytics',
-    }).catch((err) => { console.warn('Surveyor action sync note:', err); });
-
-    // 3. Dispatch Surveyor In-App Notification
-    emitNotification({
-      role: 'SURVEYOR',
-      userId: user?.id || user?.surveyorId,
-      title: `Draft Submitted to QA Desk — ${jobRef}`,
-      desc: `Draft report for ${propertyAddr} submitted to Central Admin QA Review Desk.`,
-      type: 'booking',
-      link: '/surveyor/upload-reports',
-    }).catch((err) => { console.warn('Surveyor action sync note:', err); });
-
-    // 4. Persist draft report URL + QA submission to backend MySQL (sets reportPdfUrl & reportGeneratedAt + Stage 9)
+    // Persist draft report URL + QA submission to backend MySQL (creates single DB notification + sends Admin email)
     const targetBackendId = activeJobObj?.dbId || activeJobObj?.id || selectedJob;
     const matchedFile = uploadedFiles.find((f) => String(f.jobId) === String(selectedJob) && f.url) || uploadedFiles[0];
     const draftReportUrl = matchedFile?.url || null;
@@ -1767,7 +1721,7 @@ export const SurveyorUploadReportsPage = () => {
     addToast({
       type: 'success',
       title: 'Dispatched for Quality Assurance',
-      message: `All condition rating drafts for ${jobRef} submitted to QA Desk. Notifications dispatched to Customer and Admin desk.`,
+      message: `All condition rating drafts for ${propertyAddr} submitted to QA Desk. Notifications dispatched to Customer and Admin desk.`,
     });
   };
 
@@ -1892,7 +1846,7 @@ export const SurveyorUploadReportsPage = () => {
                 const jobRef = j.jobNo || j.id;
                 return (
                   <option key={j.id} value={jobRef}>
-                    {jobRef} — {j.property}
+                    {j.property}{j.customer ? ` — ${j.customer}` : ''}
                   </option>
                 );
               })}
@@ -1938,9 +1892,6 @@ export const SurveyorUploadReportsPage = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-blue-100">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-black text-[#0B1F4D] bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
-                      {currentJobObj.jobNo || currentJobObj.id}
-                    </span>
                     <span className="text-xs font-bold text-emerald-800 bg-emerald-100/90 px-2.5 py-0.5 rounded-full">
                       {currentJobObj.status || 'Active Inspection'}
                     </span>

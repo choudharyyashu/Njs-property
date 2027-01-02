@@ -20,7 +20,7 @@ import { TileCard } from '../../components/common/TileCard';
 import { useToast } from '../../components/ToastContext';
 import { useAuth } from '../../auth/AuthContext';
 import { useJobs, isJobForSurveyor } from '../../data/jobs';
-import { surveyorJobsApi } from '../../api/surveyorApi';
+import { surveyorJobsApi, surveyorUploadReportsApi } from '../../api/surveyorApi';
 import { dispatchPostInspectionUpdate } from '../../services/autoQuoteService';
 import { emitNotification } from '../../utils/notificationService';
 import { SurveyorCalendarSyncModal } from '../../components/surveyor/SurveyorCalendarSyncModal';
@@ -185,54 +185,17 @@ export const SurveyorDashboardPage = () => {
     const jobRef = primaryJob?.jobNo || primaryJob?.id || 'JOB';
     const propertyAddr = primaryJob?.property || 'Subject Property';
 
-    // 1. Dispatch Customer In-App Notification (Customer knows surveyor has arrived on-site)
-    emitNotification({
-      role: 'CUSTOMER',
-      userId: primaryJob?.clientId || primaryJob?.userId,
-      recipientEmail: targetCustomerEmail,
-      title: 'ðŸ“ Surveyor Arrived On-Site',
-      desc: `Surveyor ${surveyorName} has arrived at ${propertyAddr} and commenced physical site inspection.`,
-      type: 'booking',
-      link: '/customer/track-my-survey',
-    }).catch((err) => {
-      console.warn('Surveyor dashboard notification sync note:', err);
-    });
-
-    // 2. Dispatch Admin In-App Notification (Operations knows surveyor is on-site)
-    emitNotification({
-      role: 'ADMIN',
-      title: `Surveyor Checked In On-Site — ${jobRef}`,
-      desc: `${surveyorName} checked in on-site at ${propertyAddr} at ${timeStr}. Physical inspection underway.`,
-      type: 'booking',
-      link: `/admin/jobs/${primaryJob?.id}`,
-    }).catch((err) => {
-      console.warn('Surveyor dashboard notification sync note:', err);
-    });
-
-    // 3. Dispatch Surveyor In-App Notification (Surveyor confirmation)
-    emitNotification({
-      role: 'SURVEYOR',
-      userId: user?.id || user?.surveyorId,
-      title: `Arrival Logged — ${jobRef}`,
-      desc: `You checked in at ${propertyAddr} at ${timeStr}. On-site inspection timer active.`,
-      type: 'booking',
-      link: '/surveyor/field-dashboard',
-    }).catch((err) => {
-      console.warn('Surveyor dashboard notification sync note:', err);
-    });
-
-    // Update job activity log
-    if (primaryJob.id) {
-      updateJob(primaryJob.id, {
-        activityLog: [
-          {
-            id: Date.now(),
-            time: `${new Date().toLocaleDateString('en-GB')}, ${timeStr}`,
-            text: `GPS site arrival confirmed by Surveyor ${surveyorName} at ${timeStr}. On-site physical survey commenced.`,
-          },
-          ...(primaryJob?.activityLog || []),
-        ],
-      });
+    // Persist QA submission via backend (single canonical DB notification + Admin email)
+    const targetBackendId = primaryJob?.dbId || primaryJob?.id;
+    if (targetBackendId) {
+      surveyorUploadReportsApi
+        .submitDraft(targetBackendId, {
+          reportPdfUrl: primaryJob.reportPdfUrl,
+          conditionSummary: primaryJob.surveyType || 'RICS Survey Report',
+        })
+        .catch((err) => {
+          console.warn('Surveyor dashboard QA submit sync note:', err);
+        });
     }
 
     window.dispatchEvent(new Event('propertygroup_jobs_updated'));
@@ -300,7 +263,7 @@ export const SurveyorDashboardPage = () => {
     emitNotification({
       role: 'SURVEYOR',
       userId: user?.id || user?.surveyorId,
-      title: `Site Inspection Concluded — ${jobRef}`,
+      title: `Site Inspection Concluded — ${propertyAddr}`,
       desc: `Physical inspection concluded for ${propertyAddr}. 48h report drafting SLA activated.`,
       type: 'booking',
       link: '/surveyor/field-dashboard',
@@ -386,7 +349,7 @@ export const SurveyorDashboardPage = () => {
     emitNotification({
       role: 'SURVEYOR',
       userId: user?.id || user?.surveyorId,
-      title: `Draft Submitted to QA Desk — ${jobRef}`,
+      title: `Draft Submitted to QA Desk — ${propertyAddr}`,
       desc: `Draft report for ${propertyAddr} dispatched to Central Admin QA Review Desk.`,
       type: 'booking',
       link: '/surveyor/field-dashboard',
@@ -400,7 +363,7 @@ export const SurveyorDashboardPage = () => {
     addToast({
       type: 'success',
       title: 'Report Submitted for QA Review',
-      message: `Draft ${primaryJob.surveyType} report for ${jobRef} dispatched to Admin Quality Review Desk. Notifications sent across portals.`,
+      message: `Draft ${primaryJob.surveyType} report for ${propertyAddr} dispatched to Admin Quality Review Desk. Notifications sent across portals.`,
     });
   };
 
@@ -560,9 +523,6 @@ export const SurveyorDashboardPage = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200 font-mono">
-                {primaryJob.id}
-              </span>
               <span
                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider
                   ${jobStage === 'scheduled'
@@ -627,7 +587,7 @@ export const SurveyorDashboardPage = () => {
                   time: primaryJob.timeSlot,
                   access: primaryJob.propertyDetails?.accessDetails || 'Keys with estate agent',
                 });
-                downloadIcsFile(`RICS-${primaryJob.id}.ics`, content);
+                downloadIcsFile(`njs-survey-${primaryJob.dbId || 'inspection'}.ics`, content);
                 addToast({
                   type: 'success',
                   title: 'Calendar Event Downloaded',
@@ -835,10 +795,7 @@ export const SurveyorDashboardPage = () => {
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>
-              <span className="font-mono text-xs font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
-                {secondaryJob.id}
-              </span>
-              <h4 className="text-base font-bold text-slate-900 mt-1">
+              <h4 className="text-base font-bold text-slate-900">
                 {secondaryJob.property}, {secondaryJob.location}
               </h4>
               <span className="text-xs text-slate-500">Slot: {secondaryJob.timeSlot || '14:30 – 17:00 (Afternoon Inspection)'}</span>

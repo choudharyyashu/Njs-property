@@ -34,7 +34,6 @@ export const generateGoogleCalendarUrl = (apt) => {
 
   const details = [
     `NJS PROPERTY GROUP - RICS SURVEY DIARY`,
-    `Ref: ${apt.jobNo || apt.reference || `JOB-${apt.id}`}`,
     `Service: ${apt.type || apt.surveyType || 'RICS Level 2 Survey'}`,
     `----------------------------------------`,
     `KEY COLLECTION & ACCESS PROTOCOL:`,
@@ -99,7 +98,6 @@ export const generateOutlookOnlineUrl = (apt) => {
 
   const body = [
     `NJS PROPERTY GROUP - RICS SURVEY DIARY`,
-    `Ref: ${apt.jobNo || apt.reference || `JOB-${apt.id}`}`,
     `Service: ${apt.type || apt.surveyType || 'RICS Level 2 Survey'}`,
     `Key Access: ${keyAccess}`,
     `Daylight Hours: 10:00 - 16:00 UK Time`,
@@ -170,7 +168,6 @@ export const generateJobIcsContent = (apt) => {
 
   const desc = [
     `NJS PROPERTY GROUP - RICS SURVEY DIARY`,
-    `Ref: ${apt.jobNo || apt.reference || `JOB-${apt.id}`}`,
     `Service: ${apt.type || apt.surveyType || 'RICS Level 2 Survey'}`,
     `Key Access: ${keyAccess}`,
     `Daylight Hours: 10:00 - 16:00 UK Time`,

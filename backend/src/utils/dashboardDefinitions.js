@@ -43,11 +43,12 @@ export const DASHBOARD_COUNTER_WHERE = {
   'reports-to-submit': {
     entity: 'job',
     where: {
-      isHistorical: false,
       cancelled: false,
+      stage: { not: 'COMPLETE' },
       OR: [
-        { stage: { in: ['INSPECTED', 'DRAFTING', 'QA_REVIEW'] } },
-        { reportVersions: { some: { status: 'QA_REJECTED' } }, stage: { not: 'COMPLETE' } },
+        { isHistorical: false, stage: { in: ['INSPECTED', 'DRAFTING', 'QA_REVIEW'] } },
+        { isHistorical: false, reportVersions: { some: { status: 'QA_REJECTED' } } },
+        { reportDueDate: { not: null } },
       ],
     },
   },
