@@ -319,6 +319,8 @@ export const JobFilePage = () => {
   const [docType, setDocType] = useState('OTHER');
   const [docVisible, setDocVisible] = useState(false);
   const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [pendingDeleteDoc, setPendingDeleteDoc] = useState(null);
+  const [deletingDoc, setDeletingDoc] = useState(false);
   const [confirmingInspection, setConfirmingInspection] = useState(false);
   const [wentAheadDueModalOpen, setWentAheadDueModalOpen] = useState(false);
   const [wentAheadDueDate, setWentAheadDueDate] = useState('');
@@ -1906,17 +1908,8 @@ export const JobFilePage = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={async () => {
-                            if (!window.confirm(`Delete "${doc.originalName}"?`)) return;
-                            try {
-                              await api.delete(`/documents/${doc.id}`);
-                              addToast({ type: 'success', title: 'Deleted', message: 'Document deleted' });
-                              await loadJobFile();
-                            } catch (err) {
-                              addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to delete document' });
-                            }
-                          }}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                          onClick={() => setPendingDeleteDoc(doc)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer select-none touch-manipulation"
                         >
                           <Trash2 className="w-3.5 h-3.5" /> Delete
                         </button>
@@ -2539,6 +2532,50 @@ export const JobFilePage = () => {
             />
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(pendingDeleteDoc)}
+        onClose={() => !deletingDoc && setPendingDeleteDoc(null)}
+        title="Delete Document"
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={deletingDoc}
+              onClick={() => setPendingDeleteDoc(null)}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={deletingDoc}
+              onClick={async () => {
+                if (!pendingDeleteDoc) return;
+                setDeletingDoc(true);
+                try {
+                  await api.delete(`/documents/${pendingDeleteDoc.id}`);
+                  setPendingDeleteDoc(null);
+                  addToast({ type: 'success', title: 'Deleted', message: 'Document deleted' });
+                  await loadJobFile();
+                } catch (err) {
+                  addToast({ type: 'error', title: 'Error', message: err?.message || 'Failed to delete document' });
+                } finally {
+                  setDeletingDoc(false);
+                }
+              }}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-xs font-bold text-white cursor-pointer"
+            >
+              {deletingDoc ? 'Deleting...' : 'Confirm Delete'}
+            </button>
+          </div>
+        }
+      >
+        <p className="text-xs text-slate-600">
+          Are you sure you want to permanently delete <strong>{pendingDeleteDoc?.originalName}</strong>?
+        </p>
       </Modal>
     </div>
   );
