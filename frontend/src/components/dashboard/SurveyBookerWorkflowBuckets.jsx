@@ -2,7 +2,6 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText,
-  Send,
   Calendar,
   CheckCircle2,
   Upload,
@@ -16,7 +15,6 @@ import {
 } from 'lucide-react';
 import { useJobs } from '../../data/jobs';
 import { useLeads } from '../../data/leads';
-import { useTerms } from '../../data/terms';
 
 export const SurveyBookerWorkflowBuckets = ({
   activeFilter,
@@ -28,7 +26,6 @@ export const SurveyBookerWorkflowBuckets = ({
   const navigate = useNavigate();
   const { jobs: hookJobs } = useJobs();
   const { leads: hookLeads } = useLeads();
-  const { agreements } = useTerms();
 
   const jobs = Array.isArray(propsJobs) ? propsJobs : hookJobs;
   const leads = Array.isArray(propsLeads) ? propsLeads : hookLeads;
@@ -51,14 +48,7 @@ export const SurveyBookerWorkflowBuckets = ({
   const bQuotes = getBackendCount('quotes_to_submit');
   const quotesToSubmit = newLeadsCount > 0 ? newLeadsCount : (bQuotes !== null ? bQuotes : 0);
 
-  // 3. Terms to send: strictly matches /admin/terms?filter=Pending (Pending Agreements in Terms & Documents)
-  const pendingAgreementsCount = agreements.filter((a) => {
-    const s = String(a.status || '').toLowerCase();
-    return s === 'pending';
-  }).length;
-  const termsToSend = pendingAgreementsCount;
-
-  // 4. Jobs to book: strictly matches ready-to-book condition (terms signed + invoice paid + not yet booked)
+  // 3. Jobs to book: strictly matches ready-to-book condition (terms signed + invoice paid + not yet booked)
   const bJobsToBook = getBackendCount('jobs_to_book');
   const readyToBookCount = jobs.filter(
     (j) => j.canBook && j.termsStatus === 'Signed' && j.paymentStatus === 'Paid' && j.status !== 'Scheduled' && j.status !== 'Completed'
@@ -66,13 +56,13 @@ export const SurveyBookerWorkflowBuckets = ({
   const jobsToBook = bJobsToBook !== null ? bJobsToBook : readyToBookCount;
   const remindersSentCount = jobs.filter((j) => (j.bookingReminderCount || 0) > 0).length;
 
-  // 5. Appointments: strictly matches /admin/jobs?filter=Scheduled (Appointments / Booked tab)
+  // 4. Appointments: strictly matches /admin/jobs?filter=Scheduled (Appointments / Booked tab)
   const appointments = jobs.filter((j) => {
     const s = String(j?.status || '').toLowerCase();
     return s === 'scheduled' || s === 'booked';
   }).length;
 
-  // 6. Reports to upload: strictly matches /admin/jobs?filter=In Progress (Preparing Report & QA Review)
+  // 5. Reports to upload: strictly matches /admin/jobs?filter=In Progress (Preparing Report & QA Review)
   const reportsToUpload = jobs.filter((j) => {
     const s = String(j?.status || '').toLowerCase();
     return s === 'in progress' || s === 'preparing report' || s === 'qa review' || s === 'qa_review';
@@ -100,17 +90,6 @@ export const SurveyBookerWorkflowBuckets = ({
       activeColor: 'bg-blue-600 text-white border-blue-600',
       targetRoute: '/admin/leads?filter=New',
       desc: 'Inbound LSD & direct quote requests',
-    },
-    {
-      id: 'terms-to-send',
-      title: 'Terms to send',
-      count: termsToSend,
-      badgeNote: termsToSend > 0 ? 'Contracts pending' : 'All sent',
-      icon: Send,
-      color: 'bg-indigo-50/70 text-indigo-700 border-indigo-200/80',
-      activeColor: 'bg-indigo-600 text-white border-indigo-600',
-      targetRoute: '/admin/terms?filter=Pending',
-      desc: 'Accepted proposals awaiting agreement dispatch',
     },
     {
       id: 'jobs-to-book',
@@ -185,7 +164,7 @@ export const SurveyBookerWorkflowBuckets = ({
         </button>
       </div>
 
-      {/* 6 Action Buckets Grid (Matching Video 1) */}
+      {/* Action Buckets Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
         {buckets.map((b) => {
           const Icon = b.icon;

@@ -43,9 +43,9 @@ const MORE_ADMIN_TOOLS = [
 const COUNTER_HINTS = {
   leadsNotViewed: 'Enquiries not opened by any admin yet',
   quotesToSubmit: 'Leads waiting for a fee & Send Quote',
-  termsToSend: 'Accepted quotes without signed terms yet',
-  appointmentsToBook: 'Paid/signed jobs needing a survey date',
+  pendingBooking: 'Paid and signed jobs needing a survey date',
   appointmentsToConfirm: 'Provisional bookings awaiting confirmation',
+  bookedSurveys: 'Paid and signed jobs with a survey booked',
   reportsToSubmit: 'Inspected jobs or rejected drafts needing upload',
 };
 
@@ -87,9 +87,9 @@ export const AdminDashboardPage = () => {
 
   const counters = (summary?.counters || [
     { id: 'quotes-to-submit', label: 'Quotes to submit', count: 0, color: 'amber', route: '/admin/leads?filter=quotes-to-submit' },
-    { id: 'terms-to-send', label: 'Terms to send', count: 0, color: 'indigo', route: '/admin/jobs?filter=terms-to-send' },
-    { id: 'appointments-to-book', label: 'Appointments to book', count: 0, color: 'sky', route: '/admin/jobs?filter=appointments-to-book' },
+    { id: 'pending-booking', label: 'Pending Booking', count: 0, color: 'sky', route: '/admin/jobs?filter=pending-booking' },
     { id: 'appointments-to-confirm', label: 'Appointments to confirm', count: 0, color: 'violet', route: '/admin/jobs?filter=appointments-to-confirm' },
+    { id: 'booked-surveys', label: 'Booked Surveys', count: 0, color: 'emerald', route: '/admin/jobs?filter=booked-surveys' },
     { id: 'reports-to-submit', label: 'Reports to submit', count: 0, color: 'rose', route: '/admin/jobs?filter=reports-to-submit' },
   ]).filter((c) => c.id !== 'not-viewed');
 
