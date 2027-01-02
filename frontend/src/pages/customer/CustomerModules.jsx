@@ -1142,7 +1142,7 @@ export const CustomerTermsPage = () => {
               <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
                 <span className="text-slate-400 block text-[10px] font-bold uppercase">Agreed Fee Status</span>
                 <strong className="text-emerald-700 font-extrabold text-sm block">£{grossTotal.toFixed(2)}</strong>
-                <span className="text-[10px] font-semibold text-emerald-600 block">Advance Settlement Cleared âœ“</span>
+                <span className="text-[10px] font-semibold text-emerald-600 block">Advance Settlement Cleared ✓</span>
               </div>
 
               <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
@@ -1641,7 +1641,7 @@ export const CustomerTermsPage = () => {
                   />
                   {!hasDrawn && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-slate-300 text-xs italic">
-                      Sign here âœï¸
+                      Sign here ✍️
                     </div>
                   )}
                 </div>
@@ -3287,7 +3287,7 @@ export const CustomerInvoicesPage = () => {
                     {inv.isPaid ? (
                       <>
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        <span>Paid &amp; Settled âœ“</span>
+                        <span>Paid &amp; Settled ✓</span>
                       </>
                     ) : inv.isClaimed ? (
                       <>
@@ -3630,7 +3630,7 @@ export const CustomerInvoicesPage = () => {
                   Authorised Client Signatory: <strong className="text-slate-900">{user?.name}</strong>
                 </span>
                 <span className="text-[10px] text-emerald-700 font-medium block">
-                  âœ” Certified compliant under UK Electronic Communications Act 2000
+                  ✔ Certified compliant under UK Electronic Communications Act 2000
                 </span>
               </div>
               <div>
@@ -3914,7 +3914,7 @@ export const CustomerReportsPage = () => {
             </div>
 
             <div className="text-xs font-bold text-slate-700">
-              {promptRating === 5 ? 'Excellent â˜…â˜…â˜…â˜…â˜…' : `${promptRating} Stars Selected`}
+              {promptRating === 5 ? 'Excellent ★★★★★' : `${promptRating} Stars Selected`}
             </div>
 
             <textarea
@@ -3945,7 +3945,7 @@ export const CustomerReportsPage = () => {
                       {
                         id: Date.now(),
                         time: new Date().toLocaleDateString('en-GB') + ', ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-                        text: `â­ Customer submitted ${promptRating}-star verified Trustpilot review: "${promptFeedback || 'Excellent turnaround and thorough inspection.'}"`,
+                        text: `⭐ Customer submitted ${promptRating}-star verified Trustpilot review: "${promptFeedback || 'Excellent turnaround and thorough inspection.'}"`,
                       },
                       ...(reviewPromptJob.activityLog || []),
                     ],
@@ -4275,7 +4275,7 @@ export const CustomerTrackSurveyPage = () => {
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                     : 'bg-blue-100 text-blue-800 border border-blue-200'
                 }`}>
-                  {currentStep === 10 ? 'Completed âœ“' : (myJob?.status || 'Active')}
+                  {currentStep === 10 ? 'Completed ✓' : (myJob?.status || 'Active')}
                 </span>
               </div>
             </div>
@@ -4296,7 +4296,7 @@ export const CustomerTrackSurveyPage = () => {
                 const isDone = j.status === 'Completed' || (j.timelineStep || 0) >= 10 || String(j.stage || '').toUpperCase() === 'COMPLETE';
                 return (
                   <option key={j.id} value={j.id}>
-                    {isDone ? 'âœ“ Completed: ' : idx === 0 ? 'â˜… Active: ' : 'ðŸ“‹ History: '} {j.surveyType} — {j.property || j.location} ({j.id}){isDone ? ' [Report Delivered]' : ''}
+                    {isDone ? '✓ Completed: ' : idx === 0 ? '★ Active: ' : '📋 History: '} {j.surveyType} — {j.property || j.location} ({j.id}){isDone ? ' [Report Delivered]' : ''}
                   </option>
                 );
               })}
@@ -5707,7 +5707,7 @@ export const CustomerReviewPage = () => {
           {
             id: Date.now(),
             time: new Date().toLocaleDateString('en-GB') + ', ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-            text: `â­ Customer submitted ${rating}-star verified Trustpilot review: "${reviewText || 'Excellent service and clear survey report.'}"`,
+            text: `⭐ Customer submitted ${rating}-star verified Trustpilot review: "${reviewText || 'Excellent service and clear survey report.'}"`,
           },
           ...(completedJob.activityLog || []),
         ],
@@ -5835,7 +5835,7 @@ export const CustomerReviewPage = () => {
           </div>
 
           <div className="text-xs text-slate-600 font-bold">
-            {rating === 5 ? 'Excellent â˜…â˜…â˜…â˜…â˜…' : `${rating} Stars Selected`}
+            {rating === 5 ? 'Excellent ★★★★★' : `${rating} Stars Selected`}
           </div>
 
           <textarea

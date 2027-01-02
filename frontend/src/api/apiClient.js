@@ -441,12 +441,13 @@ export async function downloadProtectedFile(urlOrPath, fallbackFilename = 'docum
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
   if (isIOS) {
-    const opened = window.open(objectUrl, '_blank', 'noopener,noreferrer');
-    if (!opened) {
-      window.location.assign(objectUrl);
+    // No 'noopener' here: with it window.open() always returns null, even when the tab did open.
+    const opened = window.open(objectUrl, '_blank');
+    if (opened) {
+      setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60000);
+      return resolvedFilename;
     }
-    setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60000);
-    return resolvedFilename;
+    // Popup blocked: fall through to the download link so the user stays in the CRM.
   }
 
   const link = document.createElement('a');

@@ -732,7 +732,7 @@ export const CustomerDashboardPage = () => {
                   ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                   : 'bg-blue-100 text-blue-800 border border-blue-200'
                   }`}>
-                  {isDeliveredActive ? 'Completed âœ“' : (customerJob?.status || 'Active')}
+                  {isDeliveredActive ? 'Completed ✓' : (customerJob?.status || 'Active')}
                 </span>
               </div>
             </div>
@@ -753,7 +753,7 @@ export const CustomerDashboardPage = () => {
                 const isDeliv = isJobDelivered(j, userEmail);
                 return (
                   <option key={j.id} value={j.id}>
-                    {isDeliv ? 'âœ“ Completed: ' : idx === 0 ? 'â˜… Active: ' : 'ðŸ“‹ History: '} {j.surveyType} — {j.property || j.location} ({j.id}){isDeliv ? ' [Report Delivered]' : ''}
+                    {isDeliv ? '✓ Completed: ' : idx === 0 ? '★ Active: ' : '📋 History: '} {j.surveyType} — {j.property || j.location} ({j.id}){isDeliv ? ' [Report Delivered]' : ''}
                   </option>
                 );
               })}
@@ -1192,7 +1192,7 @@ export const CustomerDashboardPage = () => {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-900 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
-                      Verified Trustpilot Review â˜…â˜…â˜…â˜…â˜…
+                      Verified Trustpilot Review ★★★★★
                     </span>
                   </div>
                   <h4 className="text-xs font-bold text-[#0B1F4D] mt-0.5 truncate">

@@ -572,7 +572,7 @@ export const JobDetailsPage = () => {
       extraActivity = {
         id: Date.now() + 1,
         time: new Date().toLocaleDateString('en-GB') + ', ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-        text: `â­ Automated Trustpilot review invitation triggered for ${job.customerEmail || 'customer@demo.com'} (Stage 6/6 Final Report Release).`,
+        text: `⭐ Automated Trustpilot review invitation triggered for ${job.customerEmail || 'customer@demo.com'} (Stage 6/6 Final Report Release).`,
       };
     }
 
@@ -870,16 +870,16 @@ export const JobDetailsPage = () => {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
             <span>NJS Property Group</span>
-            <span>â€º</span>
+            <span>›</span>
             <span>Admin CRM</span>
-            <span>â€º</span>
+            <span>›</span>
             <button
               onClick={() => navigate(backPath)}
               className="text-[#2563EB] hover:underline font-bold cursor-pointer"
             >
               Survey Jobs
             </button>
-            <span>â€º</span>
+            <span>›</span>
             <span className="font-bold text-[#0B1F4D] font-mono">{job.jobNo}</span>
           </div>
           <h2 className="text-xl font-extrabold text-[#0B1F4D] tracking-tight">
@@ -1022,7 +1022,7 @@ export const JobDetailsPage = () => {
                 title="View / Re-verify BACS payment receipt"
               >
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>BACS Payment Verified âœ“</span>
+                <span>BACS Payment Verified ✓</span>
               </button>
             )}
 
@@ -1425,7 +1425,7 @@ export const JobDetailsPage = () => {
                       <span>Trustpilot Review Automation</span>
                       {job.reviewSubmitted ? (
                         <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold">
-                          Verified Review Received â˜…â˜…â˜…â˜…â˜…
+                          Verified Review Received ★★★★★
                         </span>
                       ) : (
                         <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-full font-bold">
@@ -1456,7 +1456,7 @@ export const JobDetailsPage = () => {
                             {
                               id: Date.now(),
                               time: new Date().toLocaleDateString('en-GB') + ', ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-                              text: `â­ Trustpilot review reminder email re-sent to ${job.customerEmail || 'customer@demo.com'}.`,
+                              text: `⭐ Trustpilot review reminder email re-sent to ${job.customerEmail || 'customer@demo.com'}.`,
                             },
                             ...(job.activityLog || []),
                           ],
@@ -1521,7 +1521,7 @@ export const JobDetailsPage = () => {
                   <div className="font-bold text-slate-900 flex items-center gap-1.5">
                     <span>Trustpilot Review Automation</span>
                     <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold">
-                      Verified Review Received â˜…â˜…â˜…â˜…â˜…
+                      Verified Review Received ★★★★★
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-600 mt-0.5">
@@ -2233,7 +2233,7 @@ export const JobDetailsPage = () => {
                   <div className="font-bold text-slate-900 flex items-center gap-1.5">
                     <span>Trustpilot Review Automation</span>
                     <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold">
-                      Verified Review Received â˜…â˜…â˜…â˜…â˜…
+                      Verified Review Received ★★★★★
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-600 mt-0.5">

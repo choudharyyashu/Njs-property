@@ -126,19 +126,6 @@ export const SurveyorCalendarPage = () => {
       });
     }
 
-    // 1. Dispatch Customer In-App Notification
-    emitNotification({
-      role: 'CUSTOMER',
-      userId: apt?.clientId || apt?.userId,
-      recipientEmail: targetEmail,
-      jobId: apt?.dbId || apt?.id || aptId,
-      jobRef,
-      title: 'ðŸ” Site Inspection Completed',
-      desc: `Surveyor ${currentSurveyor} completed the physical site inspection for ${propertyAddr}. Your technical survey report is now being drafted.`,
-      type: 'booking',
-      link: '/customer/track-my-survey',
-    }).catch((err) => { console.warn('Surveyor action sync note:', err); });
-
     // 2. Dispatch Admin In-App Notification
     emitNotification({
       role: 'ADMIN',
@@ -587,7 +574,7 @@ export const SurveyorCalendarPage = () => {
                   {isAptInspected(apt) ? (
                     <div className="px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <span>Inspection Concluded âœ“</span>
+                      <span>Inspection Concluded ✓</span>
                     </div>
                   ) : (
                     <button
@@ -764,7 +751,7 @@ export const SurveyorCalendarPage = () => {
                     {isAptInspected(apt) ? (
                       <div className="px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>Inspection Concluded âœ“</span>
+                        <span>Inspection Concluded ✓</span>
                       </div>
                     ) : (
                       <button
@@ -1255,17 +1242,6 @@ export const SurveyorSiteVisitsPage = () => {
       });
     }
 
-    // 1. Customer Notification
-    emitNotification({
-      role: 'CUSTOMER',
-      userId: primaryJob?.clientId || primaryJob?.userId,
-      recipientEmail: targetEmail,
-      title: 'ðŸ“ Surveyor Arrived On-Site',
-      desc: `Surveyor ${surveyorName} has arrived at ${propertyAddr} and commenced physical survey inspection.`,
-      type: 'booking',
-      link: '/customer/track-my-survey',
-    }).catch((err) => { console.warn('Surveyor action sync note:', err); });
-
     // 2. Admin Notification
     emitNotification({
       role: 'ADMIN',
@@ -1319,17 +1295,6 @@ export const SurveyorSiteVisitsPage = () => {
       });
     }
 
-    // 1. Dispatch Customer In-App Notification
-    emitNotification({
-      role: 'CUSTOMER',
-      userId: primaryJob?.clientId || primaryJob?.userId,
-      recipientEmail: targetEmail,
-      title: 'ðŸ” Site Inspection Completed',
-      desc: `Surveyor ${surveyorName} completed the physical site inspection for ${propertyAddr}. Your technical report is now being compiled.`,
-      type: 'booking',
-      link: '/customer/track-my-survey',
-    }).catch((err) => { console.warn('Surveyor action sync note:', err); });
-
     // 2. Dispatch Admin In-App Notification
     emitNotification({
       role: 'ADMIN',
@@ -1364,7 +1329,7 @@ export const SurveyorSiteVisitsPage = () => {
     addToast({
       type: 'success',
       title: 'Site Visit Concluded & Inspected',
-      message: 'Physical survey finished. Customer and Admin have been notified.',
+      message: 'Physical survey finished. Admin desk has been notified.',
     });
   };
 
@@ -1450,7 +1415,7 @@ export const SurveyorSiteVisitsPage = () => {
               {hasFinished ? (
                 <div className="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 flex items-center gap-1.5 shadow-2xs">
                   <Check className="w-4 h-4 text-emerald-600" />
-                  <span>Inspection Concluded âœ“</span>
+                  <span>Inspection Concluded ✓</span>
                 </div>
               ) : (
                 <button
@@ -1646,19 +1611,6 @@ export const SurveyorUploadReportsPage = () => {
       });
     }
 
-    // 1. Dispatch Customer In-App Notification
-    emitNotification({
-      role: 'CUSTOMER',
-      userId: activeJobObj?.clientId || activeJobObj?.userId,
-      recipientEmail: targetEmail,
-      jobId: activeJobObj?.dbId || activeJobObj?.id || selectedJob,
-      jobRef,
-      title: 'ðŸ“ Survey Report Drafting Started',
-      desc: `Surveyor ${currentSurveyor} is now drafting your official RICS survey report for ${propertyAddr}.`,
-      type: 'booking',
-      link: '/customer/track-my-survey',
-    }).catch((err) => { console.warn('Surveyor action sync note:', err); });
-
     // 2. Dispatch Admin In-App Notification
     emitNotification({
       role: 'ADMIN',
@@ -1720,19 +1672,6 @@ export const SurveyorUploadReportsPage = () => {
       });
     }
 
-    // 1. Dispatch Customer In-App Notification
-    emitNotification({
-      role: 'CUSTOMER',
-      userId: activeJobObj?.clientId || activeJobObj?.userId,
-      recipientEmail: targetEmail,
-      jobId: activeJobObj?.dbId || activeJobObj?.id || selectedJob,
-      jobRef,
-      title: 'ðŸ›¡ï¸ Quality Assurance Review Underway',
-      desc: `Surveyor ${currentSurveyor} has completed the draft report for ${propertyAddr} and submitted it to our RICS QA Desk for peer-review audit.`,
-      type: 'report',
-      link: '/customer/track-my-survey',
-    }).catch((err) => { console.warn('Surveyor action sync note:', err); });
-
     // 2. Dispatch Admin In-App Notification
     emitNotification({
       role: 'ADMIN',
@@ -1775,62 +1714,8 @@ export const SurveyorUploadReportsPage = () => {
     addToast({
       type: 'success',
       title: 'Dispatched for Quality Assurance',
-      message: `All condition rating drafts for ${jobRef} submitted to QA Desk. Notifications dispatched to Customer and Admin desk.`,
+      message: `All condition rating drafts for ${jobRef} submitted to the Admin QA Desk for internal review.`,
     });
-  };
-
-  const handleReleaseToClient = async () => {
-    const activeJobObj = jobs.find((j) => (j.jobNo || j.id) === selectedJob || String(j.id) === String(selectedJob)) || currentJobObj;
-    const targetBackendId = activeJobObj?.dbId || activeJobObj?.id || selectedJob;
-    const matchedFile = uploadedFiles.find((f) => String(f.jobId) === String(selectedJob) && f.url) || uploadedFiles[0];
-    const reportUrl = matchedFile?.url || null;
-
-    if (!reportUrl) {
-      addToast({
-        type: 'error',
-        title: 'PDF Required',
-        message: 'Please upload the report PDF file first before sending it to the client.',
-      });
-      return;
-    }
-
-    try {
-      await surveyorUploadReportsApi.releaseToClient(targetBackendId, {
-        reportPdfUrl: reportUrl,
-      });
-
-      if (selectedJob && updateJob) {
-        updateJob(selectedJob, {
-          status: 'Completed',
-          timelineStep: 10,
-          stage: 'COMPLETE',
-          reportPdfUrl: reportUrl,
-          activityLog: [
-            {
-              id: Date.now(),
-              time: `${new Date().toLocaleDateString('en-GB')}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
-              text: `Final survey report uploaded directly to client by ${user?.name || 'Surveyor'}. Status marked Completed.`,
-            },
-            ...(activeJobObj?.activityLog || []),
-          ],
-        });
-      }
-
-      window.dispatchEvent(new Event('propertygroup_jobs_updated'));
-      window.dispatchEvent(new Event('storage'));
-
-      addToast({
-        type: 'success',
-        title: 'Report Uploaded to Client',
-        message: 'Report is now available in the client portal and job tracker is marked Completed.',
-      });
-    } catch (err) {
-      addToast({
-        type: 'error',
-        title: 'Release Failed',
-        message: err.response?.data?.message || err.message || 'Could not upload report to client.',
-      });
-    }
   };
 
   if (!currentJobObj) {
@@ -2080,20 +1965,12 @@ export const SurveyorUploadReportsPage = () => {
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     <span>Submitted to Admin QA Review ✓</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleReleaseToClient}
-                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <UploadCloud className="w-4 h-4" />
-                    <span>Upload Report to Client</span>
-                  </button>
                 </>
               ) : isDraftingActive ? (
                 <>
                   <div className="px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1.5 shadow-2xs">
                     <Sparkles className="w-4 h-4 text-blue-600 animate-pulse" />
-                    <span>Drafting in Progress âœ“</span>
+                    <span>Drafting in Progress ✓</span>
                   </div>
                   <button
                     type="button"
@@ -2102,14 +1979,6 @@ export const SurveyorUploadReportsPage = () => {
                   >
                     <ShieldCheck className="w-4 h-4" />
                     <span>Submit to QA (Stage 9) &rarr;</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleReleaseToClient}
-                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <UploadCloud className="w-4 h-4" />
-                    <span>Upload Report to Client</span>
                   </button>
                 </>
               ) : (
@@ -2129,14 +1998,6 @@ export const SurveyorUploadReportsPage = () => {
                   >
                     <ShieldCheck className="w-4 h-4 text-slate-500" />
                     <span>Submit to QA (Stage 9)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleReleaseToClient}
-                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <UploadCloud className="w-4 h-4" />
-                    <span>Upload Report to Client</span>
                   </button>
                 </>
               )}

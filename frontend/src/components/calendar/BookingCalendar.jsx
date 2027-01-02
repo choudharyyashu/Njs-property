@@ -270,7 +270,7 @@ export const BookingCalendar = () => {
     emitNotification({
       role: 'CUSTOMER',
       userId: completeJob.customerEmail || completeJob.clientEmail,
-      title: 'ðŸ“… Property Inspection Confirmed',
+      title: '📅 Property Inspection Confirmed',
       desc: `Your property inspection for ${completeJob.property} is confirmed for ${completeJob.date} (${completeJob.timeSlot}) with surveyor ${completeJob.surveyor}.`,
       type: 'booking',
       link: '/customer/appointment-details',
@@ -280,7 +280,7 @@ export const BookingCalendar = () => {
     emitNotification({
       role: 'SURVEYOR',
       userId: completeJob.surveyorId,
-      title: 'ðŸ“‹ New Physical Inspection Allocated',
+      title: '📋 New Physical Inspection Allocated',
       desc: `You have been allocated a physical on-site inspection for ${completeJob.property} on ${completeJob.date} (${completeJob.timeSlot}). Customer: ${completeJob.customer}.`,
       type: 'booking',
       link: '/surveyor/my-calendar',

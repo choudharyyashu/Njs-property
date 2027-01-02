@@ -185,19 +185,6 @@ export const SurveyorDashboardPage = () => {
     const jobRef = primaryJob?.jobNo || primaryJob?.id || 'JOB';
     const propertyAddr = primaryJob?.property || 'Subject Property';
 
-    // 1. Dispatch Customer In-App Notification (Customer knows surveyor has arrived on-site)
-    emitNotification({
-      role: 'CUSTOMER',
-      userId: primaryJob?.clientId || primaryJob?.userId,
-      recipientEmail: targetCustomerEmail,
-      title: 'ðŸ“ Surveyor Arrived On-Site',
-      desc: `Surveyor ${surveyorName} has arrived at ${propertyAddr} and commenced physical site inspection.`,
-      type: 'booking',
-      link: '/customer/track-my-survey',
-    }).catch((err) => {
-      console.warn('Surveyor dashboard notification sync note:', err);
-    });
-
     // 2. Dispatch Admin In-App Notification (Operations knows surveyor is on-site)
     emitNotification({
       role: 'ADMIN',
@@ -241,7 +228,7 @@ export const SurveyorDashboardPage = () => {
     addToast({
       type: 'success',
       title: 'GPS Site Arrival Recorded',
-      message: `Checked in at ${primaryJob.property} at ${timeStr}. Customer & Admin notifications dispatched.`,
+      message: `Checked in at ${primaryJob.property} at ${timeStr}. Admin desk notified.`,
     });
   };
 
@@ -271,19 +258,6 @@ export const SurveyorDashboardPage = () => {
         ],
       });
     }
-
-    // 1. Dispatch Customer In-App Notification
-    emitNotification({
-      role: 'CUSTOMER',
-      userId: primaryJob?.clientId || primaryJob?.userId,
-      recipientEmail: targetCustomerEmail,
-      title: 'ðŸ” Site Inspection Completed',
-      desc: `Surveyor ${surveyorName} completed the physical site inspection for ${propertyAddr}. Your technical report is now being compiled.`,
-      type: 'booking',
-      link: '/customer/track-my-survey',
-    }).catch((err) => {
-      console.warn('Surveyor dashboard notification sync note:', err);
-    });
 
     // 2. Dispatch Admin In-App Notification
     emitNotification({
@@ -319,7 +293,7 @@ export const SurveyorDashboardPage = () => {
     addToast({
       type: 'success',
       title: 'Inspection Completed',
-      message: `On-site survey marked complete at ${timeStr}. Notifications and emails dispatched across roles.`,
+      message: `On-site survey marked complete at ${timeStr}. Admin desk notified.`,
     });
   };
 
@@ -358,19 +332,6 @@ export const SurveyorDashboardPage = () => {
       });
     }
 
-    // 1. Dispatch Customer In-App Notification
-    emitNotification({
-      role: 'CUSTOMER',
-      userId: primaryJob?.clientId || primaryJob?.userId,
-      recipientEmail: targetCustomerEmail,
-      title: 'ðŸ›¡ï¸ Quality Assurance Review Underway',
-      desc: `Surveyor ${surveyorName} has completed the draft report for ${propertyAddr} and submitted it to our RICS QA Desk for peer-review audit.`,
-      type: 'booking',
-      link: '/customer/track-my-survey',
-    }).catch((err) => {
-      console.warn('Surveyor dashboard notification sync note:', err);
-    });
-
     // 2. Dispatch Admin In-App Notification
     emitNotification({
       role: 'ADMIN',
@@ -400,7 +361,7 @@ export const SurveyorDashboardPage = () => {
     addToast({
       type: 'success',
       title: 'Report Submitted for QA Review',
-      message: `Draft ${primaryJob.surveyType} report for ${jobRef} dispatched to Admin Quality Review Desk. Notifications sent across portals.`,
+      message: `Draft ${primaryJob.surveyType} report for ${jobRef} dispatched to Admin Quality Review Desk.`,
     });
   };
 
