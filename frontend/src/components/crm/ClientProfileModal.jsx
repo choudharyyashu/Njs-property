@@ -3535,7 +3535,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                                 alert(err?.message || 'Unable to download document.');
                               }
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer select-none touch-manipulation"
                           >
                             Download
                           </button>

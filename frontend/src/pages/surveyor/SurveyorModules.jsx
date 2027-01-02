@@ -1,6 +1,14 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { triggerLiveRefresh } from '../../hooks/useLiveRefresh';
+
+const maskSurveyorRef = (ref) => {
+  const raw = String(ref || '').trim();
+  if (!raw) return 'JOB';
+  return raw
+    .replace(/^SB-/i, 'JOB-')
+    .replace(/^JOB-(?:LSD|SB|WEB|WEBSITE|DIRECT|REFERRAL|PARTNER|PARTNER_AGENCY|GOOGLE|GOOGLE_ADS|EXPERT_WITNESS)-/i, 'JOB-');
+};
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -470,7 +478,7 @@ export const SurveyorCalendarPage = () => {
                 onClick={() => navigate(`/surveyor/upload-reports?jobId=${encodeURIComponent(r.jobNo || r.id)}`)}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer"
               >
-                Report Due: {r.jobNo || r.id} ({r.property || r.propertyAddress || 'Property'})
+                Report Due: {maskSurveyorRef(r.jobNo || r.id)} ({r.property || r.propertyAddress || 'Property'})
               </button>
             ))}
           </div>
@@ -541,7 +549,7 @@ export const SurveyorCalendarPage = () => {
               {/* Action Buttons: Clean Report Upload & Navigation */}
               <div className="pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-slate-400 font-mono text-[11px]">
-                  Ref: {apt.jobNo}
+                  Ref: {maskSurveyorRef(apt.jobNo)}
                 </span>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -711,7 +719,7 @@ export const SurveyorCalendarPage = () => {
                 {/* Action Buttons */}
                 <div className="pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="text-slate-400 font-mono text-[11px]">
-                    Ref: {apt.jobNo}
+                    Ref: {maskSurveyorRef(apt.jobNo)}
                   </span>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -989,7 +997,7 @@ export const SurveyorJobsPage = () => {
         <Modal
           isOpen={Boolean(viewingJob)}
           onClose={closeViewingJob}
-          title={`Assigned Survey Job: ${viewingJob.jobNo || viewingJob.id}`}
+          title={`Assigned Survey Job: ${maskSurveyorRef(viewingJob.jobNo || viewingJob.id)}`}
           size="lg"
         >
           <div className="space-y-5">
@@ -1939,7 +1947,7 @@ export const SurveyorUploadReportsPage = () => {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-black text-[#0B1F4D] bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
-                      {currentJobObj.jobNo || currentJobObj.id}
+                      {maskSurveyorRef(currentJobObj.jobNo || currentJobObj.id)}
                     </span>
                     <span className="text-xs font-bold text-emerald-800 bg-emerald-100/90 px-2.5 py-0.5 rounded-full">
                       {currentJobObj.status || 'Active Inspection'}

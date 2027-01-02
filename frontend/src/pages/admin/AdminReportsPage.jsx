@@ -22,6 +22,7 @@ import {
   Send,
   ExternalLink,
   Plus,
+  Trash2,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { StatCard } from '../../components/common/StatCard';
@@ -30,6 +31,7 @@ import { Modal } from '../../components/common/Modal';
 import { useToast } from '../../components/ToastContext';
 import { useJobs } from '../../data/jobs';
 import { adminReportsAndAnalyticsApi, adminSurveyorsApi } from '../../api/adminApi';
+import { api, downloadProtectedFile } from '../../api/apiClient';
 import { CrmAnalyticsPanel } from '../../components/admin/CrmAnalyticsPanel';
 
 // 3-Dot Dropdown Menu for Surveyor Performance Table
@@ -173,9 +175,43 @@ export const AdminReportsPage = () => {
     loadDueReports(dueFilter);
   }, [dueFilter, loadDueReports]);
   const [inspectingJob, setInspectingJob] = useState(null);
+  const [inspectDocs, setInspectDocs] = useState([]);
+  const [inspectDocsLoading, setInspectDocsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!inspectingJob) {
+      setInspectDocs([]);
+      return;
+    }
+    const jobId = inspectingJob.dbId || inspectingJob.id;
+    let active = true;
+    setInspectDocsLoading(true);
+    api
+      .get(`/survey-jobs/${jobId}/file`)
+      .then((res) => {
+        if (!active) return;
+        const payload = res?.data?.data || res?.data || res || {};
+        const docs = Array.isArray(payload.documents) ? payload.documents : [];
+        const reportDocs = docs.filter((d) =>
+          ['REPORT_DRAFT', 'REPORT_FINAL'].includes(String(d.type || '').toUpperCase())
+        );
+        setInspectDocs(reportDocs.length > 0 ? reportDocs : docs);
+      })
+      .catch(() => {
+        if (active) setInspectDocs([]);
+      })
+      .finally(() => {
+        if (active) setInspectDocsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [inspectingJob]);
   const [revisionModalJob, setRevisionModalJob] = useState(null);
   const [revisionNotes, setRevisionNotes] = useState('');
   const [isSubmittingQa, setIsSubmittingQa] = useState(false);
+  const [deleteQaModalJob, setDeleteQaModalJob] = useState(null);
+  const [deletingQa, setDeletingQa] = useState(false);
 
   const pendingQaJobs = useMemo(() => {
     const list = [];
@@ -264,6 +300,41 @@ export const AdminReportsPage = () => {
     setRevisionNotes('');
   };
 
+  const handleDeleteQa = async () => {
+    if (!deleteQaModalJob) return;
+    setDeletingQa(true);
+    const job = deleteQaModalJob;
+    const jobId = job.dbId || job.id;
+    try {
+      await adminReportsAndAnalyticsApi.deleteQaReport(jobId);
+      updateJob(job.id, {
+        stage: 'BOOKED',
+        status: 'Booked',
+        qaApprovedAt: null,
+        reportPdfUrl: null,
+        timelineStep: 6,
+      });
+      window.dispatchEvent(new Event('propertygroup_jobs_updated'));
+      addToast({
+        type: 'success',
+        title: 'Removed from QA Review',
+        message: `${job.jobNo || job.reference || 'Report'} has been removed from QA Review.`,
+      });
+      setDeleteQaModalJob(null);
+      if (inspectingJob && inspectingJob.id === job.id) {
+        setInspectingJob(null);
+      }
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Delete Failed',
+        message: err?.response?.data?.message || err?.message || 'Could not remove report from QA Review.',
+      });
+    } finally {
+      setDeletingQa(false);
+    }
+  };
+
   // Reporting Period State
   const [selectedPeriod, setSelectedPeriod] = useState('October 2026');
   const [backendMetrics, setBackendMetrics] = useState(null);
@@ -335,7 +406,7 @@ export const AdminReportsPage = () => {
       convChange: 'Quotes to Job Conversion',
       slaCount: sla !== '—' ? String(sla).replace(/[^\d.]/g, '') || '48' : '—',
       slaUnit: sla !== '—' ? 'Hours' : '',
-      slaNote: passRate !== '—' ? `${passRate} Pass Rate` : 'No audits completed yet',
+      slaNote: passRate !== '—' ? `${passRate} Pass Rate` : 'No reviews completed yet',
     };
   }, [backendMetrics]);
 
@@ -764,7 +835,7 @@ export const AdminReportsPage = () => {
 
             <div className="flex items-center justify-around sm:justify-start gap-3 sm:gap-4 shrink-0 bg-white/10 px-3 py-2 sm:p-3.5 rounded-xl sm:rounded-2xl border border-white/15 w-full sm:w-auto">
               <div className="text-center">
-                <span className="text-[10px] font-bold uppercase text-sky-200 block">Pending Audits</span>
+                <span className="text-[10px] font-bold uppercase text-sky-200 block">Pending Reviews</span>
                 <span className="text-lg sm:text-2xl font-black text-white">{pendingQaJobs.length}</span>
               </div>
               <div className="h-6 sm:h-8 w-px bg-white/20" />
@@ -781,7 +852,7 @@ export const AdminReportsPage = () => {
               <div>
                 <h4 className="font-extrabold text-[#0B1F4D] text-sm flex items-center gap-2">
                   <ClipboardCheck className="w-4 h-4 text-[#2563EB] shrink-0" />
-                  <span>Reports Awaiting QA Audit ({pendingQaJobs.length})</span>
+                  <span>Reports Awaiting QA Review ({pendingQaJobs.length})</span>
                 </h4>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Inspect surveyor drafts, request defect revisions, or authorize client release.
@@ -796,7 +867,7 @@ export const AdminReportsPage = () => {
                 </div>
                 <h4 className="text-sm font-bold text-slate-900">All Caught Up! Zero Pending QA Reviews</h4>
                 <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                  All submitted surveyor draft reports have been audited and released to clients within the 48-hour SLA standard.
+                  All submitted surveyor draft reports have been reviewed and released to clients within the 48-hour SLA standard.
                 </p>
               </div>
             ) : (
@@ -872,6 +943,16 @@ export const AdminReportsPage = () => {
                           >
                             <XCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                             <span>Amend</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setDeleteQaModalJob(job)}
+                            className="flex-1 sm:flex-none px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-rose-700 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap select-none touch-manipulation"
+                            title="Delete report from QA review"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                            <span>Delete</span>
                           </button>
 
                           <button
@@ -964,6 +1045,16 @@ export const AdminReportsPage = () => {
                                 >
                                   <XCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                                   <span>Amend</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteQaModalJob(job)}
+                                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-rose-700 font-bold text-[11px] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap select-none touch-manipulation"
+                                  title="Delete report from QA review"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                                  <span>Delete</span>
                                 </button>
 
                                 {/* Approve & Release */}
@@ -1185,7 +1276,7 @@ export const AdminReportsPage = () => {
           isOpen={!!inspectingJob}
           onClose={() => setInspectingJob(null)}
           title={`Inspect RICS Draft Report: ${inspectingJob.jobNo || inspectingJob.id}`}
-          subtitle="Mandatory RICS Technical Quality Assurance & Peer-Review Audit"
+          subtitle="Mandatory RICS Technical Quality Assurance & Peer-Review"
           maxWidth="max-w-2xl"
           footer={
             <div className="flex items-center justify-between w-full gap-2">
@@ -1246,7 +1337,7 @@ export const AdminReportsPage = () => {
             <div className="p-4 bg-blue-50/70 border border-blue-100 rounded-2xl space-y-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-900 block flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-[#2563EB]" />
-                RICS Technical Peer-Review Audit Points
+                RICS Technical Peer-Review Points
               </span>
               <ul className="space-y-1.5 text-slate-700 text-[11px]">
                 <li className="flex items-center gap-2">
@@ -1262,6 +1353,83 @@ export const AdminReportsPage = () => {
                   <span>Statutory conveyancing notices and legal adviser queries identified.</span>
                 </li>
               </ul>
+            </div>
+
+            {/* Uploaded Surveyor Report */}
+            <div>
+              <label className="block font-bold text-slate-700 mb-1.5">Uploaded Surveyor Report</label>
+              {inspectDocsLoading ? (
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-500 text-[11px]">
+                  Loading uploaded report...
+                </div>
+              ) : inspectDocs.length > 0 ? (
+                <div className="space-y-2">
+                  {inspectDocs.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#0B1F4D] truncate">{doc.originalName || 'Survey Report'}</div>
+                        <div className="text-[10px] text-slate-500 font-mono">
+                          {doc.type === 'REPORT_FINAL' ? 'Final Report' : doc.type === 'REPORT_DRAFT' ? 'Draft Report' : doc.type} • v{doc.version || 1}
+                          {doc.createdAt ? ` • ${new Date(doc.createdAt).toLocaleDateString('en-GB')}` : ''}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await downloadProtectedFile(
+                              `/documents/${doc.id}/download`,
+                              doc.originalName || `report-${doc.id}.pdf`
+                            );
+                          } catch (err) {
+                            addToast({
+                              type: 'error',
+                              title: 'Download Failed',
+                              message: err?.message || 'Unable to open report file.',
+                            });
+                          }
+                        }}
+                        className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>View / Download</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : inspectingJob.reportPdfUrl ? (
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-700 truncate">Surveyor Report PDF</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await downloadProtectedFile(
+                          inspectingJob.reportPdfUrl,
+                          `${inspectingJob.jobNo || inspectingJob.reference || 'report'}.pdf`
+                        );
+                      } catch (err) {
+                        addToast({
+                          type: 'error',
+                          title: 'Download Failed',
+                          message: err?.message || 'Unable to open report file.',
+                        });
+                      }
+                    }}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>View / Download</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-[11px]">
+                  No report file has been uploaded by the surveyor for this job yet.
+                </div>
+              )}
             </div>
 
             {/* Scope / Notes */}
@@ -1399,6 +1567,38 @@ export const AdminReportsPage = () => {
         </Modal>
       )}
       <CrmAnalyticsPanel />
+
+      <Modal
+        isOpen={Boolean(deleteQaModalJob)}
+        onClose={() => !deletingQa && setDeleteQaModalJob(null)}
+        title="Delete Report from QA Review"
+        subtitle={deleteQaModalJob ? `${deleteQaModalJob.jobNo || deleteQaModalJob.reference || ''} • ${deleteQaModalJob.property || deleteQaModalJob.propertyAddress || ''}` : ''}
+        maxWidth="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <button
+              type="button"
+              disabled={deletingQa}
+              onClick={() => setDeleteQaModalJob(null)}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={deletingQa}
+              onClick={handleDeleteQa}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-xs font-bold text-white cursor-pointer"
+            >
+              {deletingQa ? 'Deleting...' : 'Confirm Delete'}
+            </button>
+          </div>
+        }
+      >
+        <p className="text-xs text-slate-600">
+          Are you sure you want to delete this pending report from <strong>Reports Awaiting QA Review</strong>? The customer job record will remain intact.
+        </p>
+      </Modal>
     </div>
   );
 };

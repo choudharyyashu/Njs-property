@@ -324,6 +324,7 @@ export const adminReportsAndAnalyticsApi = {
   approveQa: (id, versionId = null) => api.patch(`/reports-and-analytics/${id}/qa-approve`, versionId ? { versionId } : {}),
   releaseReport: (id, versionId = null) => api.post(`/reports-and-analytics/${id}/release`, versionId ? { versionId } : {}),
   rejectQa: (id, notes, versionId = null) => api.patch(`/reports-and-analytics/${id}/qa-reject`, { notes, ...(versionId ? { versionId } : {}) }),
+  deleteQaReport: (id) => api.delete(`/reports-and-analytics/${id}/qa-report`),
   uploadReport: (id, pdfUrl) => api.post(`/reports-and-analytics/${id}/upload`, { reportPdfUrl: pdfUrl }),
   uploadAndSendReport: (id, payload) =>
     api.post(`/reports-and-analytics/${id}/upload-and-send`, payload),

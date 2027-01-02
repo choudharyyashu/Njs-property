@@ -435,13 +435,27 @@ export async function downloadProtectedFile(urlOrPath, fallbackFilename = 'docum
 
   const blob = await response.blob();
   const objectUrl = window.URL.createObjectURL(blob);
+  const isIOS =
+    typeof navigator !== 'undefined' &&
+    (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+  if (isIOS) {
+    const opened = window.open(objectUrl, '_blank', 'noopener,noreferrer');
+    if (!opened) {
+      window.location.assign(objectUrl);
+    }
+    setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60000);
+    return resolvedFilename;
+  }
+
   const link = document.createElement('a');
   link.href = objectUrl;
   link.setAttribute('download', resolvedFilename);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  window.URL.revokeObjectURL(objectUrl);
+  setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60000);
 
   return resolvedFilename;
 }
