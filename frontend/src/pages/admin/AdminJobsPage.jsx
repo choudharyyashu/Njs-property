@@ -463,6 +463,8 @@ export const AdminJobsPage = () => {
   const DASHBOARD_FILTER_LABELS = {
     'terms-to-send': 'Terms to send',
     'appointments-to-book': 'Appointments to book',
+    'pending-booking': 'Pending Booking',
+    'booked-surveys': 'Booked Surveys',
     'appointments-to-confirm': 'Appointments to confirm',
     'reports-to-submit': 'Reports to submit',
   };
