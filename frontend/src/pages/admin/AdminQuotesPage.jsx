@@ -698,7 +698,8 @@ export const AdminQuotesPage = () => {
   const [calcType, setCalcType] = useState('Terraced House');
 
   const handleApplyRateCard = (surveyType = formData.surveyType) => {
-    const isLevel3 = surveyType.toLowerCase().includes('l3') || surveyType.toLowerCase().includes('building');
+    const lower = String(surveyType || '').toLowerCase();
+    const isLevel3 = lower.includes('level 3') || lower.includes('l3') || lower.includes('building');
     let base = 650;
     if (!isLevel3) {
       if (calcBeds === '1-2 Bedrooms') base = 550;
@@ -779,7 +780,7 @@ export const AdminQuotesPage = () => {
     clientPhone: '',
     property: '',
     location: '',
-    surveyType: 'Homebuyer L2 (RICS Level 2)',
+    surveyType: 'RICS Home Survey – Level 2',
     baseFee: 650.0,
     discount: 0.0,
     droneExtra: false,
@@ -1478,15 +1479,15 @@ export const AdminQuotesPage = () => {
                 onChange={handleFormChange}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 focus:bg-white"
               >
-                <option value="Homebuyer L2 (RICS Level 2)">Homebuyer L2 (RICS Level 2)</option>
-                <option value="RICS Level 2 Home Survey (with Valuation)">RICS Level 2 Home Survey (with Valuation)</option>
-                <option value="Building L3 (RICS Level 3)">Building L3 (RICS Level 3)</option>
-                <option value="RICS Level 3 Building Survey (with Valuation)">RICS Level 3 Building Survey (with Valuation)</option>
-                <option value="Valuation (Red Book Residential)">Valuation (Red Book Residential)</option>
-                <option value="Damp Survey">Damp Survey</option>
-                <option value="Defect Inspection">Defect Inspection</option>
-                <option value="Snagging (New Build Inspection)">Snagging (New Build Inspection)</option>
-                <option value="Expert Witness (CPR Part 35)">Expert Witness (CPR Part 35)</option>
+                <option value="RICS Home Survey – Level 2">RICS Home Survey – Level 2</option>
+                <option value="RICS Home Survey – Level 2 (with Valuation)">RICS Home Survey – Level 2 (with Valuation)</option>
+                <option value="RICS Home Survey – Level 3">RICS Home Survey – Level 3</option>
+                <option value="RICS Home Survey – Level 3 (with Valuation)">RICS Home Survey – Level 3 (with Valuation)</option>
+                <option value="RICS Red Book Valuation">RICS Red Book Valuation</option>
+                <option value="Damp & Timber Survey">Damp &amp; Timber Survey</option>
+                <option value="Specific Defect Survey">Specific Defect Survey</option>
+                <option value="New Build Snagging Inspection">New Build Snagging Inspection</option>
+                <option value="Expert Witness Report – CPR Part 35">Expert Witness Report – CPR Part 35</option>
               </select>
             </div>
 
@@ -1997,17 +1998,15 @@ export const AdminQuotesPage = () => {
                 onChange={(e) => setEditFormData({ ...editFormData, surveyType: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 focus:bg-white"
               >
-                <option value="RICS Level 2 Home Survey">RICS Level 2 Home Survey</option>
-                <option value="Homebuyer L2 (RICS Level 2)">Homebuyer L2 (RICS Level 2)</option>
-                <option value="RICS Level 2 Home Survey (with Valuation)">RICS Level 2 Home Survey (with Valuation)</option>
-                <option value="RICS Level 3 Building Survey">RICS Level 3 Building Survey</option>
-                <option value="Building L3 (RICS Level 3)">Building L3 (RICS Level 3)</option>
-                <option value="RICS Level 3 Building Survey (with Valuation)">RICS Level 3 Building Survey (with Valuation)</option>
-                <option value="Valuation (Red Book Residential)">Valuation (Red Book Residential)</option>
-                <option value="Damp Survey">Damp Survey</option>
-                <option value="Defect Inspection">Defect Inspection</option>
-                <option value="Snagging (New Build Inspection)">Snagging (New Build Inspection)</option>
-                <option value="Expert Witness (CPR Part 35)">Expert Witness (CPR Part 35)</option>
+                <option value="RICS Home Survey – Level 2">RICS Home Survey – Level 2</option>
+                <option value="RICS Home Survey – Level 2 (with Valuation)">RICS Home Survey – Level 2 (with Valuation)</option>
+                <option value="RICS Home Survey – Level 3">RICS Home Survey – Level 3</option>
+                <option value="RICS Home Survey – Level 3 (with Valuation)">RICS Home Survey – Level 3 (with Valuation)</option>
+                <option value="RICS Red Book Valuation">RICS Red Book Valuation</option>
+                <option value="Damp & Timber Survey">Damp &amp; Timber Survey</option>
+                <option value="Specific Defect Survey">Specific Defect Survey</option>
+                <option value="New Build Snagging Inspection">New Build Snagging Inspection</option>
+                <option value="Expert Witness Report – CPR Part 35">Expert Witness Report – CPR Part 35</option>
               </select>
             </div>
 

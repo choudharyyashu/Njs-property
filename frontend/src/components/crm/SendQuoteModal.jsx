@@ -34,15 +34,15 @@ import { formatLeadReference } from '../../data/leads';
 
 // Standard recommended RICS guide fees (ex. VAT)
 const STANDARD_FEES = {
-  'RICS Level 2 Home Survey': 550,
-  'RICS Level 2 Home Survey (with Valuation)': 650,
-  'RICS Level 3 Building Survey': 850,
-  'RICS Level 3 Building Survey (with Valuation)': 950,
+  'RICS Home Survey – Level 2': 550,
+  'RICS Home Survey – Level 2 (with Valuation)': 650,
+  'RICS Home Survey – Level 3': 850,
+  'RICS Home Survey – Level 3 (with Valuation)': 950,
   'RICS Red Book Valuation': 450,
-  'Damp Survey': 395,
-  'Defect Inspection': 395,
-  'New Build Snagging Report': 350,
-  'Expert Witness (CPR Part 35)': 950,
+  'Damp & Timber Survey': 395,
+  'Specific Defect Survey': 395,
+  'New Build Snagging Inspection': 350,
+  'Expert Witness Report – CPR Part 35': 950,
 };
 
 export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
@@ -58,30 +58,30 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
   const resolveInitialSurveyType = (enquiry) => {
     const raw = String(enquiry || '').toLowerCase();
     if (raw.includes('level 3') && raw.includes('valuation')) {
-      return 'RICS Level 3 Building Survey (with Valuation)';
+      return 'RICS Home Survey – Level 3 (with Valuation)';
     }
-    if (raw.includes('level 3')) {
-      return 'RICS Level 3 Building Survey';
+    if (raw.includes('level 3') || raw.includes('l3')) {
+      return 'RICS Home Survey – Level 3';
     }
     if (raw.includes('level 2') && raw.includes('valuation')) {
-      return 'RICS Level 2 Home Survey (with Valuation)';
+      return 'RICS Home Survey – Level 2 (with Valuation)';
     }
     if (raw.includes('valuation') || raw.includes('red book')) {
       return 'RICS Red Book Valuation';
     }
     if (raw.includes('snag')) {
-      return 'New Build Snagging Report';
+      return 'New Build Snagging Inspection';
     }
     if (raw.includes('damp')) {
-      return 'Damp Survey';
+      return 'Damp & Timber Survey';
     }
     if (raw.includes('defect')) {
-      return 'Defect Inspection';
+      return 'Specific Defect Survey';
     }
     if (raw.includes('expert') || raw.includes('witness')) {
-      return 'Expert Witness (CPR Part 35)';
+      return 'Expert Witness Report – CPR Part 35';
     }
-    return 'RICS Level 2 Home Survey';
+    return 'RICS Home Survey – Level 2';
   };
 
   // Helper to extract numeric fee from lead if already set (never treat property estimatedValue as survey fee)
@@ -486,32 +486,32 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
                   onChange={handleSurveyTypeChange}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-900 text-xs focus:ring-2 focus:ring-[#0B1F4D]/20 focus:outline-none cursor-pointer"
                 >
-                  <option value="RICS Level 2 Home Survey">
-                    RICS Level 2 Home Survey (£550 guide)
+                  <option value="RICS Home Survey – Level 2">
+                    RICS Home Survey – Level 2 (£550 guide)
                   </option>
-                  <option value="RICS Level 2 Home Survey (with Valuation)">
-                    RICS Level 2 Home Survey (with Valuation) (£650 guide)
+                  <option value="RICS Home Survey – Level 2 (with Valuation)">
+                    RICS Home Survey – Level 2 (with Valuation) (£650 guide)
                   </option>
-                  <option value="RICS Level 3 Building Survey">
-                    RICS Level 3 Building Survey (£850 guide)
+                  <option value="RICS Home Survey – Level 3">
+                    RICS Home Survey – Level 3 (£850 guide)
                   </option>
-                  <option value="RICS Level 3 Building Survey (with Valuation)">
-                    RICS Level 3 Building Survey (with Valuation) (£950 guide)
+                  <option value="RICS Home Survey – Level 3 (with Valuation)">
+                    RICS Home Survey – Level 3 (with Valuation) (£950 guide)
                   </option>
                   <option value="RICS Red Book Valuation">
                     RICS Red Book Valuation (£450 guide)
                   </option>
-                  <option value="Damp Survey">
-                    Damp Survey (£395 guide)
+                  <option value="Damp & Timber Survey">
+                    Damp &amp; Timber Survey (£395 guide)
                   </option>
-                  <option value="Defect Inspection">
-                    Defect Inspection (£395 guide)
+                  <option value="Specific Defect Survey">
+                    Specific Defect Survey (£395 guide)
                   </option>
-                  <option value="New Build Snagging Report">
-                    New Build Snagging Report (£350 guide)
+                  <option value="New Build Snagging Inspection">
+                    New Build Snagging Inspection (£350 guide)
                   </option>
-                  <option value="Expert Witness (CPR Part 35)">
-                    Expert Witness (CPR Part 35) (£950 guide)
+                  <option value="Expert Witness Report – CPR Part 35">
+                    Expert Witness Report – CPR Part 35 (£950 guide)
                   </option>
                 </select>
               </div>
