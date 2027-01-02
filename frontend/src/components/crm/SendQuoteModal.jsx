@@ -105,6 +105,8 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
   const [feeInputMode, setFeeInputMode] = useState('ex');
   const [incVatInput, setIncVatInput] = useState('');
   const [discount, setDiscount] = useState('0');
+  // Extras from the original quote; their price is already in the base fee
+  const includedExtras = lead?.includedExtras || [];
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = React.useRef(false);
   const [previewData, setPreviewData] = useState(null);
@@ -125,7 +127,7 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
       setBaseFee(String(initialFee));
       setFeeInputMode('ex');
       setIncVatInput('');
-      setDiscount('0');
+      setDiscount(String(lead.quoteDiscount || 0));
       setModalMode('form');
       setIsEditingClient(false);
       setClientNameInput((lead?.customerName || lead?.clientName || lead?.name || 'Valued Client').trim());
@@ -155,6 +157,7 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
         clientType: lead?.clientType,
         clientCompanyName: lead?.clientCompanyName,
         additionalClients: lead?.additionalClients,
+        includedExtras: lead?.includedExtras,
       })
       .then((res) => {
         if (cancelled) return;
@@ -237,6 +240,7 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
         propertyAddress: targetAddress,
         surveyType: surveyType,
         discount: discountAmount,
+        ...(includedExtras.length > 0 ? { inclusions: { discount: discountAmount, includedExtras } } : {}),
       });
 
       const responseData = res?.data || res;
@@ -544,7 +548,9 @@ export const SendQuoteModal = ({ isOpen, onClose, lead, onQuoteSent }) => {
                       />
                     </div>
                     <span className="text-[10px] text-slate-500 mt-1 block">
-                      Core professional inspection &amp; report fee
+                      {includedExtras.length > 0
+                        ? `Includes ${includedExtras.map((e) => `${e.name} (£${Number(e.amount).toFixed(2)})`).join(', ')}`
+                        : 'Core professional inspection & report fee'}
                     </span>
                   </div>
 

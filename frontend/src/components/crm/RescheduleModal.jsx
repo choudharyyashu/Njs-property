@@ -191,7 +191,7 @@ export const RescheduleModal = ({ isOpen, onClose, job, onRescheduled, activeSur
     emitNotification({
       role: 'CUSTOMER',
       userId: job.clientId || job.userId,
-      title: `ðŸ“… Inspection Booked: ${targetSurveyorObj ? targetSurveyorObj.name : 'Surveyor'}`,
+      title: `📅 Inspection Booked: ${targetSurveyorObj ? targetSurveyorObj.name : 'Surveyor'}`,
       desc: `Physical inspection of ${job.property || job.location} scheduled for ${formattedDate} (${selectedSlot}).`,
       type: 'booking',
       link: '/customer/appointment-details',

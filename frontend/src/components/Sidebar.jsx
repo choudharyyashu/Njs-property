@@ -19,7 +19,7 @@ import {
   UploadCloud,
   Clock,
   CalendarCheck,
-  Receipt,
+  ReceiptPoundSterling as Receipt,
   PenTool,
   FileSpreadsheet,
   User,

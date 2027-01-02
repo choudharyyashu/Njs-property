@@ -20,7 +20,7 @@ import {
   ArrowRight,
   ArrowLeft,
   Sparkles,
-  Receipt,
+  ReceiptPoundSterling as Receipt,
   FileSpreadsheet,
   User,
   Building,
@@ -64,7 +64,6 @@ import {
   customerQuotationsApi,
   customerBookingsApi,
   customerTrackSurveyApi,
-  customerAppointmentDetailsApi,
   customerAssignedSurveyorApi,
   customerTermsToSignApi,
   customerInvoicesAndPaymentsApi,
@@ -80,6 +79,7 @@ import { siteConfig } from '../../config/siteConfig';
 import { getApiBaseUrl, api, getAuthToken } from '../../api/apiClient';
 import { dispatchQuoteAcceptance } from '../../services/autoQuoteService';
 import { emitNotification } from '../../utils/notificationService';
+import { getBookingStatus } from '../../utils/bookingStatus';
 
 // ==========================================
 // 1. TERMS TO SIGN (Document + Typed/Drawn Signature + Payment Screen UI)
@@ -115,6 +115,12 @@ const isJobForCustomer = (job, user) => {
   }
 
   return false;
+};
+
+// Older quotes saved this dummy number when the phone was left blank; never show it as the client's own
+const realPhoneOrEmpty = (phone) => {
+  const value = String(phone || '').trim();
+  return /^(?:0|44|0044)7700900000$/.test(value.replace(/\D/g, '')) ? '' : value;
 };
 
 export const CustomerTermsPage = () => {
@@ -410,7 +416,14 @@ export const CustomerTermsPage = () => {
   const [isSubmittingSign, setIsSubmittingSign] = useState(false);
   const [signatureType, setSignatureType] = useState('typed'); // 'typed' | 'drawn'
   const [typedName, setTypedName] = useState(currentUser?.name || currentJob?.customer || '');
-  const [customerPhoneInput, setCustomerPhoneInput] = useState(currentUser?.phone || '');
+  const [customerPhoneInput, setCustomerPhoneInput] = useState(realPhoneOrEmpty(currentUser?.phone));
+  const phoneEditedRef = useRef(false);
+
+  // Prefer the number given for this instruction, but never overwrite what the client is typing
+  const instructionPhone = realPhoneOrEmpty(apiTerm?.customerFields?.customerPhone);
+  useEffect(() => {
+    if (instructionPhone && !phoneEditedRef.current) setCustomerPhoneInput(instructionPhone);
+  }, [instructionPhone]);
   const [secondClientNameInput, setSecondClientNameInput] = useState('');
   const [correspondenceAddressInput, setCorrespondenceAddressInput] = useState('');
   const [clientConcernsInput, setClientConcernsInput] = useState('');
@@ -626,7 +639,7 @@ export const CustomerTermsPage = () => {
         clientName: user?.name || typedName || 'Client',
         customerEmail: userEmail || 'client@example.com',
         clientEmail: userEmail || 'client@example.com',
-        customerPhone: regUser.phone || user?.phone || userLead?.phone || '',
+        customerPhone: realPhoneOrEmpty(regUser.phone || user?.phone || userLead?.phone) || '',
         clientPhone: regUser.phone || user?.phone || userLead?.phone || '',
         surveyType: surveyType,
         property: propertyAddress,
@@ -835,7 +848,7 @@ export const CustomerTermsPage = () => {
           clientName: user?.name || typedName || 'Client',
           customerEmail: userEmail || 'client@example.com',
           clientEmail: userEmail || 'client@example.com',
-          customerPhone: regUser.phone || user?.phone || userLead?.phone || '',
+          customerPhone: realPhoneOrEmpty(regUser.phone || user?.phone || userLead?.phone) || '',
           clientPhone: regUser.phone || user?.phone || userLead?.phone || '',
           surveyType: surveyType,
           property: propertyAddress,
@@ -1047,7 +1060,8 @@ export const CustomerTermsPage = () => {
     (userLead && (userLead.status === 'Converted' || userLead.quoteAccepted))
   );
 
-  if (!isAcceptedQuote) {
+  // The server flag wins: terms can exist (sent by Admin) before the client has accepted the quote
+  if (apiTerm?.quoteAcceptanceRequired || !isAcceptedQuote) {
     return (
       <div className="space-y-6 max-w-4xl mx-auto pb-12">
         <PageHeader
@@ -1142,7 +1156,7 @@ export const CustomerTermsPage = () => {
               <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
                 <span className="text-slate-400 block text-[10px] font-bold uppercase">Agreed Fee Status</span>
                 <strong className="text-emerald-700 font-extrabold text-sm block">£{grossTotal.toFixed(2)}</strong>
-                <span className="text-[10px] font-semibold text-emerald-600 block">Advance Settlement Cleared âœ“</span>
+                <span className="text-[10px] font-semibold text-emerald-600 block">Advance Settlement Cleared ✓</span>
               </div>
 
               <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
@@ -1212,7 +1226,7 @@ export const CustomerTermsPage = () => {
               {showClausesAccordion && (
                 <div className="p-5 bg-white text-xs text-slate-600 space-y-3.5 border-t border-slate-200">
                   <div className="text-[11px] text-slate-400 font-mono">
-                    Template: {activeTemplate.name} • Version: {activeTemplate.version} ({activeTemplate.year})
+                    {activeTemplate.name}
                   </div>
                   {(activeTemplate.clauses || activeTemplate.keyClauses || []).map((clause, idx) => (
                     <div key={idx} className="space-y-1">
@@ -1338,9 +1352,6 @@ export const CustomerTermsPage = () => {
                 <Lock className="w-4 h-4 text-[#2563EB]" />
                 <span>{activeTemplate.name}</span>
               </h4>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
-                {activeTemplate.version} / {activeTemplate.year}
-              </span>
             </div>
 
             <div className="h-96 max-h-[420px] overflow-y-auto p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-600 space-y-3 leading-relaxed font-sans">
@@ -1588,7 +1599,10 @@ export const CustomerTermsPage = () => {
               <input
                 type="tel"
                 value={customerPhoneInput}
-                onChange={(e) => setCustomerPhoneInput(e.target.value)}
+                onChange={(e) => {
+                  phoneEditedRef.current = true;
+                  setCustomerPhoneInput(e.target.value);
+                }}
                 placeholder="e.g. 07700 900123"
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm text-[#0B1F4D] focus:ring-2 focus:ring-[#0B1F4D] focus:border-transparent"
               />
@@ -1641,7 +1655,7 @@ export const CustomerTermsPage = () => {
                   />
                   {!hasDrawn && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-slate-300 text-xs italic">
-                      Sign here âœï¸
+                      Sign here ✍️
                     </div>
                   )}
                 </div>
@@ -1904,12 +1918,13 @@ export const CustomerTermsPage = () => {
 // ==========================================
 // 2. MY BOOKINGS PAGE
 // ==========================================
-export const CustomerBookingsPage = () => {
-  const navigate = useNavigate();
+
+// Bookings shared by My Bookings and Appointment Details.
+// The server decides the status; the local cache is only shown until it answers.
+const useCustomerBookings = () => {
   const { user } = useAuth();
   const { jobs } = useJobs();
-  const userEmail = (user?.email || '').toLowerCase().trim();
-  const [apiBookings, setApiBookings] = useState([]);
+  const [apiBookings, setApiBookings] = useState(null); // null = not loaded yet
   const [bookingsError, setBookingsError] = useState(null);
 
   const loadBookings = useCallback(() => {
@@ -1920,6 +1935,7 @@ export const CustomerBookingsPage = () => {
     ]).then(([bkRes, dashRes]) => {
       if (bkRes.status === 'rejected') {
         setBookingsError('Could not load bookings');
+        return;
       }
       const bookings = bkRes.status === 'fulfilled' ? (bkRes.value?.data?.bookings || bkRes.value?.bookings || []) : [];
       const dashJob = dashRes.status === 'fulfilled' ? (dashRes.value?.activeJob || dashRes.value?.data?.activeJob || null) : null;
@@ -1927,8 +1943,7 @@ export const CustomerBookingsPage = () => {
       if (dashJob && !dashJob.isLead && !list.some((b) => b.reference === dashJob.reference || b.id === dashJob.id)) {
         list.unshift(dashJob);
       }
-      if (list.length > 0) {
-        setApiBookings(list.map((b) => ({
+      setApiBookings(list.map((b) => ({
           ...b,
           id: b.reference || String(b.id),
           dbId: b.id,
@@ -1939,11 +1954,7 @@ export const CustomerBookingsPage = () => {
           surveyor: b.surveyor?.name || (typeof b.surveyor === 'string' ? b.surveyor : 'Pending Allocation'),
           date: b.inspectionDate ? new Date(b.inspectionDate).toLocaleDateString('en-GB') : (b.date || 'Date: TBD'),
           timeSlot: b.inspectionTime || b.timeSlot || 'Time: TBD',
-          status: b.stage === 'COMPLETE' ? 'Completed' : (b.stage === 'BOOKED' ? 'Booked' : (b.status || b.stage || 'Pending')),
-          termsStatus: b.terms?.some((t) => t.signed) || b.termsStatus === 'Signed' ? 'Signed' : 'Pending',
-          timelineStep: b.timelineStep || (b.stage === 'BOOKED' ? 6 : 5),
         })));
-      }
     }).catch((err) => {
       console.warn('Customer action sync note:', err);
       setBookingsError('Could not load bookings');
@@ -1954,11 +1965,23 @@ export const CustomerBookingsPage = () => {
     loadBookings();
   }, [loadBookings]);
 
-  const localBookings = jobs.filter((j) => isJobForCustomer(j, user));
-  const myBookings = localBookings.length > 0 ? localBookings.map((lb) => {
-    const apiMatch = apiBookings.find((ab) => ab.id === lb.id || ab.jobNo === lb.jobNo);
-    return apiMatch ? { ...lb, dbId: apiMatch.dbId, ...apiMatch, date: lb.date && !String(lb.date).includes('TBD') ? lb.date : apiMatch.date, timeSlot: lb.timeSlot && !String(lb.timeSlot).includes('TBD') ? lb.timeSlot : apiMatch.timeSlot } : lb;
-  }) : apiBookings;
+  const bookings = (apiBookings || jobs.filter((j) => isJobForCustomer(j, user)))
+    .map((b) => ({ ...b, booking: getBookingStatus(b) }));
+  return {
+    current: bookings.filter((b) => !b.booking.isPast),
+    past: bookings.filter((b) => b.booking.isPast).reverse(), // most recent first
+    bookingsError,
+    loadBookings,
+  };
+};
+
+export const CustomerBookingsPage = () => {
+  const navigate = useNavigate();
+  const { current, past, bookingsError, loadBookings } = useCustomerBookings();
+  const sections = [
+    { key: 'current', title: 'Current / Future Inspections', list: current, empty: 'You have no current or future inspections.' },
+    { key: 'past', title: 'Past Inspections', list: past, empty: 'You have no past inspections yet.' },
+  ];
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
@@ -1981,8 +2004,12 @@ export const CustomerBookingsPage = () => {
         </div>
       )}
 
-      <div className="space-y-4">
-        {myBookings.map((b) => (
+      {sections.map((section) => (
+      <section key={section.key} className="space-y-4">
+        <h2 className="text-sm font-bold text-[#0B1F4D]">
+          {section.title} ({section.list.length})
+        </h2>
+        {section.list.map((b) => (
           <div
             key={b.id}
             className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-5"
@@ -1990,13 +2017,15 @@ export const CustomerBookingsPage = () => {
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                  b.status === 'Completed'
+                  b.cancelled
+                    ? 'bg-rose-50 text-rose-800 border-rose-200'
+                    : b.booking.isPast
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : b.termsStatus === 'Pending'
+                    : b.booking.label.startsWith('Awaiting')
                     ? 'bg-amber-50 text-amber-800 border-amber-200'
                     : 'bg-blue-50 text-[#2563EB] border-blue-200'
                 }`}>
-                  {b.status}
+                  {b.booking.label}
                 </span>
                 <span className="font-mono text-xs font-bold text-slate-400">
                   {b.id}
@@ -2011,7 +2040,7 @@ export const CustomerBookingsPage = () => {
             <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end justify-between gap-3 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
               <div className="text-left md:text-right">
                 <span className="text-xs text-slate-400 block font-mono">Date & Slot</span>
-                <span className="text-xs font-bold text-slate-800 block">{b.date} • {b.timeSlot}</span>
+                <span className="text-xs font-bold text-slate-800 block">{b.date}{section.key === 'past' && String(b.timeSlot || '').includes('TBD') ? '' : ` • ${b.timeSlot}`}</span>
                 <span className="text-xs font-semibold text-slate-600">
                   Surveyor: {b.surveyor && b.surveyor !== 'Pending Allocation' ? 'RICS Surveyor' : 'Pending Allocation'}
                 </span>
@@ -2019,13 +2048,13 @@ export const CustomerBookingsPage = () => {
 
               <div className="flex items-center gap-2 flex-wrap">
                 <button
-                  onClick={() => navigate('/customer/track-my-survey')}
+                  onClick={() => navigate(b.booking.isDelivered ? '/customer/reports' : '/customer/track-my-survey')}
                   className="px-3.5 py-2 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
                 >
-                  Track Live Progress
+                  {b.booking.isDelivered ? 'View Report' : 'Track Live Progress'}
                 </button>
                 <button
-                  onClick={() => navigate('/customer/appointment-details')}
+                  onClick={() => navigate(`/customer/appointment-details?ref=${encodeURIComponent(b.id)}`)}
                   className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
                 >
                   Appointment Details
@@ -2035,12 +2064,13 @@ export const CustomerBookingsPage = () => {
           </div>
         ))}
 
-        {myBookings.length === 0 && (
-          <div className="bg-white p-12 rounded-3xl border border-slate-200 text-center text-slate-400">
-            No survey bookings found under your client account.
+        {section.list.length === 0 && (
+          <div className="bg-white p-8 rounded-3xl border border-slate-200 text-center text-xs text-slate-500">
+            {section.empty}
           </div>
         )}
-      </div>
+      </section>
+      ))}
     </div>
   );
 };
@@ -2946,7 +2976,17 @@ export const CustomerQuotationsPage = () => {
 // ==========================================
 // 4. INVOICES & PAYMENTS PAGE
 // ==========================================
+const formatReceiptMoney = (value) =>
+  `£${(Number(value) || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const formatReceiptDate = (ukDate) => {
+  const [d, m, y] = String(ukDate || '').split('/').map(Number);
+  return d && m && y
+    ? new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+    : ukDate;
+};
+
 export const CustomerInvoicesPage = () => {
+  const navigate = useNavigate();
   const { companySettings } = useCompanySettings();
   const activeVatRate = companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0;
   const [apiInvoices, setApiInvoices] = useState([]);
@@ -3035,6 +3075,7 @@ export const CustomerInvoicesPage = () => {
           status: isPaid ? 'Paid' : inv.status === 'CLAIMED' ? 'Claimed' : 'Unpaid',
           isPaid,
           isClaimed: inv.status === 'CLAIMED',
+          quoteAcceptanceRequired: Boolean(inv.quoteAcceptanceRequired),
           transferReference: inv.bacsReference || inv.paymentReference || inv.invoiceNumber,
           bankDetails: inv.bankDetails || null,
           method: inv.paymentMethod || 'Direct Bank Transfer (BACS Faster Payments)',
@@ -3150,9 +3191,17 @@ export const CustomerInvoicesPage = () => {
             property: settlingInvoice.property,
             clientName: user?.name || 'Valued Client',
             transferReference: transferProofRef || '',
-          }).catch((err) => { console.warn('Customer action sync note:', err); });
+          });
         }
-      } catch (err) { console.warn('Customer local state note:', err); }
+      } catch (err) {
+        setIsProcessing(false);
+        addToast({
+          type: 'error',
+          title: 'Payment Submission Failed',
+          message: err?.message || 'Could not submit your bank transfer claim. Please try again.',
+        });
+        return;
+      }
 
       // 1. Update job in store to Claimed (Verification Pending) per Client Bank Transfer specification (NOT auto-paid!)
       updateJob(settlingInvoice.jobRef, {
@@ -3287,7 +3336,7 @@ export const CustomerInvoicesPage = () => {
                     {inv.isPaid ? (
                       <>
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        <span>Paid &amp; Settled âœ“</span>
+                        <span>Paid &amp; Settled ✓</span>
                       </>
                     ) : inv.isClaimed ? (
                       <>
@@ -3375,6 +3424,15 @@ export const CustomerInvoicesPage = () => {
                         <span>Verification Pending</span>
                       </span>
                     </div>
+                  ) : inv.quoteAcceptanceRequired ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/customer/quotations')}
+                      className="px-5 py-2.5 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Lock className="w-4 h-4" />
+                      <span>Accept Quotation First</span>
+                    </button>
                   ) : (
                     <button
                       type="button"
@@ -3563,98 +3621,79 @@ export const CustomerInvoicesPage = () => {
             </div>
           }
         >
-          <div className="space-y-4 text-xs">
-            {/* Header / Brand */}
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-start justify-between">
-              <div>
-                <span className="font-extrabold text-[#0B1F4D] text-sm block">NJS PROPERTY GROUP</span>
-                <span className="text-[10px] text-slate-400 block">Regulated by RICS</span>
-                <span className="text-[10px] text-slate-400 block">VAT Reg: GB 384 9281 92</span>
-              </div>
-              <div className="text-right">
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                  Status: PAID
-                </span>
-                <span className="font-mono text-xs text-slate-600 block mt-1 font-bold">{viewingReceipt.invNo}</span>
-              </div>
-            </div>
-
-            {/* Billed to */}
-            <div className="grid grid-cols-2 gap-3 p-3.5 bg-slate-50/50 rounded-xl border border-slate-100">
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Billed To</span>
-                <span className="font-bold text-slate-900 block">{user?.name}</span>
-                <span className="text-slate-500 block truncate">{viewingReceipt.property}</span>
-              </div>
-              <div className="text-right">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Settlement Details</span>
-                <span className="font-medium text-slate-700 block">{viewingReceipt.method}</span>
-                <span className="text-slate-400 block font-mono text-[10.5px]">Paid on {viewingReceipt.date}</span>
-              </div>
-            </div>
-
-            {/* Line Items */}
-            <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
-              <div className="p-3 bg-slate-100 font-bold text-slate-700 flex justify-between">
-                <span>Service Description</span>
-                <span>Amount</span>
-              </div>
-              <div className="p-3 flex justify-between">
+          {/* Same layout as the invoice PDF */}
+          <div className="border border-slate-200 rounded-lg overflow-hidden text-xs text-slate-800 bg-white">
+            <div className="h-2 bg-[#0F2C4B]" />
+            <div className="p-5 sm:p-6 space-y-5">
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="font-bold text-slate-900">{viewingReceipt.service}</div>
-                  <div className="text-[11px] text-slate-500">Physical inspection, defect diagnosis & RICS report</div>
+                  <img src="/images/njs-invoice-logo.png" alt="NJS Property Group" className="w-32" />
+                  <p className="mt-3 text-[11px]">Belmont House, Belmont Road, Uxbridge, UB8 1HE</p>
+                  <p className="text-[11px]">0333 305 2777 | info@njspropertygroup.com</p>
                 </div>
-                <div className="font-mono font-bold text-slate-800">{viewingReceipt.net}</div>
+                <div className="text-right">
+                  <div className="text-xl font-bold text-[#0F2C4B]">INVOICE</div>
+                  <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">PAID</span>
+                </div>
               </div>
-              <div className="p-3 flex justify-between bg-slate-50/50">
-                <span className="text-slate-600">Subtotal ex. VAT</span>
-                <span className="font-mono font-bold text-slate-800">{viewingReceipt.net}</span>
-              </div>
-              <div className="p-3 flex justify-between bg-slate-50/50">
-                <span className="text-slate-600">UK Standard VAT (20%)</span>
-                <span className="font-mono font-bold text-slate-800">{viewingReceipt.vat}</span>
-              </div>
-              <div className="p-3 flex justify-between bg-[#0B1F4D] text-white font-bold text-sm">
-                <span>Total Settled in Full</span>
-                <span className="font-mono">{viewingReceipt.total}</span>
-              </div>
-            </div>
 
-            {/* Signature & Execution on Receipt Modal */}
-            <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
-                  Digital Signature Execution
-                </span>
-                <span className="text-[11px] text-slate-700 font-medium block">
-                  Authorised Client Signatory: <strong className="text-slate-900">{user?.name}</strong>
-                </span>
-                <span className="text-[10px] text-emerald-700 font-medium block">
-                  âœ” Certified compliant under UK Electronic Communications Act 2000
-                </span>
+              <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-200">
+                <div className="min-w-0 break-words">
+                  <div className="text-[11px] font-bold text-[#46648A]">BILL TO</div>
+                  <div className="mt-1 text-sm font-bold">{viewingReceipt.companyName || viewingReceipt.clientName || user?.name}</div>
+                  {viewingReceipt.companyName && <div>Attn: {viewingReceipt.clientName || user?.name}</div>}
+                  {String(viewingReceipt.billingAddress || '').split(/\r?\n|,\s*/).filter(Boolean).map((line, i) => (
+                    <div key={i}>{line}</div>
+                  ))}
+                </div>
+                <div className="min-w-0 break-words">
+                  <div className="text-[11px] font-bold text-[#46648A]">INVOICE DETAILS</div>
+                  <div className="mt-1 font-bold">{viewingReceipt.transferReference || viewingReceipt.invNo}</div>
+                  <div>{formatReceiptDate(viewingReceipt.date)}</div>
+                </div>
               </div>
+
               <div>
-                {(() => {
-                  const relatedAgr = agreements.find(
-                    (a) => a.jobNo === viewingReceipt.jobRef || a.client === user?.name || a.signerEmail === user?.email
-                  );
-                  const sig = relatedAgr?.signatureValue || null;
-                  if (sig && sig.startsWith('data:image')) {
-                    return (
-                      <img
-                        src={sig}
-                        alt="Drawn Signature"
-                        className="h-10 max-w-[140px] object-contain bg-white px-2 py-0.5 rounded border border-slate-200 shadow-2xs"
-                      />
-                    );
-                  }
-                  return (
-                    <span className="font-serif italic font-bold text-slate-800 text-sm">
-                      {sig || user?.name || 'Digitally Signed'}
-                    </span>
-                  );
-                })()}
+                <div className="text-[11px] font-bold text-[#46648A]">PROPERTY</div>
+                <div className="mt-1 text-sm font-bold">{viewingReceipt.property}</div>
               </div>
+
+              <div>
+                <div className="bg-[#0F2C4B] text-white text-[11px] font-bold px-3 py-2.5 flex justify-between">
+                  <span>DESCRIPTION</span>
+                  <span>AMOUNT</span>
+                </div>
+                <div className="px-3 py-3 flex justify-between gap-3 border-b border-slate-200">
+                  <div>
+                    <div className="text-sm font-bold">{viewingReceipt.service}</div>
+                    <div className="text-[11px]">Site inspection and survey report</div>
+                  </div>
+                  <div className="font-bold">{formatReceiptMoney(viewingReceipt.netAmount)}</div>
+                </div>
+                <div className="ml-auto w-full sm:w-1/2 mt-2">
+                  <div className="px-3 py-1 flex justify-between"><span>Subtotal</span><span>{formatReceiptMoney(viewingReceipt.netAmount)}</span></div>
+                  <div className="px-3 py-1 flex justify-between">
+                    <span>VAT ({viewingReceipt.netAmount > 0 ? Math.round((viewingReceipt.vatAmount / viewingReceipt.netAmount) * 100) : 20}%)</span>
+                    <span>{formatReceiptMoney(viewingReceipt.vatAmount)}</span>
+                  </div>
+                  <div className="mt-1 px-3 py-3 flex justify-between items-center bg-[#E9EDF7] text-[#0F2C4B] font-bold">
+                    <span>TOTAL DUE</span>
+                    <span className="text-base">{formatReceiptMoney(viewingReceipt.grossTotal)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-bold text-[#46648A] mb-1">PAYMENT BY BANK TRANSFER</div>
+                <div>Account name: {viewingReceipt.bankDetails?.accountName || 'NJS PROPERTY GROUP LTD'}</div>
+                <div>Sort code: {viewingReceipt.bankDetails?.sortCode || '23-05-80'}</div>
+                <div>Account number: {viewingReceipt.bankDetails?.accountNumber || '46452283'}</div>
+                <div className="pt-1 text-[11px]">
+                  Please quote {viewingReceipt.transferReference || viewingReceipt.invNo} as your payment reference.
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 text-[11px] font-bold text-[#46648A]">NJS Property Group Ltd</div>
             </div>
           </div>
         </Modal>
@@ -3667,7 +3706,7 @@ export const CustomerInvoicesPage = () => {
 // 5. REPORTS PAGE (Real PDF + Sample Reports)
 // ==========================================
 export const CustomerReportsPage = () => {
-  const [apiReports, setApiReports] = useState([]);
+  const [apiReports, setApiReports] = useState(null); // null = not loaded yet
   const [reportsError, setReportsError] = useState(null);
 
   const loadReports = useCallback(() => {
@@ -3728,10 +3767,8 @@ export const CustomerReportsPage = () => {
     reportPdfUrl: r.reportPdfUrl || null,
   }));
 
-  const reports = [
-    ...localReports,
-    ...apiFormattedReports.filter((ar) => !localReports.some((lr) => lr.jobRef === ar.jobRef || lr.id === ar.id)),
-  ];
+  // The server list is the only one with real download links; the local cache just fills in until it loads
+  const reports = apiReports ? apiFormattedReports : localReports;
 
   const handleDownloadReport = async (r) => {
     if (r.reportPdfUrl && r.reportPdfUrl.includes('/documents/')) {
@@ -3867,7 +3904,7 @@ export const CustomerReportsPage = () => {
 
         {reports.length === 0 && inProgressQaJobs.length === 0 && (
           <div className="bg-white p-12 rounded-3xl border border-slate-200 text-center text-slate-400">
-            No completed reports released yet for your properties. Reports are uploaded within 48h-72h following inspection and QA review.
+            No completed reports released yet for your properties. Your report will appear here once your inspection and quality review are complete.
           </div>
         )}
 
@@ -3914,7 +3951,7 @@ export const CustomerReportsPage = () => {
             </div>
 
             <div className="text-xs font-bold text-slate-700">
-              {promptRating === 5 ? 'Excellent â˜…â˜…â˜…â˜…â˜…' : `${promptRating} Stars Selected`}
+              {promptRating === 5 ? 'Excellent ★★★★★' : `${promptRating} Stars Selected`}
             </div>
 
             <textarea
@@ -3945,7 +3982,7 @@ export const CustomerReportsPage = () => {
                       {
                         id: Date.now(),
                         time: new Date().toLocaleDateString('en-GB') + ', ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-                        text: `â­ Customer submitted ${promptRating}-star verified Trustpilot review: "${promptFeedback || 'Excellent turnaround and thorough inspection.'}"`,
+                        text: `⭐ Customer submitted ${promptRating}-star verified Trustpilot review: "${promptFeedback || 'Excellent turnaround and thorough inspection.'}"`,
                       },
                       ...(reviewPromptJob.activityLog || []),
                     ],
@@ -4275,7 +4312,7 @@ export const CustomerTrackSurveyPage = () => {
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                     : 'bg-blue-100 text-blue-800 border border-blue-200'
                 }`}>
-                  {currentStep === 10 ? 'Completed âœ“' : (myJob?.status || 'Active')}
+                  {currentStep === 10 ? 'Completed ✓' : (myJob?.status || 'Active')}
                 </span>
               </div>
             </div>
@@ -4296,7 +4333,7 @@ export const CustomerTrackSurveyPage = () => {
                 const isDone = j.status === 'Completed' || (j.timelineStep || 0) >= 10 || String(j.stage || '').toUpperCase() === 'COMPLETE';
                 return (
                   <option key={j.id} value={j.id}>
-                    {isDone ? 'âœ“ Completed: ' : idx === 0 ? 'â˜… Active: ' : 'ðŸ“‹ History: '} {j.surveyType} — {j.property || j.location} ({j.id}){isDone ? ' [Report Delivered]' : ''}
+                    {isDone ? '✓ Completed: ' : idx === 0 ? '★ Active: ' : '📋 History: '} {j.surveyType} — {j.property || j.location} ({j.id}){isDone ? ' [Report Delivered]' : ''}
                   </option>
                 );
               })}
@@ -4526,12 +4563,11 @@ export const CustomerTrackSurveyPage = () => {
 // 7. APPOINTMENT DETAILS PAGE
 // ==========================================
 export const CustomerAppointmentDetailsPage = () => {
-  useEffect(() => { customerAppointmentDetailsApi.getAppointment().catch((err) => { console.warn('Customer API sync note:', err); }); }, []);
-  const { user } = useAuth();
-  const { jobs } = useJobs();
-
-  const myJobs = jobs.filter((j) => isJobForCustomer(j, user));
-  const currentJob = myJobs[0] || null;
+  const { current, past } = useCustomerBookings();
+  const requestedRef = new URLSearchParams(window.location.search).get('ref');
+  const all = [...current, ...past];
+  const currentJob = all.find((b) => String(b.id) === requestedRef) || all[0] || null;
+  const isPast = Boolean(currentJob?.booking.isPast);
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
@@ -4546,15 +4582,17 @@ export const CustomerAppointmentDetailsPage = () => {
           <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-xs space-y-4">
             <div className="flex items-center gap-2">
               <CalendarDays className="w-5 h-5 text-[#2563EB]" />
-              <h3 className="text-sm font-bold text-[#0B1F4D]">Confirmed Time Slot</h3>
+              <h3 className="text-sm font-bold text-[#0B1F4D]">{isPast ? 'Past Inspection' : 'Current / Future Inspection'}</h3>
             </div>
 
             <div className="p-4 bg-blue-50 rounded-2xl border border-blue-100 text-xs space-y-2">
               <div className="text-lg font-black text-[#0B1F4D]">{currentJob.date || 'Confirmed Schedule'}</div>
-              <div className="text-slate-700 font-bold flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-[#2563EB]" />
-                <span>{currentJob.timeSlot || '10:00 AM – 13:00 PM'}</span>
-              </div>
+              {!(isPast && String(currentJob.timeSlot || 'TBD').includes('TBD')) && (
+                <div className="text-slate-700 font-bold flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-[#2563EB]" />
+                  <span>{currentJob.timeSlot || 'Time: TBD'}</span>
+                </div>
+              )}
               <p className="text-[11px] text-slate-500 pt-1">
                 The surveyor conducts a meticulous 2 to 3 hour inspection including loft voids, walls, and grounds.
               </p>
@@ -4567,11 +4605,11 @@ export const CustomerAppointmentDetailsPage = () => {
               </div>
               <div className="flex justify-between py-1 border-b border-slate-100">
                 <span className="text-slate-500">Surveyor:</span>
-                <span className="font-bold text-[#0B1F4D]">{currentJob.surveyor || 'Pending Allocation'}</span>
+                <span className="font-bold text-[#0B1F4D]">{currentJob.surveyor && currentJob.surveyor !== 'Pending Allocation' ? 'RICS Surveyor' : 'Pending Allocation'}</span>
               </div>
-              <div className="flex justify-between py-1">
-                <span className="text-slate-500">Booking Status:</span>
-                <span className="font-bold text-emerald-700">{currentJob.status}</span>
+              <div className="flex justify-between gap-3 py-1">
+                <span className="text-slate-500 shrink-0">Booking Status:</span>
+                <span className="font-bold text-emerald-700 text-right">{currentJob.booking.label}</span>
               </div>
             </div>
           </div>
@@ -5707,7 +5745,7 @@ export const CustomerReviewPage = () => {
           {
             id: Date.now(),
             time: new Date().toLocaleDateString('en-GB') + ', ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-            text: `â­ Customer submitted ${rating}-star verified Trustpilot review: "${reviewText || 'Excellent service and clear survey report.'}"`,
+            text: `⭐ Customer submitted ${rating}-star verified Trustpilot review: "${reviewText || 'Excellent service and clear survey report.'}"`,
           },
           ...(completedJob.activityLog || []),
         ],
@@ -5835,7 +5873,7 @@ export const CustomerReviewPage = () => {
           </div>
 
           <div className="text-xs text-slate-600 font-bold">
-            {rating === 5 ? 'Excellent â˜…â˜…â˜…â˜…â˜…' : `${rating} Stars Selected`}
+            {rating === 5 ? 'Excellent ★★★★★' : `${rating} Stars Selected`}
           </div>
 
           <textarea
@@ -5930,6 +5968,8 @@ export const CustomerPreviousSurveysPage = () => {
   const customerSurveys = surveys.filter((s) => {
     const sEmail = (s.clientEmail || s.customerEmail || '').toLowerCase().trim();
     const sClientId = s.clientId ? String(s.clientId).replace(/^usr_/, '') : '';
+    // The API already returns only this customer's surveys and leaves the owner fields out
+    if (!sEmail && !sClientId) return true;
     if (sEmail && userEmail && (sEmail === userEmail || userEmail.includes(sEmail) || sEmail.includes(userEmail))) {
       return true;
     }
@@ -6000,7 +6040,7 @@ export const CustomerDetailsPage = () => {
   const [profile, setProfile] = useState(() => ({
     name: user?.name || '',
     email: user?.email || '',
-    phone: user?.phone || '',
+    phone: realPhoneOrEmpty(user?.phone),
     address: user?.address || '',
     city: user?.city || '',
     postcode: user?.postcode || '',
@@ -6011,7 +6051,7 @@ export const CustomerDetailsPage = () => {
       setProfile({
         name: user.name || '',
         email: user.email,
-        phone: user.phone || '',
+        phone: realPhoneOrEmpty(user.phone),
         address: user.address || '',
         city: user.city || '',
         postcode: user.postcode || '',

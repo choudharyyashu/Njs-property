@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { api, hasAuthToken } from '../api/apiClient';
 
 // Initial Quotations, Invoices, and Payments (In-memory session store; DB is source of truth)
 export const INITIAL_QUOTES = [];
@@ -32,20 +31,6 @@ export const useQuotes = () => {
       return next;
     });
   }, []);
-
-  const addQuote = useCallback((newQuote) => {
-    setQuotes((prev) => [newQuote, ...prev]);
-    if (hasAuthToken()) {
-      api
-        .post('/quotations-and-payments/quotes', {
-          baseFee: newQuote.baseFee || 650.0,
-          vatRate: 20.0,
-        })
-        .catch((err) => {
-          console.warn('Failed to sync new quote to backend:', err);
-        });
-    }
-  }, [setQuotes]);
 
   const updateQuote = (id, updatedFields) => {
     setQuotes((prev) =>
@@ -95,5 +80,5 @@ export const useQuotes = () => {
     );
   };
 
-  return { quotes, setQuotes, addQuote, updateQuote, updateQuoteStatus };
+  return { quotes, setQuotes, updateQuote, updateQuoteStatus };
 };

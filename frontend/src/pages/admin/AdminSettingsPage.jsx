@@ -107,13 +107,18 @@ export const AdminSettingsPage = () => {
     }));
   };
 
+  const [surveyorDirectReleaseEnabled, setSurveyorDirectReleaseEnabled] = useState(false);
+
   const loadSettings = () => {
     return adminSettingsApi
       .getSettings()
       .then((res) => {
         const payload = res?.data?.data || res?.data || res || {};
         const s = payload.settings;
-        if (s) applyServerSettings(s, payload.updatedAt || null);
+        if (s) {
+          applyServerSettings(s, payload.updatedAt || null);
+          setSurveyorDirectReleaseEnabled(String(s.surveyor_direct_release_enabled || '').toLowerCase() === 'true');
+        }
       })
       .catch((err) => {
         console.warn('Failed to load settings from API:', err);
@@ -753,6 +758,47 @@ export const AdminSettingsPage = () => {
             <span className="text-[10px] text-slate-400 mt-1 block">
               Automatically appended to all quotation notifications, booking confirmations, and customer portal invite emails.
             </span>
+          </div>
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-xs font-bold text-[#0B1F4D]">Allow Surveyors to Release Reports Directly to Client</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Disabled by default so surveyors submit reports for Admin QA Review first.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                const nextVal = !surveyorDirectReleaseEnabled;
+                setSurveyorDirectReleaseEnabled(nextVal);
+                try {
+                  await adminSettingsApi.updateSettings({
+                    surveyor_direct_release_enabled: nextVal ? 'true' : 'false',
+                  });
+                  addToast({
+                    type: 'success',
+                    title: 'Setting Updated',
+                    message: nextVal
+                      ? 'Surveyors can now release reports directly to clients.'
+                      : 'Direct client release disabled for surveyors.',
+                  });
+                } catch {
+                  setSurveyorDirectReleaseEnabled(!nextVal);
+                  addToast({
+                    type: 'error',
+                    title: 'Save Failed',
+                    message: 'Could not update surveyor direct release setting.',
+                  });
+                }
+              }}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors shrink-0 ${
+                surveyorDirectReleaseEnabled
+                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                  : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+              }`}
+            >
+              {surveyorDirectReleaseEnabled ? 'Enabled' : 'Disabled'}
+            </button>
           </div>
         </div>
 

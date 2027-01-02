@@ -1122,8 +1122,8 @@ export const AdminReportsPage = () => {
             />
           </div>
 
-          {/* MIDDLE SECTION: SERVICE BREAKDOWN & SURVEYBOOKER PIPELINE SLAS */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* MIDDLE SECTION: SERVICE BREAKDOWN */}
+          <div className="grid grid-cols-1 gap-6">
             {/* Panel 1: Revenue by RICS Survey Standard */}
             <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/90 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
@@ -1169,70 +1169,6 @@ export const AdminReportsPage = () => {
                 <span className="font-mono font-black text-[#0B1F4D] text-sm">
                   {kpiData.revenue} ({kpiData.surveysCount} {Number(kpiData.surveysCount) === 1 ? 'Survey' : 'Surveys'})
                 </span>
-              </div>
-            </div>
-
-            {/* Panel 2: Canonical SurveyBooker 6-Stage Operational SLAs */}
-            <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-[#0B1F4D] flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>SurveyBooker Operational Milestone SLAs</span>
-                </h3>
-                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 whitespace-nowrap">
-                  Active SLA Target: &lt; 48h
-                </span>
-              </div>
-
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Real-time tracking of instructions through the 6-stage lifecycle, ensuring complete compliance with RICS Home Survey SLAs.
-              </p>
-
-              <div className="space-y-2.5 text-xs">
-                {/* Stage 1: Quote */}
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <span className="font-bold text-slate-900">Inbound Lead âž” Quote Sent</span>
-                      <span className="text-[10px] text-slate-400 block">SurveyBooker Stage 1</span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-mono font-bold text-slate-900">3.2 hrs avg</span>
-                    <span className="text-[10px] text-emerald-600 font-semibold block">Target &lt; 12h (99.2%)</span>
-                  </div>
-                </div>
-
-                {/* Stage 2-3: Terms & Paid */}
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <span className="font-bold text-slate-900">Terms Execution &amp; Payment</span>
-                      <span className="text-[10px] text-slate-400 block">SurveyBooker Stages 2 &amp; 3</span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-mono font-bold text-slate-900">18.5 hrs avg</span>
-                    <span className="text-[10px] text-emerald-600 font-semibold block">Target &lt; 24h (96.8%)</span>
-                  </div>
-                </div>
-
-                {/* Stage 4-6: Complete */}
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <span className="font-bold text-slate-900">Site Inspection âž” Report Upload</span>
-                      <span className="text-[10px] text-slate-400 block">SurveyBooker Stages 4, 5 &amp; 6</span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-mono font-bold text-[#0B1F4D]">38.4 hrs avg</span>
-                    <span className="text-[10px] text-emerald-600 font-semibold block">Target &lt; 48h (97.4%)</span>
-                  </div>
-                </div>
               </div>
             </div>
           </div>

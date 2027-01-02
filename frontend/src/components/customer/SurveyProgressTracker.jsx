@@ -175,21 +175,11 @@ export const SURVEY_STAGES = getSurveyStages(null);
 
 export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking = null }) => {
   const [selectedStep, setSelectedStep] = useState(currentStep);
-  const stages = getSurveyStages(job, apiTracking);
 
   useEffect(() => {
     setSelectedStep(currentStep);
   }, [currentStep]);
 
-  // Derive step status: 'completed' | 'current' | 'upcoming'
-  const getStepStatus = (stepNumber) => {
-    if (stepNumber < currentStep) return 'completed';
-    if (stepNumber === currentStep) return 'current';
-    return 'upcoming';
-  };
-
-  const safeStep = Math.min(10, Math.max(1, Number(currentStep) || 1));
-  const activeStageObj = stages.find((s) => s.step === selectedStep) || stages[safeStep - 1] || stages[0];
   const isCancelled = Boolean(
     job?.cancelled ||
     apiTracking?.cancelled ||
@@ -197,6 +187,23 @@ export const SurveyProgressTracker = ({ currentStep = 7, job = null, apiTracking
     String(job?.stage || '').toUpperCase() === 'CANCELLED'
   );
   const cancelReason = job?.cancelReason || apiTracking?.cancelReason || '';
+
+  // Derive step status: 'completed' | 'current' | 'upcoming'
+  const getStepStatus = (stepNumber) => {
+    if (stepNumber < currentStep) return 'completed';
+    if (stepNumber === currentStep) {
+      // Nothing follows the last step: once the report is delivered the journey is finished
+      return stepNumber === 10 && !isCancelled ? 'completed' : 'current';
+    }
+    return 'upcoming';
+  };
+
+  // A finished step with no recorded date must not read "Pending"
+  const stages = getSurveyStages(job, apiTracking).map((s) =>
+    s.date === 'Pending' && getStepStatus(s.step) === 'completed' ? { ...s, date: 'Completed' } : s
+  );
+  const safeStep = Math.min(10, Math.max(1, Number(currentStep) || 1));
+  const activeStageObj = stages.find((s) => s.step === selectedStep) || stages[safeStep - 1] || stages[0];
 
   return (
     <div className={`bg-white rounded-2xl border shadow-xs p-4 sm:p-5 ${isCancelled ? 'border-rose-300' : 'border-slate-200/90'}`}>

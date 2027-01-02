@@ -541,7 +541,7 @@ export const NewBookingModal = ({ isOpen, onClose, onSubmit, surveyors = [], ini
                         </div>
                         {lead.property && (
                           <div className="text-[11px] text-slate-600 truncate mt-0.5">
-                            ðŸ“ {lead.property}{lead.location ? `, ${lead.location}` : ''}
+                            📍 {lead.property}{lead.location ? `, ${lead.location}` : ''}
                           </div>
                         )}
                         <div className="text-[10px] text-slate-400 truncate mt-0.5 flex items-center gap-2">

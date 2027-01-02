@@ -18,7 +18,7 @@ import {
   Building,
   Check,
   Copy,
-  Receipt,
+  ReceiptPoundSterling as Receipt,
   ShieldCheck,
   Tag,
   FileText,
@@ -3512,10 +3512,10 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 ) : (
                   <div className="space-y-2">
                     {apiDocuments.map((doc) => (
-                      <div key={doc.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
+                      <div key={doc.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                         <div className="min-w-0">
-                          <div className="font-semibold text-slate-800 truncate">{doc.originalName}</div>
-                          <div className="text-[11px] text-slate-500 font-mono">
+                          <div className="font-semibold text-slate-800 break-words sm:truncate">{doc.originalName}</div>
+                          <div className="text-[11px] text-slate-500 font-mono break-words">
                             {doc.type} • v{doc.version || 1} • {doc.visibleToCustomer ? 'Visible to Customer' : 'Internal'}
                           </div>
                         </div>

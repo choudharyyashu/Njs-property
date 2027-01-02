@@ -53,7 +53,7 @@ export const resolveQuoteClientName = (rawName, email) => {
 
 export const resolveQuoteClientPhone = (rawPhone) => {
   const phone = (rawPhone || '').trim();
-  if (phone && phone !== '+44 7911 123456') return phone;
+  if (phone && phone !== '+44 7911 123456' && phone !== '+44 7700 900000') return phone;
   return '';
 };
 
@@ -332,9 +332,25 @@ const QuoteRowActions = ({
   );
 };
 
+const EMPTY_QUOTE_FORM = {
+  client: '',
+  clientEmail: '',
+  clientPhone: '',
+  property: '',
+  location: '',
+  surveyType: 'RICS Home Survey – Level 2',
+  baseFee: 650.0,
+  discount: 0.0,
+  droneExtra: false,
+  debriefExtra: false,
+  thermalExtra: false,
+  weekendExtra: false,
+  status: 'Sent', // 'Draft' | 'Sent'
+};
+
 export const AdminQuotesPage = () => {
   const { addToast } = useToast();
-  const { quotes, addQuote, updateQuote, updateQuoteStatus } = useQuotes();
+  const { quotes, updateQuote, updateQuoteStatus } = useQuotes();
   const { companySettings } = useCompanySettings();
   const activeVatRate = companySettings.vatStatus === 'REGISTERED' ? 0.2 : 0;
 
@@ -443,6 +459,7 @@ export const AdminQuotesPage = () => {
             surveyType: surveyType,
             baseFee: q.baseFee || 650.0,
             extras: Array.isArray(parsedInclusions.extras) ? parsedInclusions.extras : [],
+            includedExtras: parsedInclusions.includedExtras || [], // already part of baseFee
             discount: parsedInclusions.discount || 0,
             amountExVat: q.baseFee || 650.0,
             vatAmount: q.vatAmount || 130.0,
@@ -774,21 +791,8 @@ export const AdminQuotesPage = () => {
   };
 
   // "+ New Quotation" Form State
-  const [formData, setFormData] = useState({
-    client: '',
-    clientEmail: '',
-    clientPhone: '',
-    property: '',
-    location: '',
-    surveyType: 'RICS Home Survey – Level 2',
-    baseFee: 650.0,
-    discount: 0.0,
-    droneExtra: false,
-    debriefExtra: false,
-    thermalExtra: false,
-    weekendExtra: false,
-    status: 'Sent', // 'Draft' | 'Sent' | 'Accepted'
-  });
+  const [formData, setFormData] = useState(EMPTY_QUOTE_FORM);
+  const [isIssuingQuote, setIsIssuingQuote] = useState(false);
 
   // Dynamic live total computation for form
   const formExtrasTotal = useMemo(() => {
@@ -863,8 +867,9 @@ export const AdminQuotesPage = () => {
   };
 
   // Submit "+ New Quotation"
-  const handleCreateQuotation = (e) => {
+  const handleCreateQuotation = async (e) => {
     e.preventDefault();
+    if (isIssuingQuote) return;
 
     if (!formData.client.trim() || !formData.property.trim()) {
       addToast({
@@ -875,81 +880,81 @@ export const AdminQuotesPage = () => {
       return;
     }
 
+    // The quote is emailed to this address and linked to the client by it, so it must be their real one
+    const clientEmail = formData.clientEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clientEmail) || clientEmail.toLowerCase() === 'client@example.co.uk') {
+      addToast({
+        type: 'error',
+        title: 'Client Email Required',
+        message: "Please enter the client's real email address. The quotation is sent there.",
+      });
+      return;
+    }
+
     const extras = [];
     if (formData.droneExtra) extras.push({ name: 'Drone Roof & Flashing Inspection', amount: 120.0 });
     if (formData.debriefExtra) extras.push({ name: 'Same-day Verbal Debrief by Surveyor', amount: 50.0 });
     if (formData.thermalExtra) extras.push({ name: 'Thermal Imaging Defect Assessment', amount: 150.0 });
     if (formData.weekendExtra) extras.push({ name: 'Weekend Out-of-Hours Inspection', amount: 80.0 });
 
-    const newId = `QUO-2026-${Math.floor(110 + Math.random() * 889)}`;
+    const client = formData.client.trim();
+    const location = formData.location.trim();
+    let propertyAddress = formData.property.trim();
+    if (location && !propertyAddress.toLowerCase().includes(location.toLowerCase())) {
+      propertyAddress = `${propertyAddress}, ${location}`;
+    }
+    const discount = parseFloat(formData.discount) || 0;
 
-    const newQuote = {
-      id: newId,
-      refNo: newId,
-      invoiceNo: `INV-2026-${Math.floor(110 + Math.random() * 889)}`,
-      client: formData.client.trim(),
-      clientEmail: formData.clientEmail.trim() || 'client@example.co.uk',
-      clientPhone: formData.clientPhone || '+44 7700 900000',
-      property: formData.property.trim(),
-      location: formData.location.trim() || 'London, UK',
-      surveyType: formData.surveyType,
-      baseFee: parseFloat(formData.baseFee) || 0,
-      extras,
-      discount: parseFloat(formData.discount) || 0,
-      amountExVat: formSubtotalExVat,
-      vatAmount: formVat20,
-      totalAmount: formTotalIncVat,
-      status: formData.status,
-      type: 'quotation',
-      date: new Date().toLocaleDateString('en-GB'),
-      dueDate: new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-GB'),
-      paidDate: null,
-      paymentMethod: null,
-    };
-
-    addQuote(newQuote);
-    setApiQuotes((prev) => [newQuote, ...prev]);
-    setIsNewQuoteModalOpen(false);
-
-    // Persist to backend database via API
-    adminQuotationsAndPaymentsApi
-      .createQuote({
-        client: newQuote.client,
-        clientEmail: newQuote.clientEmail,
-        clientPhone: newQuote.clientPhone,
-        property: newQuote.property,
-        surveyType: newQuote.surveyType,
-        baseFee: newQuote.baseFee,
-        discount: newQuote.discount,
-        inclusions: { extras: newQuote.extras, discount: newQuote.discount },
-      })
-      .then(() => fetchBackendData())
-      .catch((err) => {
-        console.warn('Failed to persist quote to backend:', err);
+    setIsIssuingQuote(true);
+    try {
+      const res = await adminQuotationsAndPaymentsApi.createQuote({
+        clientName: client,
+        clientEmail,
+        clientPhone: formData.clientPhone.trim(),
+        propertyAddress,
+        surveyType: formData.surveyType,
+        baseFee: parseFloat(formData.baseFee) || 0,
+        discount,
+        inclusions: { extras, discount },
+        status: formData.status,
       });
+      const savedQuote = res?.quote;
+      if (!savedQuote) throw new Error('The server did not confirm the quotation. Please try again.');
 
-    // Reset form
-    setFormData({
-      client: '',
-      clientEmail: '',
-      clientPhone: '',
-      property: '',
-      location: '',
-      surveyType: 'Homebuyer L2 (RICS Level 2)',
-      baseFee: 650.0,
-      discount: 0.0,
-      droneExtra: false,
-      debriefExtra: false,
-      thermalExtra: false,
-      weekendExtra: false,
-      status: 'Sent',
-    });
+      setIsNewQuoteModalOpen(false);
+      setFormData(EMPTY_QUOTE_FORM);
 
-    addToast({
-      type: 'success',
-      title: 'Quotation Generated',
-      message: `${newId} for £${formTotalIncVat.toFixed(2)} issued to ${newQuote.client}.`,
-    });
+      const summary = `${savedQuote.reference} for £${Number(savedQuote.totalAmount).toFixed(2)}`;
+      addToast(
+        savedQuote.status === 'DRAFT'
+          ? {
+              type: 'success',
+              title: 'Draft Saved',
+              message: `${summary} saved as a draft for ${client}. Nothing was sent. Use "Review & Send Draft" in the list when ready.`,
+            }
+          : res.emailSent
+          ? { type: 'success', title: 'Quotation Generated', message: `${summary} issued to ${client}.` }
+          : {
+              type: 'warning',
+              title: 'Quotation Saved, Email Not Sent',
+              message: `${summary} was saved for ${client}, but the email could not be sent. Please resend it from the list.`,
+            }
+      );
+    } catch (err) {
+      // With no clear answer from the server the quote may still have been saved, so a blind retry could send it twice
+      const isUncertain = err?.status === 0 || err?.status >= 500;
+      addToast({
+        type: 'error',
+        title: isUncertain ? 'Quotation Not Confirmed' : 'Quotation Not Created',
+        message: isUncertain
+          ? 'The server did not respond properly. Check the quotations list before trying again.'
+          : err?.message || 'The quotation could not be saved. Please try again.',
+      });
+    } finally {
+      setIsIssuingQuote(false);
+      fetchBackendData();
+      setServerReloadTick((t) => t + 1);
+    }
   };
 
   // Tabs computation: Quotations, Invoices, Payments, Outstanding
@@ -1395,8 +1400,16 @@ export const AdminQuotesPage = () => {
           onAddQuote={() => setIsNewQuoteModalOpen(true)}
           onSoftDeleteQuote={(q) => setQuoteToDelete(q)}
           reloadTick={serverReloadTick}
-          onEditAndResendQuote={(q) =>
+          onEditAndResendQuote={(q) => {
+            let inclusions = {};
+            try {
+              inclusions = JSON.parse(q.inclusions) || {};
+            } catch {
+              // Older quotes hold plain text
+            }
             setQuoteToResendLead({
+              quoteDiscount: inclusions.discount || 0,
+              includedExtras: inclusions.includedExtras || [],
               id: q.leadId || null,
               dbId: q.leadId || null,
               jobId: q.jobId || undefined,
@@ -1414,8 +1427,8 @@ export const AdminQuotesPage = () => {
               enquiry: q.serviceType || 'RICS Level 2 Home Survey',
               baseFee: q.baseFee || undefined,
               source: q.source || 'Direct',
-            })
-          }
+            });
+          }}
         />
       ) : (
         <Table
@@ -1458,10 +1471,13 @@ export const AdminQuotesPage = () => {
             <button
               type="submit"
               form="new-quotation-form"
-              className="px-5 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#162E6E] shadow-sm flex items-center gap-1.5 cursor-pointer"
+              disabled={isIssuingQuote}
+              className="px-5 py-2 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold hover:bg-[#162E6E] shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <Send className="w-3.5 h-3.5" />
-              Issue Quotation (£{formTotalIncVat.toFixed(2)})
+              {isIssuingQuote
+                ? 'Saving...'
+                : `${formData.status === 'Draft' ? 'Save Draft' : 'Issue Quotation'} (£${formTotalIncVat.toFixed(2)})`}
             </button>
           </>
         }
@@ -1508,7 +1524,7 @@ export const AdminQuotesPage = () => {
           </div>
 
           {/* Location & Client */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block font-semibold text-slate-700">
@@ -1579,13 +1595,28 @@ export const AdminQuotesPage = () => {
 
             <div>
               <label className="block font-semibold text-slate-700 mb-1">
-                Client Email
+                Client Email *
               </label>
               <input
                 type="email"
                 name="clientEmail"
+                required
                 placeholder="sophie@example.co.uk"
                 value={formData.clientEmail}
+                onChange={handleFormChange}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Client Phone (optional)
+              </label>
+              <input
+                type="tel"
+                name="clientPhone"
+                placeholder="e.g. 07700 900123"
+                value={formData.clientPhone}
                 onChange={handleFormChange}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/40 focus:bg-white"
               />
@@ -1727,7 +1758,6 @@ export const AdminQuotesPage = () => {
               >
                 <option value="Sent">Sent (Email to client)</option>
                 <option value="Draft">Draft (Internal review)</option>
-                <option value="Accepted">Accepted by client</option>
               </select>
             </div>
           </div>
@@ -1878,8 +1908,13 @@ export const AdminQuotesPage = () => {
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2 font-mono">
               <div className="flex justify-between text-slate-600">
                 <span>Base Survey Fee ({selectedQuoteDetail.surveyType}):</span>
-                <span>£{selectedQuoteDetail.baseFee.toFixed(2)}</span>
+                <span>£{Number(selectedQuoteDetail.baseFee).toFixed(2)}</span>
               </div>
+              {(selectedQuoteDetail.includedExtras || []).map((extra) => (
+                <div key={extra.name} className="text-slate-500 pl-2">
+                  includes {extra.name} (£{Number(extra.amount).toFixed(2)})
+                </div>
+              ))}
               {selectedQuoteDetail.extras.map((extra, idx) => (
                 <div key={idx} className="flex justify-between text-slate-500 pl-2">
                   <span>+ {extra.name}:</span>

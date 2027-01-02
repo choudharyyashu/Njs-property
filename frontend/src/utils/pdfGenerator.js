@@ -565,126 +565,34 @@ export const downloadInvoicePDF = ({
   bankSortCode = '23-05-80',
   bankAccountNumber = '46452283',
 }) => {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const leftX = 18;
-  const rightX = 192;
-  const contentW = rightX - leftX; // 174mm
+  // Layout supplied by NJS, in points. Keep in step with backend/src/services/invoicePdfService.js.
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const LEFT = 44;
+  const RIGHT = 551;
+  const NAVY = [15, 44, 75];
+  const INK = [31, 41, 55];
+  const LABEL = [70, 100, 138];
+  const WHITE = [255, 255, 255];
+
+  const text = (value, x, y, { size = 11, bold = false, color = INK, align = 'left' } = {}) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    doc.setFontSize(size);
+    doc.setTextColor(...color);
+    doc.text(String(value), x, y, { align });
+  };
+  const wrap = (value, size, bold, width) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    doc.setFontSize(size);
+    return doc.splitTextToSize(String(value), width);
+  };
+  const rule = (y) => {
+    doc.setDrawColor(221, 225, 229);
+    doc.setLineWidth(0.8);
+    doc.line(LEFT, y, RIGHT, y);
+  };
 
   const effectiveInvoiceDate = formatInvoiceLongDate(invoiceDate || date);
   const displayRef = paymentReference || bacsReference || invoiceNo || jobNo;
-
-  // 1. White Header: Navy NJS Logo (top-left) + INVOICE title (top-right)
-  const logoW = 46;
-  const logoH = logoW * (257 / 440); // ~26.87mm
-  try {
-    if (NJS_NAVY_LOGO_BASE64) {
-      doc.addImage(NJS_NAVY_LOGO_BASE64, 'PNG', leftX, 13, logoW, logoH);
-    }
-  } catch (err) {
-    console.warn('Navy invoice logo render fallback:', err);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.setTextColor(11, 31, 77);
-    doc.text('NJS PROPERTY GROUP', leftX, 24);
-  }
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(22);
-  doc.setTextColor(11, 31, 77);
-  doc.text('INVOICE', rightX, 24, { align: 'right' });
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(71, 85, 105);
-  doc.text('Belmont House, Belmont Road, Uxbridge, UB8 1HE', leftX, 45);
-  doc.text('0333 305 2777  |  info@njspropertygroup.com', leftX, 50);
-
-  doc.setDrawColor(203, 213, 225);
-  doc.setLineWidth(0.35);
-  doc.line(leftX, 56, rightX, 56);
-
-  // 2. BILL TO (left) & INVOICE DETAILS (right)
-  let billY = 66;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text('BILL TO', leftX, billY);
-
-  billY += 5.5;
-  const primaryBillName = (companyName || clientName || 'Valued Client').trim();
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
-  doc.setTextColor(15, 23, 42);
-  const nameLines = doc.splitTextToSize(primaryBillName, 96);
-  doc.text(nameLines, leftX, billY);
-  billY += nameLines.length * 5;
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(71, 85, 105);
-  const resolvedAttn = (attnName || (companyName && clientName ? clientName : '') || '').trim();
-  if (resolvedAttn && resolvedAttn.toLowerCase() !== primaryBillName.toLowerCase()) {
-    doc.text(`Attn: ${resolvedAttn}`, leftX, billY);
-    billY += 4.8;
-  }
-
-  if (billingAddress) {
-    const rawAddrLines = Array.isArray(billingAddress)
-      ? billingAddress
-      : String(billingAddress)
-          .split(/\r?\n|,\s*/)
-          .map((s) => s.trim())
-          .filter(Boolean);
-    rawAddrLines.forEach((line) => {
-      const wrapped = doc.splitTextToSize(line, 96);
-      doc.text(wrapped, leftX, billY);
-      billY += wrapped.length * 4.6;
-    });
-  }
-
-  let detailsY = 66;
-  const detailsX = 128;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text('INVOICE DETAILS', detailsX, detailsY);
-
-  detailsY += 5.5;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text(String(displayRef), detailsX, detailsY);
-
-  detailsY += 5;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(71, 85, 105);
-  doc.text(effectiveInvoiceDate, detailsX, detailsY);
-
-  // 3. PROPERTY
-  let curY = Math.max(billY, detailsY) + 8;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text('PROPERTY', leftX, curY);
-
-  curY += 5.5;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(15, 23, 42);
-  const propLines = doc.splitTextToSize(property || 'Subject Property', contentW);
-  doc.text(propLines, leftX, curY);
-  curY += propLines.length * 5 + 6;
-
-  // 4. DESCRIPTION / AMOUNT Table
-  doc.setFillColor(11, 31, 77);
-  doc.rect(leftX, curY, contentW, 9.5, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(255, 255, 255);
-  doc.text('DESCRIPTION', leftX + 4, curY + 6.2);
-  doc.text('AMOUNT', rightX - 4, curY + 6.2, { align: 'right' });
-  curY += 9.5;
 
   const hasExtras = Array.isArray(extras) && extras.length > 0;
   const hasDiscount = Number(discount) > 0;
@@ -733,83 +641,112 @@ export const downloadInvoicePDF = ({
     });
   }
 
+  // 1. Header
+  doc.setFillColor(...NAVY);
+  doc.rect(0, 0, 596, 12, 'F');
+  try {
+    doc.addImage(NJS_NAVY_LOGO_BASE64, 'PNG', 41, 49, 138, 138 * (257 / 440));
+  } catch (err) {
+    console.warn('Navy invoice logo render fallback:', err);
+    text('NJS PROPERTY GROUP', LEFT, 100, { size: 16, bold: true, color: NAVY });
+  }
+  text('INVOICE', RIGHT, 69, { size: 27, bold: true, color: NAVY, align: 'right' });
+  text('Belmont House, Belmont Road, Uxbridge, UB8 1HE', LEFT, 159.5, { size: 10 });
+  text('0333 305 2777  |  info@njspropertygroup.com', LEFT, 174, { size: 10 });
+  rule(193.6);
+
+  // 2. BILL TO (left) & INVOICE DETAILS (right)
+  text('BILL TO', LEFT, 221.7, { size: 10, bold: true, color: LABEL });
+  const primaryBillName = (companyName || clientName || 'Valued Client').trim();
+  let y = 243.9;
+  wrap(primaryBillName, 13, true, 300).forEach((line) => {
+    text(line, LEFT, y, { size: 13, bold: true });
+    y += 16;
+  });
+  y += 3.6;
+
+  const billLines = [];
+  const resolvedAttn = (attnName || (companyName && clientName ? clientName : '') || '').trim();
+  if (resolvedAttn && resolvedAttn.toLowerCase() !== primaryBillName.toLowerCase()) {
+    billLines.push(`Attn: ${resolvedAttn}`);
+  }
+  if (billingAddress) {
+    billLines.push(...(Array.isArray(billingAddress)
+      ? billingAddress
+      : String(billingAddress).split(/\r?\n|,\s*/).map((s) => s.trim()).filter(Boolean)));
+  }
+  billLines.flatMap((line) => wrap(line, 11, false, 300)).forEach((line) => {
+    text(line, LEFT, y);
+    y += 17;
+  });
+
+  text('INVOICE DETAILS', 360, 221.7, { size: 10, bold: true, color: LABEL });
+  text(displayRef, 360, 243.9, { bold: true });
+  text(effectiveInvoiceDate, 360, 263.5);
+
+  // 3. PROPERTY
+  y = Math.max(y, 280.5) + 26.5;
+  text('PROPERTY', LEFT, y, { size: 10, bold: true, color: LABEL });
+  y += 19;
+  wrap(property || 'Subject Property', 13, true, RIGHT - LEFT).forEach((line) => {
+    text(line, LEFT, y, { size: 13, bold: true });
+    y += 16;
+  });
+  y += 13;
+
+  // 4. DESCRIPTION / AMOUNT
+  doc.setFillColor(...NAVY);
+  doc.rect(LEFT, y, RIGHT - LEFT, 30, 'F');
+  text('DESCRIPTION', 54.6, y + 18.7, { size: 10, bold: true, color: WHITE });
+  text('AMOUNT', 539, y + 18.7, { size: 10, bold: true, color: WHITE, align: 'right' });
+  y += 30;
   items.forEach((item) => {
-    const rowTop = curY;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10.5);
-    doc.setTextColor(15, 23, 42);
-    const titleLines = doc.splitTextToSize(String(item.title), 124);
-    doc.text(titleLines, leftX + 4, rowTop + 7.5);
-
-    doc.text(formatInvoiceCurrency(item.amount), rightX - 4, rowTop + 7.5, { align: 'right' });
-
-    const subY = rowTop + 7.5 + titleLines.length * 4.8;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(String(item.subtitle), leftX + 4, subY);
-
-    const rowBottom = subY + 5.5;
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.35);
-    doc.line(leftX, rowBottom, rightX, rowBottom);
-    curY = rowBottom;
+    y += 26.4;
+    text(formatInvoiceCurrency(item.amount), 539, y, { size: 12, bold: true, align: 'right' });
+    wrap(item.title, 13, true, 380).forEach((line) => {
+      text(line, 54.6, y, { size: 13, bold: true });
+      y += 16;
+    });
+    y += 3.6;
+    text(item.subtitle, 54.6, y, { size: 10 });
+    y += 20.5;
+    rule(y);
   });
 
   // 5. Subtotal / VAT / TOTAL DUE
-  curY += 9;
-  const totalsLabelX = 119;
+  y += 24.6;
+  text('Subtotal', 334, y);
+  text(formatInvoiceCurrency(subtotal), 539, y, { align: 'right' });
+  y += 21.3;
+  text(`VAT (${effectiveVatPct}%)`, 334, y);
+  text(formatInvoiceCurrency(vatTotal), 539, y, { align: 'right' });
+  y += 16.2;
+  doc.setFillColor(233, 237, 247);
+  doc.rect(320, y, RIGHT - 320, 39, 'F');
+  text('TOTAL DUE', 334, y + 24.7, { bold: true, color: NAVY });
+  text(formatInvoiceCurrency(total), 539, y + 25.5, { size: 15, bold: true, color: NAVY, align: 'right' });
+  y += 39;
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(71, 85, 105);
-  doc.text('Subtotal', totalsLabelX, curY);
-  doc.setTextColor(15, 23, 42);
-  doc.text(formatInvoiceCurrency(subtotal), rightX - 4, curY, { align: 'right' });
-
-  curY += 6.5;
-  doc.setTextColor(71, 85, 105);
-  doc.text(`VAT (${effectiveVatPct}%)`, totalsLabelX, curY);
-  doc.setTextColor(15, 23, 42);
-  doc.text(formatInvoiceCurrency(vatTotal), rightX - 4, curY, { align: 'right' });
-
-  curY += 5.5;
-  doc.setFillColor(241, 245, 249);
-  doc.rect(114, curY, rightX - 114, 11, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(11, 31, 77);
-  doc.text('TOTAL DUE', totalsLabelX, curY + 7);
-  doc.setFontSize(12);
-  doc.text(formatInvoiceCurrency(total), rightX - 4, curY + 7.2, { align: 'right' });
-
-  // 6. PAYMENT BY BANK TRANSFER
-  curY += 24;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text('PAYMENT BY BANK TRANSFER', leftX, curY);
-
-  curY += 6;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(51, 65, 85);
-  doc.text(`Account name: ${bankAccountName || 'NJS PROPERTY GROUP LTD'}`, leftX, curY);
-  curY += 5.5;
-  doc.text(`Sort code: ${bankSortCode || '23-05-80'}`, leftX, curY);
-  curY += 5.5;
-  doc.text(`Account number: ${bankAccountNumber || '46452283'}`, leftX, curY);
-  curY += 7.5;
-  doc.text(`Please quote ${displayRef} as your payment reference.`, leftX, curY);
+  // 6. PAYMENT BY BANK TRANSFER (new page only when extras or a long address leave no room)
+  if (y + 170 > 830) {
+    doc.addPage();
+    y = 30;
+  }
+  y += 32.5;
+  text('PAYMENT BY BANK TRANSFER', LEFT, y, { size: 10, bold: true, color: LABEL });
+  y += 21.3;
+  text(`Account name: ${bankAccountName || 'NJS PROPERTY GROUP LTD'}`, LEFT, y);
+  y += 17;
+  text(`Sort code: ${bankSortCode || '23-05-80'}`, LEFT, y);
+  y += 17;
+  text(`Account number: ${bankAccountNumber || '46452283'}`, LEFT, y);
+  y += 22;
+  text(`Please quote ${displayRef} as your payment reference.`, LEFT, y, { size: 10 });
 
   // 7. Footer
-  doc.setDrawColor(203, 213, 225);
-  doc.setLineWidth(0.35);
-  doc.line(leftX, 276, rightX, 276);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(71, 85, 105);
-  doc.text('NJS Property Group Ltd', leftX, 282);
+  y += 43.6;
+  rule(y);
+  text('NJS Property Group Ltd', LEFT, y + 20.5, { size: 10, bold: true, color: LABEL });
 
   doc.save(`NJS_Invoice_${String(displayRef).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
   return true;

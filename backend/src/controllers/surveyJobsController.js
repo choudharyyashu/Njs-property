@@ -295,7 +295,8 @@ export const createSurveyJob = async (req, res, next) => {
           clientName: clientName.trim(),
           clientPhone: clientPhone || existingJob.clientPhone,
           serviceType: serviceType || existingJob.serviceType,
-          stage: targetStage !== 'QUOTE' ? targetStage : existingJob.stage,
+          // A customer re-submitting an instruction must never move the existing job's stage
+          stage: req.user?.role === 'CUSTOMER' ? existingJob.stage : targetStage,
           postcode: postcode.toUpperCase().trim(),
           specialInstructions: specialInstructions || existingJob.specialInstructions,
           keyCollectionDetails: keyCollectionDetails || existingJob.keyCollectionDetails,
@@ -346,10 +347,24 @@ export const createSurveyJob = async (req, res, next) => {
   }
 };
 
+// Surveyors may only move their own jobs through inspection and drafting, up to admin QA review
+const SURVEYOR_ALLOWED_STAGES = ['INSPECTED', 'DRAFTING', 'QA_REVIEW'];
+
+const assertSurveyorAssignedToJob = (job, user) => {
+  if (user?.role === 'SURVEYOR' && (!user.id || job.surveyorId !== user.id)) {
+    throw ApiError.forbidden('You can only update jobs assigned to you');
+  }
+};
+
 export const updateJobStage = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { newStage, reason } = req.body;
+    const isSurveyor = req.user?.role === 'SURVEYOR';
+
+    if (!isSurveyor && req.user?.role !== 'ADMIN') {
+      throw ApiError.forbidden('Only NJS Admin or the assigned surveyor can change a job stage');
+    }
 
     const targetStage = normalizeJobStage(newStage);
 
@@ -383,6 +398,14 @@ export const updateJobStage = async (req, res, next) => {
       throw ApiError.notFound(`Job not found with identifier: ${id}`);
     }
 
+    assertSurveyorAssignedToJob(job, req.user);
+    if (isSurveyor && !SURVEYOR_ALLOWED_STAGES.includes(targetStage)) {
+      throw ApiError.forbidden('Surveyors can only move a job to Inspected, Drafting or QA Review');
+    }
+
+    // A surveyor's QA submission is internal: the client hears nothing until Admin releases the report
+    const isInternalQaSubmission = isSurveyor && targetStage === 'QA_REVIEW';
+
     // Workflow Transition Matrix Enforcement
     if (!isValidTransition(job.stage, targetStage)) {
       const allowed = ALLOWED_TRANSITIONS[job.stage] || [];
@@ -407,22 +430,16 @@ export const updateJobStage = async (req, res, next) => {
     }
 
     if (targetStage === 'COMPLETE') {
-      const hasReportUrl = Boolean(job.reportPdfUrl && String(job.reportPdfUrl).trim());
-      const [reportDoc, releasedVersion] = hasReportUrl
-        ? [null, null]
-        : await Promise.all([
-            prisma.document.findFirst({
-              where: { jobId: job.id, type: { in: ['REPORT_FINAL', 'REPORT_DRAFT'] } },
-              select: { id: true },
-            }),
-            prisma.reportVersion.findFirst({
-              where: { jobId: job.id, status: { in: ['APPROVED', 'RELEASED'] } },
-              select: { id: true },
-            }),
-          ]);
-      if (!hasReportUrl && !reportDoc && !releasedVersion) {
+      // "Report Delivered" must mean the client can download it: approved, final and visible to them
+      const releasedDoc = job.qaApprovedAt
+        ? await prisma.document.findFirst({
+            where: { jobId: job.id, type: 'REPORT_FINAL', visibleToCustomer: true },
+            select: { id: true },
+          })
+        : null;
+      if (!releasedDoc) {
         throw ApiError.badRequest(
-          'Cannot move job to Stage 6 (Complete) before a report PDF has been uploaded and issued to the client.'
+          'Cannot move job to Stage 6 (Complete) before the report PDF has been approved and released to the client. Please use "Approve & Release" or "Upload & Send Report".'
         );
       }
     }
@@ -446,7 +463,7 @@ export const updateJobStage = async (req, res, next) => {
     }
 
     // In-app Notifications for intermediate inspection & drafting stages
-    if (['INSPECTED', 'DRAFTING', 'QA_REVIEW'].includes(targetStage)) {
+    if (!isInternalQaSubmission && ['INSPECTED', 'DRAFTING', 'QA_REVIEW'].includes(targetStage)) {
       try {
         let targetCustomerId = job.clientId || null;
         if (job.clientEmail && job.clientEmail.includes('@')) {
@@ -579,7 +596,7 @@ export const updateJobStage = async (req, res, next) => {
       QA_REVIEW: 'REPORT_BEING_PREPARED',
     };
     const mappedEventKey = stageEventMap[targetStage];
-    if (mappedEventKey && targetStage !== job.stage) {
+    if (mappedEventKey && targetStage !== job.stage && !isInternalQaSubmission) {
       try {
         const clientEmail = job.clientEmail || updated.clientEmail;
         if (clientEmail && clientEmail.includes('@')) {
@@ -1174,6 +1191,8 @@ export const confirmInspectionWentAhead = async (req, res, next) => {
       },
     });
     if (!job) throw ApiError.notFound('Survey job not found');
+
+    assertSurveyorAssignedToJob(job, req.user);
 
     if (job.cancelled) {
       throw ApiError.badRequest('Cannot confirm inspection went ahead for a cancelled job.');

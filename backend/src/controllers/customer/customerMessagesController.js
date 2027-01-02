@@ -121,6 +121,9 @@ const buildAdminContactSearchOr = (term) => {
   return conditions;
 };
 
+const SURVEYOR_CLIENT_CHAT_BLOCKED =
+  'Surveyors cannot message clients directly. Please contact the NJS Operations Desk.';
+
 export const getMessageContacts = async (req, res, next) => {
   try {
     const currentUserId = req.user?.id;
@@ -290,64 +293,12 @@ export const getMessageContacts = async (req, res, next) => {
         },
       ];
 
-      // Assigned Client Direct Channels (conv-sc-{jobId}) — strictly isolated from Admin-Client chat
-      const assignedClientJobs = await prisma.job.findMany({
-        where: {
-          cancelled: false,
-          OR: [
-            { surveyorId: currentUserId },
-            ...(currentUserEmail ? [{ surveyor: { email: currentUserEmail.toLowerCase().trim() } }] : []),
-          ],
-        },
-        select: {
-          id: true,
-          reference: true,
-          propertyAddress: true,
-          clientId: true,
-          clientName: true,
-          clientEmail: true,
-        },
-        orderBy: { updatedAt: 'desc' },
-      });
-
-      let totalScUnread = 0;
-      for (const j of assignedClientJobs) {
-        const scConvId = `conv-sc-${j.id}`;
-        const [latestScMsg, scUnread] = await Promise.all([
-          prisma.message.findFirst({ where: { conversationId: scConvId }, orderBy: { createdAt: 'desc' } }),
-          prisma.message.count({
-            where: { conversationId: scConvId, senderId: { not: currentUserId }, readByCustomer: false },
-          }),
-        ]);
-        totalScUnread += scUnread;
-        const scTime = latestScMsg ? latestScMsg.createdAt : new Date();
-        surveyorContacts.push({
-          id: scConvId,
-          userId: j.clientId || null,
-          jobId: j.id,
-          name: `${j.clientName || 'Client'} (Client)`,
-          email: j.clientEmail || '',
-          role: 'CUSTOMER',
-          roleTitle: `Direct Client • ${j.reference}`,
-          avatar: String(j.clientName || 'CL').slice(0, 2).toUpperCase(),
-          lastMessage: latestScMsg ? latestScMsg.content : `Direct client chat for ${j.propertyAddress || j.reference}`,
-          time: new Date(scTime).toDateString() === new Date().toDateString()
-            ? new Date(scTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-            : 'Today',
-          lastMessageTime: scTime,
-          online: true,
-          unread: scUnread > 0,
-          unreadCount: scUnread,
-        });
-      }
-
-      const combinedUnread = unreadCount + totalScUnread;
       return ApiResponse.success(res, {
         contacts: surveyorContacts,
         total: surveyorContacts.length,
         totalAll: surveyorContacts.length,
-        totalNeedsReply: combinedUnread > 0 ? 1 : 0,
-        unreadMsgCount: combinedUnread,
+        totalNeedsReply: unreadCount > 0 ? 1 : 0,
+        unreadMsgCount: unreadCount,
         page: 1,
         limit: surveyorContacts.length,
         hasMore: false,
@@ -637,24 +588,18 @@ export const getCustomerMessages = async (req, res, next) => {
     if (userRole === 'CUSTOMER' || userRole === 'SURVEYOR') {
       const scMatch = String(targetConvId || '').match(/^conv-sc-(\d+)$/);
       if (scMatch) {
+        if (userRole === 'SURVEYOR') {
+          throw ApiError.forbidden(SURVEYOR_CLIENT_CHAT_BLOCKED);
+        }
         const targetJobId = parseInt(scMatch[1], 10);
         const userEmailLower = String(req.user.email || '').toLowerCase().trim();
         const scJob = await prisma.job.findFirst({
           where: {
             id: targetJobId,
-            ...(userRole === 'CUSTOMER'
-              ? {
-                  OR: [
-                    { clientId: userId },
-                    ...(userEmailLower ? [{ clientEmail: userEmailLower }] : []),
-                  ],
-                }
-              : {
-                  OR: [
-                    { surveyorId: userId },
-                    ...(userEmailLower ? [{ surveyor: { email: userEmailLower } }] : []),
-                  ],
-                }),
+            OR: [
+              { clientId: userId },
+              ...(userEmailLower ? [{ clientEmail: userEmailLower }] : []),
+            ],
           },
           select: { id: true },
         });
@@ -766,24 +711,18 @@ export const sendCustomerMessage = async (req, res, next) => {
     if (userRole === 'CUSTOMER' || userRole === 'SURVEYOR') {
       const scMatch = String(reqConvId || '').match(/^conv-sc-(\d+)$/);
       if (scMatch) {
+        if (userRole === 'SURVEYOR') {
+          throw ApiError.forbidden(SURVEYOR_CLIENT_CHAT_BLOCKED);
+        }
         const targetJobId = parseInt(scMatch[1], 10);
         const userEmailLower = String(req.user.email || '').toLowerCase().trim();
         scTargetJob = await prisma.job.findFirst({
           where: {
             id: targetJobId,
-            ...(userRole === 'CUSTOMER'
-              ? {
-                  OR: [
-                    { clientId: userId },
-                    ...(userEmailLower ? [{ clientEmail: userEmailLower }] : []),
-                  ],
-                }
-              : {
-                  OR: [
-                    { surveyorId: userId },
-                    ...(userEmailLower ? [{ surveyor: { email: userEmailLower } }] : []),
-                  ],
-                }),
+            OR: [
+              { clientId: userId },
+              ...(userEmailLower ? [{ clientEmail: userEmailLower }] : []),
+            ],
           },
           select: {
             id: true,
@@ -831,49 +770,8 @@ export const sendCustomerMessage = async (req, res, next) => {
     // ========================================================
     // POINT 9 NOTIFICATIONS DISPATCH ENGINE
     // ========================================================
-    if (scTargetJob && userRole === 'CUSTOMER' && scTargetJob.surveyorId) {
-      prisma.notification
-        .create({
-          data: {
-            userId: scTargetJob.surveyorId,
-            role: 'SURVEYOR',
-            title: `💬 Direct Message from ${req.user.name || 'Client'}`,
-            desc:
-              content.trim().length > 140
-                ? `${content.trim().slice(0, 140)}...`
-                : content.trim(),
-            type: 'message',
-            link: `/surveyor/messages?conversationId=${encodeURIComponent(conversationId)}`,
-          },
-        })
-        .catch((err) => console.error('[Notification Surveyor Direct] error:', err.message));
-    } else if (scTargetJob && userRole === 'SURVEYOR') {
-      let targetClientId = scTargetJob.clientId || null;
-      if (!targetClientId && scTargetJob.clientEmail) {
-        const foundClient = await prisma.user.findFirst({
-          where: { email: scTargetJob.clientEmail.toLowerCase().trim() },
-          select: { id: true },
-        }).catch(() => null);
-        if (foundClient) targetClientId = foundClient.id;
-      }
-      if (targetClientId) {
-        prisma.notification
-          .create({
-            data: {
-              userId: targetClientId,
-              role: 'CUSTOMER',
-              title: `💬 Message from Surveyor ${req.user.name || ''}`.trim(),
-              desc:
-                content.trim().length > 140
-                  ? `${content.trim().slice(0, 140)}...`
-                  : content.trim(),
-              type: 'message',
-              link: `/customer/messages?conversationId=${encodeURIComponent(conversationId)}`,
-            },
-          })
-          .catch((err) => console.error('[Notification Customer Direct] error:', err.message));
-      }
-    } else if (userRole === 'CUSTOMER') {
+    // Customer messages in a surveyor thread (conv-sc-*) also go to Admin, who is the only one able to reply there
+    if (userRole === 'CUSTOMER') {
       // Central 5-event admin notification (1 email to operations_email + 1 in-app notification)
       notifyAdmins('CUSTOMER_MESSAGE', {
         customerName: req.user.name || 'Client',
@@ -975,6 +873,83 @@ export const sendCustomerMessage = async (req, res, next) => {
       res,
       { message },
       'Message dispatched successfully'
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const toggleAdminThreadReadStatus = async (req, res, next) => {
+  try {
+    const { conversationId } = req.params;
+    const unread = Boolean(req.body?.unread);
+    if (!conversationId) throw ApiError.badRequest('conversationId is required');
+
+    const convVariants = [
+      conversationId,
+      conversationId.replace('conv-user-', 'conv-usr_'),
+    ];
+
+    if (unread) {
+      const latestIncoming = await prisma.message.findFirst({
+        where: {
+          conversationId: { in: convVariants },
+          senderRole: { not: 'ADMIN' },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (latestIncoming) {
+        await prisma.message.update({
+          where: { id: latestIncoming.id },
+          data: { readByAdmin: false },
+        });
+      } else {
+        const latestAny = await prisma.message.findFirst({
+          where: { conversationId: { in: convVariants } },
+          orderBy: { createdAt: 'desc' },
+        });
+        if (latestAny) {
+          await prisma.message.update({
+            where: { id: latestAny.id },
+            data: { readByAdmin: false },
+          });
+        }
+      }
+    } else {
+      await prisma.message.updateMany({
+        where: { conversationId: { in: convVariants }, readByAdmin: false },
+        data: { readByAdmin: true },
+      });
+    }
+
+    return ApiResponse.success(
+      res,
+      { conversationId, unread },
+      unread ? 'Marked as unopened' : 'Marked as opened'
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteAdminThread = async (req, res, next) => {
+  try {
+    const { conversationId } = req.params;
+    if (!conversationId) throw ApiError.badRequest('conversationId is required');
+
+    const convVariants = [
+      conversationId,
+      conversationId.replace('conv-user-', 'conv-usr_'),
+    ];
+
+    const result = await prisma.message.deleteMany({
+      where: { conversationId: { in: convVariants } },
+    });
+
+    return ApiResponse.success(
+      res,
+      { conversationId, deletedCount: result.count },
+      'Support chat deleted'
     );
   } catch (error) {
     next(error);

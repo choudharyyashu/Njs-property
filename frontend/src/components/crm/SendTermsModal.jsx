@@ -294,7 +294,7 @@ export const SendTermsModal = ({
           {
             id: Date.now(),
             time: `${new Date().toLocaleDateString('en-GB')}, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
-            text: `ðŸ“„ Digital Terms of Engagement (${selectedTemplate.name}) dispatched to ${signerEmail}. Mandate Ref: ${agreement.refNo}.`,
+            text: `📄 Digital Terms of Engagement (${selectedTemplate.name}) dispatched to ${signerEmail}. Mandate Ref: ${agreement.refNo}.`,
           },
           ...(currentJob.activityLog || []),
         ],

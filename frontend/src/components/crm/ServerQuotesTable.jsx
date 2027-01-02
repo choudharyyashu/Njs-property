@@ -461,7 +461,7 @@ export const ServerQuotesTable = ({ onAddQuote, onSoftDeleteQuote, onEditAndRese
                     <td className="py-3 px-3">
                       <div className="flex flex-col gap-1 items-start">
                         <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border ${chip.badgeClass}`}>
-                          {chip.label}
+                          {q.status === 'DRAFT' && !q.jobId ? 'Draft' : chip.label}
                         </span>
                         <div className="flex flex-wrap gap-1">
                           {q.quoteViewedAt && (
@@ -572,7 +572,7 @@ export const ServerQuotesTable = ({ onAddQuote, onSoftDeleteQuote, onEditAndRese
                               }}
                               className="w-full px-3 py-2 text-xs font-semibold text-[#0B1F4D] hover:bg-blue-50 flex items-center gap-2 cursor-pointer"
                             >
-                              <Pencil className="w-3.5 h-3.5" /> Edit &amp; Resend Quote
+                              <Pencil className="w-3.5 h-3.5" /> {q.status === 'DRAFT' ? 'Review & Send Draft' : 'Edit & Resend Quote'}
                             </button>
                           )}
                           {onSoftDeleteQuote && (
