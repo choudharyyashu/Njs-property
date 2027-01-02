@@ -1559,7 +1559,7 @@ export const JobFilePage = () => {
 
                 <div className="p-4 rounded-xl border border-slate-200 space-y-3 overflow-hidden">
                   <h4 className="-mx-4 -mt-4 mb-3 px-4 py-2.5 bg-[#DCE6F7] border-b border-blue-200/80 border-l-4 border-l-[#0B1F4D] text-[15px] font-black tracking-wide text-[#0B1F4D] flex items-center gap-1.5">
-                    <Building2 className="w-4 h-4" /> Agency & Parking
+                    <Building2 className="w-4 h-4" /> Agency & Other
                   </h4>
                   <InlineEditField
                     label="Name"

@@ -21,6 +21,7 @@ import { useToast } from '../../components/ToastContext';
 import { useAuth } from '../../auth/AuthContext';
 import { useJobs, isJobForSurveyor } from '../../data/jobs';
 import { surveyorJobsApi, surveyorUploadReportsApi } from '../../api/surveyorApi';
+import { api } from '../../api/apiClient';
 import { dispatchPostInspectionUpdate } from '../../services/autoQuoteService';
 import { emitNotification } from '../../utils/notificationService';
 import { SurveyorCalendarSyncModal } from '../../components/surveyor/SurveyorCalendarSyncModal';
@@ -76,10 +77,11 @@ export const SurveyorDashboardPage = () => {
           quotedFee: j.quotedFee ?? null,
           jobNotes: Array.isArray(j.jobNotes) ? j.jobNotes : [],
           specialInstructions: j.specialInstructions || null,
+          accessInstructions: j.accessInstructions || null,
           clientAccessNote: j.clientAccessNote || null,
           surveyor: j.surveyor?.name || user?.name || null,
           siteEvidence: Array.isArray(j.siteEvidence) ? j.siteEvidence : [],
-          countdown: '48h SLA Target',
+          countdown: '',
           propertyDetails: {
             accessDetails: j.accessInstructions || j.keyCollectionDetails || 'No access details recorded',
             estateAgentCompanyName: j.estateAgentCompanyName || null,
@@ -173,21 +175,33 @@ export const SurveyorDashboardPage = () => {
 
   // QA Submission State
   const [isQASubmitted, setIsQASubmitted] = useState(isJobQASubmitted);
+  const [manualArrivalTime, setManualArrivalTime] = useState(() =>
+    new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
+  );
 
   // Handlers for On-Site Actions
   const handleLogArrival = () => {
     if (!primaryJob) return;
-    const timeStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const now = new Date();
+    const chosenTime = manualArrivalTime && /^\d{2}:\d{2}$/.test(manualArrivalTime)
+      ? manualArrivalTime
+      : now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const [hh, mm] = chosenTime.split(':').map(Number);
+    const arrivalDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh || 0, mm || 0, 0);
     setJobStage('arrived');
-    setArrivalTimestamp(`Today at ${timeStr}`);
+    setArrivalTimestamp(`Today at ${chosenTime}`);
 
     const surveyorName = user?.name || primaryJob?.surveyor || 'test surveyor';
     const jobRef = primaryJob?.jobNo || primaryJob?.id || 'JOB';
     const propertyAddr = primaryJob?.property || 'Subject Property';
 
-    // Persist QA submission via backend (single canonical DB notification + Admin email)
     const targetBackendId = primaryJob?.dbId || primaryJob?.id;
     if (targetBackendId) {
+      api
+        .post(`/surveyor/field/jobs/${targetBackendId}/arrive`, {
+          arrivedAt: arrivalDate.toISOString(),
+        })
+        .catch(() => {});
       surveyorUploadReportsApi
         .submitDraft(targetBackendId, {
           reportPdfUrl: primaryJob.reportPdfUrl,
@@ -203,8 +217,8 @@ export const SurveyorDashboardPage = () => {
 
     addToast({
       type: 'success',
-      title: 'GPS Site Arrival Recorded',
-      message: `Checked in at ${primaryJob.property} at ${timeStr}. Customer & Admin notifications dispatched.`,
+      title: 'Site Arrival Recorded',
+      message: `Checked in at ${primaryJob.property} at ${chosenTime}. Customer & Admin notifications dispatched.`,
     });
   };
 
@@ -264,7 +278,7 @@ export const SurveyorDashboardPage = () => {
       role: 'SURVEYOR',
       userId: user?.id || user?.surveyorId,
       title: `Site Inspection Concluded — ${propertyAddr}`,
-      desc: `Physical inspection concluded for ${propertyAddr}. 48h report drafting SLA activated.`,
+      desc: `Physical inspection concluded for ${propertyAddr}. 4-5 working days report turnaround.`,
       type: 'booking',
       link: '/surveyor/field-dashboard',
     }).catch((err) => {
@@ -482,41 +496,6 @@ export const SurveyorDashboardPage = () => {
       />
 
       {/* 1. URGENT 48-HOUR SLA COUNTDOWN BANNER (Client Point 14) */}
-      <div className="bg-gradient-to-r from-[#0B1F4D] via-[#162E6E] to-[#2563EB] text-white p-4 sm:p-5 rounded-2xl shadow-sm border border-blue-400/20 relative overflow-hidden">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 backdrop-blur-md text-[11px] font-semibold text-blue-200 border border-white/15">
-              <Clock className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-              <span>Report Delivery SLA Tracker</span>
-            </div>
-            <h2 className="text-base sm:text-lg font-bold">
-              {primaryJob.property} — {primaryJob.surveyType}
-            </h2>
-            <p className="text-xs text-blue-100/90">
-              Target turnaround: 48 hours post-inspection • Instructing Client: {primaryJob.customer}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/20 self-start md:self-auto shrink-0">
-            <div className="text-center">
-              <span className="text-base sm:text-lg font-bold font-mono text-amber-300 tracking-tight">
-                {timeRemaining.hours}h {timeRemaining.minutes}m
-              </span>
-              <span className="block text-[9px] uppercase font-semibold text-blue-200 tracking-wider mt-0.5">
-                Deadline Remaining
-              </span>
-            </div>
-            <div className="h-6 w-px bg-white/20" />
-            <button
-              onClick={() => navigate('/surveyor/upload-reports')}
-              className="px-3.5 py-1.5 bg-white text-[#0B1F4D] rounded-lg text-xs font-bold hover:bg-blue-50 transition-colors shadow-xs cursor-pointer"
-            >
-              Upload Draft
-            </button>
-          </div>
-        </div>
-      </div>
-
       {/* 2. ACTIVE SITE JOB CARD WITH ON-SITE BUTTONS (High Priority) */}
       <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-6">
         {/* Job Header */}
@@ -686,15 +665,27 @@ export const SurveyorDashboardPage = () => {
               <AlertCircle className="w-3.5 h-3.5 text-blue-600" />
               <span>Notes for Surveyor</span>
             </span>
-            {primaryJob.specialInstructions && (
-              <p className="text-blue-950 text-[11px] leading-relaxed font-medium">
-                {primaryJob.specialInstructions}
-              </p>
-            )}
-            {primaryJob.clientAccessNote && (
-              <p className="text-blue-900 text-[11px] leading-relaxed">
-                {primaryJob.clientAccessNote}
-              </p>
+            {(primaryJob.specialInstructions || primaryJob.clientAccessNote || primaryJob.accessInstructions) && (
+              <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl space-y-1">
+                <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 block">
+                  Client Concerns &amp; Additional Notes
+                </span>
+                {primaryJob.specialInstructions && (
+                  <p className="text-[#0B1F4D] text-xs sm:text-sm leading-relaxed font-bold">
+                    {primaryJob.specialInstructions}
+                  </p>
+                )}
+                {primaryJob.clientAccessNote && (
+                  <p className="text-[#0B1F4D] text-xs sm:text-sm leading-relaxed font-semibold">
+                    {primaryJob.clientAccessNote}
+                  </p>
+                )}
+                {primaryJob.accessInstructions && (
+                  <p className="text-slate-800 text-xs leading-relaxed font-semibold">
+                    {primaryJob.accessInstructions}
+                  </p>
+                )}
+              </div>
             )}
             {Array.isArray(primaryJob.jobNotes) && primaryJob.jobNotes.length > 0 ? (
               <div className="space-y-1 pt-1">
@@ -723,21 +714,30 @@ export const SurveyorDashboardPage = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Button 1: Log Arrival */}
-            <button
-              onClick={handleLogArrival}
-              className={`min-h-[48px] px-4 py-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs ${jobStage === 'arrived' || jobStage === 'completed' || jobStage === 'qa_submitted'
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
-                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                }`}
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>
-                {jobStage === 'arrived' || jobStage === 'completed' || jobStage === 'qa_submitted'
-                  ? `Arrived (${arrivalTimestamp})`
-                  : 'Log Arrival on Site'}
-              </span>
-            </button>
+            {/* Button 1: Log Arrival with manual time */}
+            <div className="flex items-stretch gap-2">
+              <input
+                type="time"
+                value={manualArrivalTime}
+                onChange={(e) => setManualArrivalTime(e.target.value)}
+                aria-label="Arrival time"
+                className="min-h-[48px] px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#0B1F4D] shrink-0"
+              />
+              <button
+                onClick={handleLogArrival}
+                className={`flex-1 min-h-[48px] px-4 py-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs ${jobStage === 'arrived' || jobStage === 'completed' || jobStage === 'qa_submitted'
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  }`}
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>
+                  {jobStage === 'arrived' || jobStage === 'completed' || jobStage === 'qa_submitted'
+                    ? `Arrived (${arrivalTimestamp})`
+                    : 'Log Arrival on Site'}
+                </span>
+              </button>
+            </div>
 
             {/* Button 2: Inspection Complete */}
             {jobStage === 'completed' || jobStage === 'qa_submitted' ? (

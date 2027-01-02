@@ -1184,30 +1184,33 @@ export const CustomerDashboardPage = () => {
 
           {/* 3. Trustpilot Review Banner: Only when inspection/report is actually completed! */}
           {(customerJob?.reviewSubmitted || customerJob?.status === 'Completed' || (customerJob?.timelineStep && customerJob.timelineStep >= 7)) && (
-            <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-50/80 to-teal-50/40 border border-emerald-300 shadow-xs flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-50/80 to-teal-50/40 border border-emerald-300 shadow-xs flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div className="w-9 h-9 rounded-xl bg-[#00B67A] text-white flex items-center justify-center shrink-0">
                   <Star className="w-4 h-4 fill-white" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-900 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
-                      Verified Trustpilot Review â˜…â˜…â˜…â˜…â˜…
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-900 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200 inline-flex items-center gap-1">
+                      <span>Verified Trustpilot Review</span>
+                      <span className="text-amber-500 tracking-normal">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
                     </span>
                   </div>
-                  <h4 className="text-xs font-bold text-[#0B1F4D] mt-0.5 truncate">
+                  <h4 className="text-xs font-bold text-[#0B1F4D] mt-1 leading-snug">
                     {customerJob?.reviewSubmitted ? 'Thank you for your Trustpilot review!' : 'Rate your RICS Survey inspection experience'}
                   </h4>
                 </div>
               </div>
 
-              <button
-                onClick={() => navigate('/customer/leave-review')}
-                className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1 shrink-0 cursor-pointer"
+              <a
+                href="https://uk.trustpilot.com/review/njspropertygroup.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-xl bg-[#00B67A] hover:bg-[#009E6B] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
-                <span>{customerJob?.reviewSubmitted ? 'View Review' : 'Rate Us'}</span>
-                <ExternalLink className="w-3 h-3" />
-              </button>
+                <span>{customerJob?.reviewSubmitted ? 'View on Trustpilot' : 'Rate Us on Trustpilot'}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             </div>
           )}
         </div>

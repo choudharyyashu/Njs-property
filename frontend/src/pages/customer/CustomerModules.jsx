@@ -46,6 +46,7 @@ import {
   MoreVertical,
   Paperclip,
   X,
+  Trash2,
 } from 'lucide-react';
 import { PageHeader } from '../../components/PageHeader';
 import { useAuth } from '../../auth/AuthContext';
@@ -4768,6 +4769,9 @@ export const CustomerMessagesPage = () => {
   const { addToast } = useToast();
   const { sendMessage } = useMessages();
   const messagesEndRef = useRef(null);
+  const [confirmDeleteThread, setConfirmDeleteThread] = useState(false);
+  const [deletingThread, setDeletingThread] = useState(false);
+  const [togglingRead, setTogglingRead] = useState(false);
 
   const userRole = (user?.role || '').toLowerCase();
   const isCustomer = userRole === 'customer' || userRole === 'client';
@@ -5358,12 +5362,12 @@ export const CustomerMessagesPage = () => {
                       }
                       setMobileView('chat');
                     }}
-                    className={`w-full p-2 rounded-2xl flex items-center justify-between text-left transition-all cursor-pointer ${
+                    className={`w-full p-2.5 rounded-2xl flex items-center justify-between text-left transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-slate-100/90 ring-1 ring-slate-200'
                         : hasUnread
-                        ? 'bg-rose-50/40 hover:bg-rose-50/70 border border-rose-100'
-                        : 'hover:bg-slate-50'
+                        ? 'bg-blue-50/70 hover:bg-blue-50 border border-blue-200/80 border-l-4 border-l-[#2563EB]'
+                        : 'hover:bg-slate-50 border border-transparent'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
@@ -5379,7 +5383,7 @@ export const CustomerMessagesPage = () => {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                          <span className="font-bold text-slate-900 text-xs truncate">
+                          <span className={`text-xs truncate ${hasUnread ? 'font-black text-[#0B1F4D]' : 'font-semibold text-slate-700'}`}>
                             {person.name}
                           </span>
                           <span
@@ -5394,12 +5398,12 @@ export const CustomerMessagesPage = () => {
                             {person.roleTitle || (person.role === 'SURVEYOR' ? 'RICS' : 'Client')}
                           </span>
                           {!isCustomer && !isSurveyor && hasUnread && (
-                            <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 border border-rose-200 shrink-0">
-                              Needs Reply
+                            <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-blue-600 text-white shrink-0">
+                              Unopened
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
+                        <div className={`text-[11px] truncate mt-0.5 ${hasUnread ? 'font-semibold text-slate-800' : 'font-normal text-slate-500'}`}>
                           {person.lastMessage}
                         </div>
                       </div>
@@ -5410,11 +5414,14 @@ export const CustomerMessagesPage = () => {
                         {person.time}
                       </span>
                       {hasUnread ? (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white shadow-xs animate-pulse mt-0.5">
-                          {person.unreadCount || 1} new
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-blue-600 text-white shadow-xs mt-0.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                          {person.unreadCount || 1}
                         </span>
                       ) : (
-                        <CheckCheck className="w-3.5 h-3.5 text-emerald-600 inline-block mt-0.5" />
+                        <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-400 mt-0.5" title="Opened">
+                          <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        </span>
                       )}
                     </div>
                   </button>
@@ -5507,11 +5514,56 @@ export const CustomerMessagesPage = () => {
               </div>
             </div>
 
-            {/* Admin indicator on top right */}
-            {!isCustomer && !isSurveyor && (activeContact?.unreadCount > 0 || activeContact?.unread) && (
-              <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-50 text-rose-700 border border-rose-200 animate-pulse">
-                Needs Reply
-              </span>
+            {/* Admin actions on top right: Mark Opened / Unopened + Delete */}
+            {!isCustomer && !isSurveyor && activeId && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={togglingRead}
+                  onClick={async () => {
+                    const currentlyUnread = Boolean(activeContact?.unreadCount > 0 || activeContact?.unread);
+                    const nextUnread = !currentlyUnread;
+                    setTogglingRead(true);
+                    try {
+                      await api.patch(`/messages/admin/thread/${encodeURIComponent(activeId)}/read-status`, {
+                        unread: nextUnread,
+                      });
+                      setContacts((prev) =>
+                        prev.map((c) =>
+                          c.id === activeId
+                            ? { ...c, unread: nextUnread, unreadCount: nextUnread ? Math.max(1, c.unreadCount || 0) : 0 }
+                            : c
+                        )
+                      );
+                      addToast({
+                        type: 'success',
+                        title: nextUnread ? 'Marked Unopened' : 'Marked Opened',
+                        message: nextUnread ? 'Chat marked as unopened.' : 'Chat marked as opened.',
+                      });
+                    } catch (err) {
+                      addToast({
+                        type: 'error',
+                        title: 'Update Failed',
+                        message: err?.message || 'Could not update read status.',
+                      });
+                    } finally {
+                      setTogglingRead(false);
+                    }
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-[#0B1F4D] cursor-pointer whitespace-nowrap select-none touch-manipulation"
+                >
+                  {activeContact?.unreadCount > 0 || activeContact?.unread ? 'Mark Opened' : 'Mark Unopened'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteThread(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-700 cursor-pointer whitespace-nowrap select-none touch-manipulation"
+                  title="Delete support chat"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Delete</span>
+                </button>
+              </div>
             )}
           </div>
 
@@ -5661,6 +5713,66 @@ export const CustomerMessagesPage = () => {
           )}
         </div>
       </div>
+
+      <Modal
+        isOpen={confirmDeleteThread}
+        onClose={() => !deletingThread && setConfirmDeleteThread(false)}
+        title="Delete Support Chat"
+        subtitle={activeContact ? `${activeContact.name} (${activeContact.email || ''})` : ''}
+        maxWidth="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <button
+              type="button"
+              disabled={deletingThread}
+              onClick={() => setConfirmDeleteThread(false)}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={deletingThread}
+              onClick={async () => {
+                if (!activeId) return;
+                setDeletingThread(true);
+                try {
+                  await api.delete(`/messages/admin/thread/${encodeURIComponent(activeId)}`);
+                  setMessagesByConv((prev) => {
+                    const next = { ...prev };
+                    delete next[activeId];
+                    return next;
+                  });
+                  setContacts((prev) =>
+                    prev.map((c) =>
+                      c.id === activeId
+                        ? { ...c, lastMessage: 'Chat deleted', unread: false, unreadCount: 0 }
+                        : c
+                    )
+                  );
+                  setConfirmDeleteThread(false);
+                  addToast({ type: 'success', title: 'Deleted', message: 'Support chat messages deleted.' });
+                } catch (err) {
+                  addToast({
+                    type: 'error',
+                    title: 'Delete Failed',
+                    message: err?.message || 'Could not delete support chat.',
+                  });
+                } finally {
+                  setDeletingThread(false);
+                }
+              }}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-xs font-bold text-white cursor-pointer"
+            >
+              {deletingThread ? 'Deleting...' : 'Confirm Delete'}
+            </button>
+          </div>
+        }
+      >
+        <p className="text-xs text-slate-600">
+          Are you sure you want to delete all messages in this support chat?
+        </p>
+      </Modal>
     </div>
   );
 };
@@ -5818,43 +5930,17 @@ export const CustomerReviewPage = () => {
             </p>
           </div>
 
-          {/* Interactive Star Picker */}
-          <div className="flex items-center justify-center gap-2">
-            {[1, 2, 3, 4, 5].map((star) => (
-              <button
-                key={star}
-                type="button"
-                onClick={() => setRating(star)}
-                className="p-1 text-amber-400 hover:scale-125 transition-transform cursor-pointer"
-              >
-                <Star
-                  className={`w-8 h-8 ${star <= rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`}
-                />
-              </button>
-            ))}
-          </div>
-
-          <div className="text-xs text-slate-600 font-bold">
-            {rating === 5 ? 'Excellent â˜…â˜…â˜…â˜…â˜…' : `${rating} Stars Selected`}
-          </div>
-
-          <textarea
-            rows={3}
-            value={reviewText}
-            onChange={(e) => setReviewText(e.target.value)}
-            placeholder="Briefly describe the turnaround speed, surveyor thoroughness, or report clarity..."
-            className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-800"
-          />
-
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <button
-              onClick={handleOpenTrustpilot}
+            <a
+              href="https://uk.trustpilot.com/review/njspropertygroup.com"
+              target="_blank"
+              rel="noopener noreferrer"
               className="px-6 py-3.5 bg-[#00B67A] hover:bg-[#009E6B] text-white font-bold text-xs sm:text-sm rounded-xl transition-all shadow-md inline-flex items-center gap-2 cursor-pointer"
             >
               <Star className="w-4 h-4 fill-white" />
-              <span>Submit Review on Trustpilot</span>
+              <span>Leave a Review on Trustpilot</span>
               <ExternalLink className="w-4 h-4" />
-            </button>
+            </a>
             {isEditing && (
               <button
                 type="button"
@@ -6008,10 +6094,11 @@ export const CustomerDetailsPage = () => {
 
   useEffect(() => {
     if (user?.email) {
+      const rawPhone = String(user.phone || '').trim();
       setProfile({
         name: user.name || '',
         email: user.email,
-        phone: user.phone || '',
+        phone: rawPhone === '07700 900000' ? '' : rawPhone,
         address: user.address || '',
         city: user.city || '',
         postcode: user.postcode || '',
@@ -6019,17 +6106,28 @@ export const CustomerDetailsPage = () => {
     }
   }, [user]);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     try {
+      await api.patch('/auth/me', {
+        name: profile.name,
+        phone: profile.phone || null,
+        address: profile.address || null,
+        city: profile.city || null,
+        postcode: profile.postcode || null,
+      });
       const updatedUser = { ...user, ...profile };
       localStorage.setItem('property_group_user_session', JSON.stringify(updatedUser));
       if (setUser) {
         setUser(updatedUser);
       }
       addToast({ type: 'success', title: 'Details Updated', message: 'Your contact and billing details have been saved.' });
-    } catch {
-      addToast({ type: 'success', title: 'Details Updated', message: 'Your contact and billing details have been saved.' });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: err?.response?.data?.message || err?.message || 'Could not save profile details.',
+      });
     }
   };
 

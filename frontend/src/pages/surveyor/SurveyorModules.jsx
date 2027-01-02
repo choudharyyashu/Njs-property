@@ -81,7 +81,7 @@ export const SurveyorCalendarPage = () => {
         setMyWindows(Array.isArray(data.windows) ? data.windows : []);
         setMyTimeOffs(Array.isArray(data.timeOffs) ? data.timeOffs : []);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const isAdminView = user?.role === 'super_admin' || user?.role === 'admin' || user?.email === 'admin@demo.com';
@@ -209,8 +209,9 @@ export const SurveyorCalendarPage = () => {
           customerEmail: j.customerEmail || j.clientEmail || '',
           type: j.surveyType || 'RICS Level 2 Home Survey',
           access: j.accessInstructions || j.keyCollectionDetails || j.accessNotes || j.propertyDetails?.accessDetails || 'No access details recorded',
+          concerns: j.specialInstructions || j.clientAccessNote || j.accessInstructions || '',
           status: j.status || 'Scheduled',
-          countdown: j.countdown || '48h SLA Target',
+          countdown: j.countdown || '',
           reportDueDateYmd:
             j.reportDueDateYmd ||
             (j.reportDueDate ? new Date(j.reportDueDate).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) : null),
@@ -222,6 +223,28 @@ export const SurveyorCalendarPage = () => {
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedDateFormatted, setSelectedDateFormatted] = useState(getTodayFormatted);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
+  const [calendarView, setCalendarView] = useState('list');
+  const [monthOffset, setMonthOffset] = useState(0);
+
+  const monthData = useMemo(() => {
+    const base = new Date();
+    const firstOfMonth = new Date(base.getFullYear(), base.getMonth() + monthOffset, 1);
+    const year = firstOfMonth.getFullYear();
+    const month = firstOfMonth.getMonth();
+    const monthLabel = firstOfMonth.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const startWeekday = (firstOfMonth.getDay() + 6) % 7; // Mon=0 .. Sun=6
+    const cells = [];
+    for (let i = 0; i < startWeekday; i++) cells.push(null);
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dd = String(day).padStart(2, '0');
+      const mm = String(month + 1).padStart(2, '0');
+      const dateFormatted = `${dd}/${mm}/${year}`;
+      const dayApts = appointments.filter((a) => a.date === dateFormatted);
+      cells.push({ day, dateFormatted, appointments: dayApts });
+    }
+    return { monthLabel, cells };
+  }, [monthOffset, appointments]);
 
   // Compute 7 days of the currently viewed week
   const dynamicDays = useMemo(() => {
@@ -368,81 +391,240 @@ export const SurveyorCalendarPage = () => {
         </div>
       </div>
 
-      {/* Week Navigation Header Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-2xs">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setWeekOffset((prev) => prev - 1)}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
-            title="Previous Week"
-          >
-            <ChevronLeft className="w-4 h-4 text-slate-600" />
-            <span>Prev Week</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setWeekOffset(0);
-              setSelectedDateFormatted(getTodayFormatted());
-            }}
-            className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-2xs cursor-pointer ${weekOffset === 0
-              ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-              }`}
-          >
-            Current Week
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setWeekOffset((prev) => prev + 1)}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
-            title="Next Week"
-          >
-            <span>Next Week</span>
-            <ChevronRight className="w-4 h-4 text-slate-600" />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs">
-          <span className="font-semibold text-slate-500">
-            Selected: <strong className="text-[#0B1F4D]">{selectedDateFormatted}</strong>
-          </span>
-          {appointments.length > 0 && (
-            <span className="text-xs font-mono font-bold text-[#2563EB] bg-blue-50 px-2.5 py-1 rounded-xl">
-              {appointments.length} Total Allocated
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Week Day Pills with Real Computed Dates & Dynamic Counts */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-        {dynamicDays.map((d) => (
-          <button
-            key={d.dateFormatted}
-            onClick={() => setSelectedDateFormatted(d.dateFormatted)}
-            className={`px-4 py-2.5 rounded-2xl text-xs font-bold border transition-all shrink-0 cursor-pointer ${selectedDateFormatted === d.dateFormatted
-              ? 'bg-[#0B1F4D] text-white border-[#0B1F4D] shadow-sm'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-              }`}
-          >
-            <span>{d.label}</span>
-            <span
-              className={`ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-mono ${selectedDateFormatted === d.dateFormatted
-                ? 'bg-white/20 text-white'
-                : d.appointments > 0
-                  ? 'bg-blue-100 text-blue-800 font-bold'
-                  : 'bg-slate-100 text-slate-500'
+      {/* Calendar View Switcher (List / Week / Month) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-2xl shadow-2xs">
+          {[
+            { id: 'list', label: 'List View' },
+            { id: 'week', label: 'Week View' },
+            { id: 'month', label: 'Month View' },
+          ].map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => setCalendarView(v.id)}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${calendarView === v.id
+                  ? 'bg-[#0B1F4D] text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-50'
                 }`}
             >
-              {d.appointments}
-            </span>
-          </button>
-        ))}
+              {v.label}
+            </button>
+          ))}
+        </div>
+        {appointments.length > 0 && (
+          <span className="text-xs font-mono font-bold text-[#2563EB] bg-blue-50 px-3 py-1.5 rounded-xl">
+            {appointments.length} Total Allocated
+          </span>
+        )}
       </div>
+
+      {calendarView === 'month' && (
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setMonthOffset((m) => m - 1)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer flex items-center gap-1"
+            >
+              <ChevronLeft className="w-4 h-4" /> Prev Month
+            </button>
+            <h3 className="text-sm sm:text-base font-black text-[#0B1F4D]">{monthData.monthLabel}</h3>
+            <button
+              type="button"
+              onClick={() => setMonthOffset((m) => m + 1)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer flex items-center gap-1"
+            >
+              Next Month <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-slate-500">
+            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((wd) => (
+              <div key={wd} className="py-1">{wd}</div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1.5">
+            {monthData.cells.map((cell, idx) =>
+              !cell ? (
+                <div key={`empty-${idx}`} className="min-h-[76px] rounded-xl bg-slate-50/50" />
+              ) : (
+                <button
+                  key={cell.dateFormatted}
+                  type="button"
+                  onClick={() => setSelectedDateFormatted(cell.dateFormatted)}
+                  className={`min-h-[76px] p-1.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${selectedDateFormatted === cell.dateFormatted
+                      ? 'border-[#0B1F4D] bg-blue-50/70 ring-1 ring-[#0B1F4D]'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                    }`}
+                >
+                  <span className="text-[11px] font-bold text-slate-700">{cell.day}</span>
+                  <div className="space-y-0.5 w-full">
+                    {cell.appointments.slice(0, 2).map((a) => (
+                      <div
+                        key={a.id}
+                        className="px-1.5 py-0.5 rounded bg-[#0B1F4D] text-white text-[9px] font-semibold truncate"
+                        title={`${a.time} — ${a.property}`}
+                      >
+                        {a.property}
+                      </div>
+                    ))}
+                    {cell.appointments.length > 2 && (
+                      <div className="text-[9px] font-bold text-[#2563EB]">
+                        +{cell.appointments.length - 2} more
+                      </div>
+                    )}
+                  </div>
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      {calendarView === 'week' && (
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-xs space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setWeekOffset((prev) => prev - 1)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer flex items-center gap-1"
+            >
+              <ChevronLeft className="w-4 h-4" /> Prev Week
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setWeekOffset(0);
+                setSelectedDateFormatted(getTodayFormatted());
+              }}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#0B1F4D] cursor-pointer"
+            >
+              Current Week
+            </button>
+            <button
+              type="button"
+              onClick={() => setWeekOffset((prev) => prev + 1)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer flex items-center gap-1"
+            >
+              Next Week <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-7 gap-2">
+            {dynamicDays.map((d) => {
+              const dayApts = appointments.filter((a) => a.date === d.dateFormatted);
+              return (
+                <div
+                  key={d.dateFormatted}
+                  onClick={() => setSelectedDateFormatted(d.dateFormatted)}
+                  className={`p-2.5 rounded-2xl border min-h-[120px] space-y-2 cursor-pointer transition-all ${selectedDateFormatted === d.dateFormatted
+                      ? 'border-[#0B1F4D] bg-blue-50/50 ring-1 ring-[#0B1F4D]'
+                      : 'border-slate-200 bg-slate-50/40 hover:bg-slate-50'
+                    }`}
+                >
+                  <div className="text-[11px] font-black text-[#0B1F4D] border-b border-slate-200 pb-1">
+                    {d.label}
+                  </div>
+                  {dayApts.length === 0 ? (
+                    <div className="text-[10px] text-slate-400 italic">No bookings</div>
+                  ) : (
+                    dayApts.map((a) => (
+                      <div key={a.id} className="p-2 rounded-xl bg-white border border-slate-200 shadow-2xs space-y-1">
+                        <div className="text-[10px] font-mono font-bold text-[#2563EB]">{a.time}</div>
+                        <div className="text-[11px] font-bold text-slate-900 leading-tight">{a.property}</div>
+                        {a.concerns && (
+                          <div className="text-[10px] font-bold text-amber-900 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                            {a.concerns}
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Week Navigation Header Controls */}
+      {calendarView === 'list' && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-2xs">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setWeekOffset((prev) => prev - 1)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+              title="Previous Week"
+            >
+              <ChevronLeft className="w-4 h-4 text-slate-600" />
+              <span>Prev Week</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setWeekOffset(0);
+                setSelectedDateFormatted(getTodayFormatted());
+              }}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-2xs cursor-pointer ${weekOffset === 0
+                ? 'bg-[#0B1F4D] text-white border-[#0B1F4D]'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+            >
+              Current Week
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setWeekOffset((prev) => prev + 1)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+              title="Next Week"
+            >
+              <span>Next Week</span>
+              <ChevronRight className="w-4 h-4 text-slate-600" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-semibold text-slate-500">
+              Selected: <strong className="text-[#0B1F4D]">{selectedDateFormatted}</strong>
+            </span>
+            {appointments.length > 0 && (
+              <span className="text-xs font-mono font-bold text-[#2563EB] bg-blue-50 px-2.5 py-1 rounded-xl">
+                {appointments.length} Total Allocated
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Week Day Pills with Real Computed Dates & Dynamic Counts */}
+      {calendarView === 'list' && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+          {dynamicDays.map((d) => (
+            <button
+              key={d.dateFormatted}
+              onClick={() => setSelectedDateFormatted(d.dateFormatted)}
+              className={`px-4 py-2.5 rounded-2xl text-xs font-bold border transition-all shrink-0 cursor-pointer ${selectedDateFormatted === d.dateFormatted
+                ? 'bg-[#0B1F4D] text-white border-[#0B1F4D] shadow-sm'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+            >
+              <span>{d.label}</span>
+              <span
+                className={`ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-mono ${selectedDateFormatted === d.dateFormatted
+                  ? 'bg-white/20 text-white'
+                  : d.appointments > 0
+                    ? 'bg-blue-100 text-blue-800 font-bold'
+                    : 'bg-slate-100 text-slate-500'
+                  }`}
+              >
+                {d.appointments}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Day Schedule Timeline */}
       <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-6 space-y-4">
@@ -545,6 +727,20 @@ export const SurveyorCalendarPage = () => {
                   </p>
                 </div>
               </div>
+
+              {apt.concerns && (
+                <div className="p-4 bg-amber-50 border-2 border-amber-300 rounded-xl flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-amber-900 block">
+                      Client Concerns &amp; Property Notes
+                    </span>
+                    <p className="text-sm sm:text-base font-extrabold text-[#0B1F4D] leading-snug">
+                      {apt.concerns}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Action Buttons: Clean Report Upload & Navigation */}
               <div className="pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-end gap-2 text-xs">
@@ -846,8 +1042,18 @@ export const SurveyorJobsPage = () => {
     }
   }, [viewJobId, myJobs, jobs]);
 
-  const activeJobs = myJobs.filter((j) => j.status !== 'Completed');
-  const completedJobs = myJobs.filter((j) => j.status === 'Completed');
+  const todayYmd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const isPastJob = (j) => {
+    if (j.status === 'Completed') return true;
+    const rawDate = j.inspectionDate || j.date;
+    if (!rawDate) return false;
+    const d = new Date(rawDate);
+    if (Number.isNaN(d.getTime())) return false;
+    const jobYmd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+    return jobYmd < todayYmd;
+  };
+  const activeJobs = myJobs.filter((j) => !isPastJob(j));
+  const completedJobs = myJobs.filter((j) => isPastJob(j));
 
   const filteredJobs = filter === 'active' ? activeJobs : completedJobs;
 
@@ -855,7 +1061,7 @@ export const SurveyorJobsPage = () => {
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       <PageHeader
         title="My Allocated Survey Jobs"
-        subtitle="Manage assigned properties, track 48h report drafting deadlines, and review QA approvals."
+        subtitle="Manage assigned properties and review report deadlines."
         breadcrumb={['Surveyor', 'My Jobs']}
       />
 
@@ -889,7 +1095,7 @@ export const SurveyorJobsPage = () => {
             : 'bg-white text-slate-600 border border-slate-200'
             }`}
         >
-          Completed Jobs ({completedJobs.length})
+          Past Jobs ({completedJobs.length})
         </button>
       </div>
 
@@ -909,26 +1115,6 @@ export const SurveyorJobsPage = () => {
                 <span className={`px-3 py-1 rounded-full text-xs font-bold ${j.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-[#0B1F4D]'}`}>
                   {j.status}
                 </span>
-                {/* 48h Countdown Timer Badge */}
-                <div className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 mt-1 block sm:inline-block">
-                  <Clock className="w-3 h-3 text-amber-600" />
-                  <span>{j.countdown || '48h SLA Target'}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Lifecycle Progress Bar */}
-            <div className="space-y-1">
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-slate-500">Inspection & QA Lifecycle</span>
-                <span className="text-[#0B1F4D] font-mono">{j.progress || (j.status === 'Completed' ? 100 : 50)}%</span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${j.status === 'Completed' ? 'bg-emerald-500' : 'bg-[#0B1F4D]'
-                    }`}
-                  style={{ width: `${j.progress || (j.status === 'Completed' ? 100 : 50)}%` }}
-                />
               </div>
             </div>
 
@@ -1015,9 +1201,6 @@ export const SurveyorJobsPage = () => {
                 <span className={`px-3 py-1 rounded-full text-xs font-bold ${viewingJob.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-[#0B1F4D]'
                   }`}>
                   {viewingJob.status}
-                </span>
-                <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                  {viewingJob.countdown || '48h SLA Target'}
                 </span>
               </div>
             </div>
@@ -1136,14 +1319,29 @@ export const SurveyorJobsPage = () => {
             {/* Specific Technical Notes & Focus Areas */}
             <div className="p-4 bg-blue-50/50 rounded-2xl border border-blue-200/70 space-y-2 text-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#0B1F4D] block">
-                Technical Instructions & Defect Focus Areas
+                Technical Instructions &amp; Client Concerns
               </span>
-              <ul className="list-disc list-inside space-y-1 text-slate-700 leading-relaxed">
-                <li>Execute full RICS condition assessment according to Level 2/3 Home Survey standards.</li>
-                <li>Inspect accessible roof space, loft insulation, party walls, and external chimney flashings.</li>
-                <li>Take calibrated electronic moisture meter readings on ground-floor structural walls.</li>
-                <li>Verify boundaries, outbuildings, external drainage gullies, and tree proximity risks.</li>
-              </ul>
+              {(viewingJob.specialInstructions || viewingJob.clientAccessNote || viewingJob.accessInstructions) ? (
+                <div className="space-y-1.5">
+                  {viewingJob.specialInstructions && (
+                    <p className="text-sm font-bold text-[#0B1F4D] bg-amber-50 border border-amber-300 rounded-xl p-3 leading-relaxed">
+                      {viewingJob.specialInstructions}
+                    </p>
+                  )}
+                  {viewingJob.clientAccessNote && (
+                    <p className="text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl p-2.5 leading-relaxed">
+                      {viewingJob.clientAccessNote}
+                    </p>
+                  )}
+                  {viewingJob.accessInstructions && (
+                    <p className="text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl p-2.5 leading-relaxed">
+                      {viewingJob.accessInstructions}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-slate-600 italic">No specific client concerns recorded for this instruction.</p>
+              )}
             </div>
 
             {/* Action buttons */}
@@ -1464,9 +1662,8 @@ export const SurveyorSiteVisitsPage = () => {
             </div>
 
             <div className="p-4 bg-blue-50 rounded-2xl border border-blue-100 space-y-1">
-              <span className="text-[10px] font-bold text-blue-700 uppercase">Status & SLA</span>
+              <span className="text-[10px] font-bold text-blue-700 uppercase">Status</span>
               <div className="font-bold text-blue-900">{primaryJob.status}</div>
-              <div className="text-blue-800 text-[11px]">{primaryJob.countdown || '48h SLA Target'}</div>
             </div>
           </div>
         </div>
@@ -1486,10 +1683,19 @@ export const SurveyorUploadReportsPage = () => {
   const queryJobId = searchParams.get('jobId');
 
   const [liveDueDates, setLiveDueDates] = useState({});
+  const [directReleaseEnabled, setDirectReleaseEnabled] = useState(false);
 
   // Fetch pending reports upload API + live surveyor jobs (for up-to-date reportDueDate)
   useEffect(() => {
-    surveyorUploadReportsApi.getPendingReports().catch((err) => { console.warn('Surveyor API fetch note:', err); });
+    surveyorUploadReportsApi
+      .getPendingReports()
+      .then((res) => {
+        const payload = res?.data?.data || res?.data || res || {};
+        setDirectReleaseEnabled(Boolean(payload.surveyorDirectReleaseEnabled));
+      })
+      .catch((err) => {
+        console.warn('Surveyor API fetch note:', err);
+      });
     surveyorJobsApi.getJobs().then((res) => {
       const list = res?.data?.data?.jobs || res?.data?.jobs || res?.jobs || [];
       if (Array.isArray(list)) {
@@ -2031,14 +2237,16 @@ export const SurveyorUploadReportsPage = () => {
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     <span>Submitted to Admin QA Review ✓</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleReleaseToClient}
-                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <UploadCloud className="w-4 h-4" />
-                    <span>Upload Report to Client</span>
-                  </button>
+                  {directReleaseEnabled && (
+                    <button
+                      type="button"
+                      onClick={handleReleaseToClient}
+                      className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <UploadCloud className="w-4 h-4" />
+                      <span>Upload Report to Client</span>
+                    </button>
+                  )}
                 </>
               ) : isDraftingActive ? (
                 <>
@@ -2054,14 +2262,16 @@ export const SurveyorUploadReportsPage = () => {
                     <ShieldCheck className="w-4 h-4" />
                     <span>Submit to QA (Stage 9) &rarr;</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleReleaseToClient}
-                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <UploadCloud className="w-4 h-4" />
-                    <span>Upload Report to Client</span>
-                  </button>
+                  {directReleaseEnabled && (
+                    <button
+                      type="button"
+                      onClick={handleReleaseToClient}
+                      className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <UploadCloud className="w-4 h-4" />
+                      <span>Upload Report to Client</span>
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
@@ -2081,14 +2291,16 @@ export const SurveyorUploadReportsPage = () => {
                     <ShieldCheck className="w-4 h-4 text-slate-500" />
                     <span>Submit to QA (Stage 9)</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleReleaseToClient}
-                    className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <UploadCloud className="w-4 h-4" />
-                    <span>Upload Report to Client</span>
-                  </button>
+                  {directReleaseEnabled && (
+                    <button
+                      type="button"
+                      onClick={handleReleaseToClient}
+                      className="px-4 py-2 bg-[#0B1F4D] hover:bg-[#162E6E] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <UploadCloud className="w-4 h-4" />
+                      <span>Upload Report to Client</span>
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -2414,9 +2626,8 @@ export const SurveyorAvailabilityPage = () => {
                   <span className="text-[11px] text-slate-500">{h.dates}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                    h.status === 'Pending Approval' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
-                  }`}>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${h.status === 'Pending Approval' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                    }`}>
                     {h.status}
                   </span>
                   <button
@@ -2488,7 +2699,7 @@ export const SurveyorAvailabilityPage = () => {
                     if (nextFrom) {
                       setTimeout(() => {
                         holidayToRef.current?.focus();
-                        try { holidayToRef.current?.showPicker?.(); } catch {}
+                        try { holidayToRef.current?.showPicker?.(); } catch { }
                       }, 0);
                     }
                   }}
