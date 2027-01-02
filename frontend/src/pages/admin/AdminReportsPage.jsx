@@ -191,11 +191,15 @@ export const AdminReportsPage = () => {
       .then((res) => {
         if (!active) return;
         const payload = res?.data?.data || res?.data || res || {};
-        const docs = Array.isArray(payload.documents) ? payload.documents : [];
-        const reportDocs = docs.filter((d) =>
+        const rawDocs = Array.isArray(payload.job?.documents)
+          ? payload.job.documents
+          : Array.isArray(payload.documents)
+            ? payload.documents
+            : [];
+        const reportDocs = rawDocs.filter((d) =>
           ['REPORT_DRAFT', 'REPORT_FINAL'].includes(String(d.type || '').toUpperCase())
         );
-        setInspectDocs(reportDocs.length > 0 ? reportDocs : docs);
+        setInspectDocs(reportDocs.length > 0 ? reportDocs : rawDocs);
       })
       .catch(() => {
         if (active) setInspectDocs([]);

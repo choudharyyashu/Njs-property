@@ -23,7 +23,7 @@ export function InstantQuoteCalculator({ onComplete }) {
   const [propertyType, setPropertyType] = useState('semi-detached');
   const [approxValue, setApproxValue] = useState('350-500k');
   const [bedrooms, setBedrooms] = useState('3');
-  const [ageBand, setAgeBand] = useState('1945-2000');
+  const [ageBand, setAgeBand] = useState('1940-1969');
   const [listedBuilding, setListedBuilding] = useState(false);
 
   // Backend Estimate State (Step 2)
@@ -343,10 +343,17 @@ export function InstantQuoteCalculator({ onComplete }) {
                 onChange={(e) => setAgeBand(e.target.value)}
                 className="widget-select"
               >
-                <option value="pre-1900">Pre-1900 (Period)</option>
-                <option value="1900-1945">1900 – 1945</option>
-                <option value="1945-2000">1945 – 2000</option>
-                <option value="post-2000">Post-2000</option>
+                <option value="pre-1837">Pre-1837 — Georgian / Earlier</option>
+                <option value="1837-1901">1837–1901 — Victorian</option>
+                <option value="1902-1918">1902–1918 — Edwardian / Early 20th Century</option>
+                <option value="1919-1939">1919–1939 — Inter-War</option>
+                <option value="1940-1969">1940–1969 — Wartime / Post-War</option>
+                <option value="1970-1979">1970–1979 — 1970s Construction</option>
+                <option value="1980-1999">1980–1999 — Late 20th Century</option>
+                <option value="2000-2009">2000–2009 — Modern Construction</option>
+                <option value="2010-present">2010–Present — Contemporary Construction</option>
+                <option value="new-build">New Build — Newly Constructed Property</option>
+                <option value="unknown">Unknown — Construction Date Unknown</option>
               </select>
             </div>
 

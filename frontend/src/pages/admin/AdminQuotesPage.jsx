@@ -694,7 +694,7 @@ export const AdminQuotesPage = () => {
 
   // Rate Card Calculator State (Client Point 10)
   const [calcBeds, setCalcBeds] = useState('3 Bedrooms');
-  const [calcEra, setCalcEra] = useState('1919-1980 Post-War');
+  const [calcEra, setCalcEra] = useState('1940-1969');
   const [calcType, setCalcType] = useState('Terraced House');
 
   const handleApplyRateCard = (surveyType = formData.surveyType) => {
@@ -713,8 +713,8 @@ export const AdminQuotesPage = () => {
       else if (calcBeds === '5+ Bedrooms') base = 1390;
     }
 
-    if (calcEra.includes('Victorian')) base += 100;
-    else if (calcEra.includes('1919-1980')) base += 50;
+    if (['pre-1837', '1837-1901', '1902-1918'].includes(calcEra) || calcEra.includes('Victorian')) base += 100;
+    else if (['1919-1939', '1940-1969', '1970-1979'].includes(calcEra) || calcEra.includes('1919-1980')) base += 50;
 
     if (calcType === 'Flat/Apartment') base -= 30;
     else if (calcType === 'Semi-Detached') base += 40;
@@ -1630,9 +1630,17 @@ export const AdminQuotesPage = () => {
                   onChange={(e) => setCalcEra(e.target.value)}
                   className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
                 >
-                  <option value="Pre-1919 Victorian">Pre-1919 (Victorian / Period)</option>
-                  <option value="1919-1980 Post-War">1919 - 1980 (Inter/Post-War)</option>
-                  <option value="Modern Post-1980">Post-1980 (Modern Construction)</option>
+                  <option value="pre-1837">Pre-1837 — Georgian / Earlier</option>
+                  <option value="1837-1901">1837–1901 — Victorian</option>
+                  <option value="1902-1918">1902–1918 — Edwardian / Early 20th Century</option>
+                  <option value="1919-1939">1919–1939 — Inter-War</option>
+                  <option value="1940-1969">1940–1969 — Wartime / Post-War</option>
+                  <option value="1970-1979">1970–1979 — 1970s Construction</option>
+                  <option value="1980-1999">1980–1999 — Late 20th Century</option>
+                  <option value="2000-2009">2000–2009 — Modern Construction</option>
+                  <option value="2010-present">2010–Present — Contemporary Construction</option>
+                  <option value="new-build">New Build — Newly Constructed Property</option>
+                  <option value="unknown">Unknown — Construction Date Unknown</option>
                 </select>
               </div>
 
