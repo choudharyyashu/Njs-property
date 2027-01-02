@@ -677,7 +677,7 @@ export const getNotifications = async (req, res, next) => {
             dynamicNotifs.push({
               id: `live-job-qa-${j.id}`,
               title: `✅ Report QA Approved & Dispatched`,
-              desc: `Your survey report for ${j.propertyAddress} (${j.reference}) has passed QA audit and was delivered to client.`,
+              desc: `Your survey report for ${j.propertyAddress} (${j.reference}) has passed QA review and was delivered to client.`,
               time: timeStr,
               createdAt: timestamp,
               read: false,

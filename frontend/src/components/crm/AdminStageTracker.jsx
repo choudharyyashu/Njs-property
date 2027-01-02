@@ -74,9 +74,8 @@ function resolveProgress({ job = null, lead = null, quotes: scopedQuotes = null,
       ...jobs.flatMap((j) => (Array.isArray(j?.invoices) ? j.invoices : [])),
       ...(!job && !lead && Array.isArray(clientFile?.invoices) ? clientFile.invoices : []),
     ];
+  // Based on payment evidence only: an inspection date alone does not mean the client has paid.
   const paymentReceived =
-    booked ||
-    preparingReportDone ||
     invoices.some((inv) => String(inv?.status || '').toUpperCase() === 'PAID') ||
     quotes.some((q) => String(q?.status || '').toUpperCase() === 'PAID') ||
     stages.some((s) =>
@@ -104,7 +103,10 @@ function resolveProgress({ job = null, lead = null, quotes: scopedQuotes = null,
     activeIdx = 5; // Step 6: Booked (must stop at Step 6 until manual Step 7 action)
   }
 
-  return { doneMap, activeIdx };
+  // The one step highlighted as next: the first step not done yet (-1 when everything is done).
+  const nextIdx = STEPS.findIndex((s) => !doneMap[s.key]);
+
+  return { doneMap, activeIdx, nextIdx };
 }
 
 function buildClientInstructions(clientFile) {
@@ -219,7 +221,7 @@ export const AdminStageTracker = ({
 
   const activeInstruction = instructions.find((i) => i.key === selectedKey) || instructions[0] || null;
   const trackerPayload = job ? { job } : (activeInstruction ? activeInstruction.payload : { clientFile });
-  const { doneMap, activeIdx } = resolveProgress(trackerPayload);
+  const { doneMap, activeIdx, nextIdx } = resolveProgress(trackerPayload);
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-2xs">
@@ -261,9 +263,8 @@ export const AdminStageTracker = ({
           />
           {STEPS.map((step, idx) => {
             const isDone = Boolean(doneMap[step.key]);
-            const isCurrent = !isDone && idx === activeIdx;
+            const isCurrent = idx === nextIdx;
             const isClickable = typeof onStepClick === 'function';
-            const canConfirmPayment = isClickable && step.key === 'payment_received' && !isDone;
             const handleClick = () =>
               onStepClick?.(step.key, {
                 ...trackerPayload,
@@ -280,9 +281,7 @@ export const AdminStageTracker = ({
                       ? 'bg-emerald-600 text-white ring-4 ring-emerald-100'
                       : isCurrent
                         ? 'bg-amber-500 text-white ring-4 ring-amber-100'
-                        : canConfirmPayment
-                          ? 'bg-amber-50 border-2 border-amber-400 text-amber-800 hover:bg-amber-100'
-                          : 'bg-white border-2 border-slate-300 text-slate-500'
+                        : 'bg-white border-2 border-slate-300 text-slate-500'
                     }`}
                 >
                   {isDone ? (
@@ -324,16 +323,13 @@ export const AdminStageTracker = ({
       <div className="sm:hidden space-y-2">
         {STEPS.map((step, idx) => {
           const isDone = Boolean(doneMap[step.key]);
-          const isCurrent = !isDone && idx === activeIdx;
+          const isCurrent = idx === nextIdx;
           const isClickable = typeof onStepClick === 'function';
-          const canConfirmPayment = isClickable && step.key === 'payment_received' && !isDone;
           const rowClass = `w-full rounded-xl px-3 py-2 border flex items-center gap-3 text-left transition-colors ${isDone
               ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
               : isCurrent
                 ? 'bg-amber-50 border-amber-300 text-amber-950'
-                : canConfirmPayment
-                  ? 'bg-amber-50/60 border-amber-300 text-amber-900'
-                  : 'bg-slate-50/70 border-slate-200 text-slate-500'
+                : 'bg-slate-50/70 border-slate-200 text-slate-500'
             } ${isClickable ? 'cursor-pointer' : ''}`;
 
           const content = (

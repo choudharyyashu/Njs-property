@@ -1,6 +1,14 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { triggerLiveRefresh } from '../../hooks/useLiveRefresh';
+
+const maskSurveyorRef = (ref) => {
+  const raw = String(ref || '').trim();
+  if (!raw) return 'JOB';
+  return raw
+    .replace(/^SB-/i, 'JOB-')
+    .replace(/^JOB-(?:LSD|SB|WEB|WEBSITE|DIRECT|REFERRAL|PARTNER|PARTNER_AGENCY|GOOGLE|GOOGLE_ADS|EXPERT_WITNESS)-/i, 'JOB-');
+};
 import {
   Calendar as CalendarIcon,
   Clock,

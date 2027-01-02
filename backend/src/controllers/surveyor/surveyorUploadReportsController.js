@@ -9,6 +9,7 @@ import { getAdminOperationsEmail } from '../../services/adminNotificationService
 import { isUserInactiveByEmail } from '../../services/emailAutomationService.js';
 import { getFrontendBaseUrl } from '../../utils/frontendUrl.js';
 import { formatLondonDate } from '../../utils/londonTime.js';
+import { maskSurveyorJobReference } from '../../utils/dto.js';
 import {
   buildDocumentDownloadUrl,
   toRelativeStoragePath,
@@ -56,6 +57,7 @@ export const getPendingReportJobs = async (req, res, next) => {
 
     const formattedJobs = jobs.map((j) => ({
       ...j,
+      reference: maskSurveyorJobReference(j.reference, j.id),
       reportDueDateYmd: j.reportDueDate ? formatLondonDate(j.reportDueDate) : null,
     }));
 

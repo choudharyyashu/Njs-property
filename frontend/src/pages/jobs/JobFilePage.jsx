@@ -1902,7 +1902,7 @@ export const JobFilePage = () => {
                         <button
                           type="button"
                           onClick={() => downloadProtectedFile(`/documents/${doc.id}/download`, doc.originalName)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-[#0B1F4D] hover:bg-slate-50 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-[#0B1F4D] hover:bg-slate-50 cursor-pointer select-none touch-manipulation"
                         >
                           <Download className="w-3.5 h-3.5" /> Download
                         </button>

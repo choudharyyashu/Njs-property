@@ -7,9 +7,9 @@ export const ADMIN_HELP_SECTIONS = {
     summary: 'Your daily action queue. Click any coloured counter to open only the items waiting on you.',
     steps: [
       'Quotes to submit: Leads waiting for you to enter a price and click Send Quote.',
-      'Terms to send: Accepted quotes waiting for Terms of Engagement.',
-      'Appointments to book: Paid/signed jobs waiting for a surveyor date.',
+      'Pending Booking: Paid and signed jobs waiting for a survey date.',
       'Appointments to confirm: Provisional bookings waiting for confirmation.',
+      'Booked Surveys: Paid and signed jobs with a survey booked.',
       'Reports to submit: Inspected jobs or QA-rejected reports waiting for upload.',
     ],
   },

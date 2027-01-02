@@ -220,6 +220,15 @@ export const toCustomerJobDTO = (job) => {
   return dto;
 };
 
+export const maskSurveyorJobReference = (ref, id) => {
+  const raw = String(ref || '').trim();
+  if (!raw) return id ? `JOB-${id}` : 'JOB';
+  const cleaned = raw
+    .replace(/^SB-/i, 'JOB-')
+    .replace(/^JOB-(?:LSD|SB|WEB|WEBSITE|DIRECT|REFERRAL|PARTNER|PARTNER_AGENCY|GOOGLE|GOOGLE_ADS|EXPERT_WITNESS)-/i, 'JOB-');
+  return cleaned || (id ? `JOB-${id}` : 'JOB');
+};
+
 export const toSurveyorJobDTO = (job) => {
   if (!job) return null;
   const dto = {
