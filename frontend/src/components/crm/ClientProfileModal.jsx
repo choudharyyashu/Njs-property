@@ -246,6 +246,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
   const [profileDocFile, setProfileDocFile] = useState(null);
   const [profileDocVisible, setProfileDocVisible] = useState(false);
   const [uploadingProfileDoc, setUploadingProfileDoc] = useState(false);
+  const [pendingDeleteDoc, setPendingDeleteDoc] = useState(null);
+  const [deletingDoc, setDeletingDoc] = useState(false);
   const [confirmPaymentModal, setConfirmPaymentModal] = useState(null);
   const [isConfirmingPayment, setIsConfirmingPayment] = useState(false);
 
@@ -2855,7 +2857,7 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                         <div><span className="font-semibold text-slate-900">Quote sent:</span> {fmtDate(latestQuote?.sentAt || latestQuote?.createdAt)}</div>
                         <div><span className="font-semibold text-slate-900">Appointment date:</span> {fmtDate(primaryJob?.inspectionDate)}</div>
                         <div><span className="font-semibold text-slate-900">Report due date:</span> {fmtDate(primaryJob?.reportDueDate)}</div>
-                        <div><span className="font-semibold text-slate-900">Completed on:</span> {fmtDate(primaryJob?.completedAt || primaryJob?.qaApprovedAt)}</div>
+                        <div><span className="font-semibold text-slate-900">Completed on:</span> {fmtDate(primaryJob?.completedAt || primaryJob?.qaApprovedAt || primaryJob?.reportGeneratedAt || (String(primaryJob?.stage || '').toUpperCase() === 'COMPLETE' ? primaryJob?.updatedAt : null))}</div>
                       </div>
                       <div className="space-y-1.5">
                         <div className="font-bold text-slate-900 mb-1.5">Lead source</div>
@@ -3539,23 +3541,8 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                           </button>
                           <button
                             type="button"
-                            onClick={async () => {
-                              if (!window.confirm(`Delete "${doc.originalName}"?`)) return;
-                              try {
-                                await api.delete(`/documents/${doc.id}`);
-                                clientFileCache.clear();
-                                await fetchClientFile(true);
-                                triggerLiveRefresh();
-                                addToast({ type: 'success', title: 'Document Deleted', message: `${doc.originalName} removed.` });
-                              } catch (err) {
-                                addToast({
-                                  type: 'error',
-                                  title: 'Delete Failed',
-                                  message: err?.response?.data?.message || err?.message || 'Unable to delete document.',
-                                });
-                              }
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 cursor-pointer"
+                            onClick={() => setPendingDeleteDoc(doc)}
+                            className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 cursor-pointer select-none touch-manipulation"
                           >
                             Delete
                           </button>
@@ -4853,6 +4840,73 @@ export const ClientProfileModal = ({ isOpen, onClose, clientEmail, lead, jobId, 
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {pendingDeleteDoc && (
+        <div
+          className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !deletingDoc && setPendingDeleteDoc(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h4 className="text-base font-black text-[#0B1F4D]">Delete Document</h4>
+                <p className="text-xs text-slate-600 mt-1">
+                  Are you sure you want to permanently delete <strong>{pendingDeleteDoc.originalName}</strong>?
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={deletingDoc}
+                onClick={() => setPendingDeleteDoc(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deletingDoc}
+                onClick={() => setPendingDeleteDoc(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingDoc}
+                onClick={async () => {
+                  const target = pendingDeleteDoc;
+                  setDeletingDoc(true);
+                  try {
+                    await api.delete(`/documents/${target.id}`);
+                    clientFileCache.clear();
+                    await fetchClientFile(true);
+                    triggerLiveRefresh();
+                    setPendingDeleteDoc(null);
+                    addToast({ type: 'success', title: 'Document Deleted', message: `${target.originalName} removed.` });
+                  } catch (err) {
+                    addToast({
+                      type: 'error',
+                      title: 'Delete Failed',
+                      message: err?.response?.data?.message || err?.message || 'Unable to delete document.',
+                    });
+                  } finally {
+                    setDeletingDoc(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-xs font-bold text-white cursor-pointer"
+              >
+                {deletingDoc ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            </div>
           </div>
         </div>
       )}

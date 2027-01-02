@@ -46,7 +46,7 @@ export const DASHBOARD_COUNTER_WHERE = {
       isHistorical: false,
       cancelled: false,
       OR: [
-        { stage: { in: ['INSPECTED', 'DRAFTING'] } },
+        { stage: { in: ['INSPECTED', 'DRAFTING', 'QA_REVIEW'] } },
         { reportVersions: { some: { status: 'QA_REJECTED' } }, stage: { not: 'COMPLETE' } },
       ],
     },
