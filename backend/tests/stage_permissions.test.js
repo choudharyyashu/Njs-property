@@ -149,7 +149,8 @@ describe('Job stage permissions', () => {
     expect(emails.automated).toHaveBeenCalledTimes(1);
     expect(prismaMock.notification.create).toHaveBeenCalledTimes(1);
 
-    job = { ...baseJob, stage: 'QA_REVIEW', reportPdfUrl: '/x.pdf' };
+    job = { ...baseJob, stage: 'QA_REVIEW', reportPdfUrl: '/x.pdf', qaApprovedAt: new Date() };
+    prismaMock.document.findFirst.mockResolvedValueOnce({ id: 5 });
     const done = await call(updateJobStage, admin, { newStage: 'COMPLETE' });
     expect(done.error).toBeUndefined();
     expect(done.res.body.data.job.stage).toBe('COMPLETE');

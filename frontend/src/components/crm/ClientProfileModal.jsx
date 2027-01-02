@@ -18,7 +18,7 @@ import {
   Building,
   Check,
   Copy,
-  Receipt,
+  ReceiptPoundSterling as Receipt,
   ShieldCheck,
   Tag,
   FileText,

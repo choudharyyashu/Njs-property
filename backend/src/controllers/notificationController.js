@@ -353,6 +353,7 @@ export const getNotifications = async (req, res, next) => {
       } else if (isCustomer && userEmail) {
         const clientQuotes = await prisma.quote.findMany({
           where: {
+            status: { not: 'DRAFT' },
             OR: [
               { job: { clientEmail: userEmail } },
               { lead: { clientEmail: userEmail } },

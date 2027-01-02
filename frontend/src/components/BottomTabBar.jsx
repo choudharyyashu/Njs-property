@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   CalendarCheck,
-  Receipt,
+  ReceiptPoundSterling as Receipt,
   FileSpreadsheet,
   Menu,
   Target,

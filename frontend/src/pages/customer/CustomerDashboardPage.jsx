@@ -17,7 +17,7 @@ import {
   Phone,
   ArrowRight,
   Sparkles,
-  Receipt,
+  ReceiptPoundSterling as Receipt,
   FileSpreadsheet,
   Mail,
   Eye,
@@ -42,7 +42,7 @@ import {
   getStageStep,
   getStageLabel,
 } from '../../utils/jobStages';
-import { customerDashboardApi, customerTrackSurveyApi } from '../../api/customerApi';
+import { customerDashboardApi, customerReportsApi, customerTrackSurveyApi } from '../../api/customerApi';
 import { publicApi } from '../../api/publicApi';
 import { emitNotification } from '../../utils/notificationService';
 import { useEffect } from 'react';
@@ -97,6 +97,21 @@ const isJobDelivered = (j) => {
   );
 };
 
+const extractReports = (res) => {
+  const list = res?.data?.reports || res?.reports || [];
+  return Array.isArray(list) ? list : [];
+};
+
+// Find the released report for one specific survey. Never falls back to another survey's file.
+const findReleasedReport = (reports, refs = [], deliveredJobId = null) => {
+  const wanted = refs.filter(Boolean).map(String);
+  return (
+    (reports || []).find((r) => wanted.includes(String(r.reference))) ||
+    (deliveredJobId ? (reports || []).find((r) => Number(r.id) === Number(deliveredJobId)) : null) ||
+    null
+  );
+};
+
 export const CustomerDashboardPage = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -110,10 +125,14 @@ export const CustomerDashboardPage = () => {
   const [apiActiveJob, setApiActiveJob] = useState(null);
   const [apiTracking, setApiTracking] = useState(null);
   const [dashboardError, setDashboardError] = useState(null);
+  const [apiReports, setApiReports] = useState(null); // null = not loaded yet
 
   // Sync Customer Dashboard & Tracking from live backend API
   const loadDashboard = useCallback(() => {
     setDashboardError(null);
+    customerReportsApi.getReports()
+      .then((res) => setApiReports(extractReports(res)))
+      .catch((err) => console.warn('Customer reports sync note:', err));
     Promise.all([
       customerDashboardApi.getDashboard().catch((err) => {
         setDashboardError(err?.message || 'Could not load quotations');
@@ -445,8 +464,30 @@ export const CustomerDashboardPage = () => {
     setBookForm({ property: '', location: '', surveyType: 'RICS Level 2 Home Survey', preferredDate: '' });
   };
 
-  const handleDownloadReport = async (reportName, property = resolvedCustomerJob?.property || 'Subject Property') => {
-    const pdfUrl = resolvedCustomerJob?.reportPdfUrl;
+  // The dashboard API only returns unfinished jobs, so released files come from the reports API.
+  // The tracked job is used only when it is the one that has been delivered.
+  const deliveredRefs = [customerJob?.id, customerJob?.jobNo, customerJob?.reference];
+  const deliveredJobId = (apiTracking?.currentStep || 0) >= 10 ? apiTracking?.jobId : null;
+  const deliveredReport = findReleasedReport(apiReports, deliveredRefs, deliveredJobId);
+  const deliveredProperty = deliveredReport?.propertyAddress || resolvedCustomerJob?.property || 'Subject Property';
+
+  const handleDownloadReport = async (reportName, property = deliveredProperty, refs = deliveredRefs, jobId = deliveredJobId) => {
+    let report = findReleasedReport(apiReports, refs, jobId);
+    if (!report) {
+      try {
+        const fresh = extractReports(await customerReportsApi.getReports());
+        setApiReports(fresh);
+        report = findReleasedReport(fresh, refs, jobId);
+      } catch (err) {
+        addToast({
+          type: 'error',
+          title: 'Download Failed',
+          message: err.message || 'Could not reach the server. Please try again.',
+        });
+        return;
+      }
+    }
+    const pdfUrl = report?.reportPdfUrl;
     if (pdfUrl && pdfUrl.includes('/documents/')) {
       try {
         await downloadProtectedFile(pdfUrl, reportName || 'RICS_Survey_Report.pdf');
@@ -467,7 +508,7 @@ export const CustomerDashboardPage = () => {
     addToast({
       type: 'error',
       title: 'Report File Unavailable',
-      message: 'No protected report PDF is available on the server for this survey yet.',
+      message: 'Your report file has not been released to the portal yet. Please contact NJS and we will send it to you.',
     });
   };
 
@@ -634,7 +675,19 @@ export const CustomerDashboardPage = () => {
   }));
 
   // Dynamically isolated recent reports for current customer
-  const recentReports = completedReports.map((j) => ({
+  const recentReports = apiReports ? apiReports.map((r) => ({
+    id: `RPT-${r.id}`,
+    refs: [r.reference],
+    jobId: r.id,
+    title: `RICS_${(r.serviceType || 'Survey').replace(/[^a-zA-Z0-9]/g, '_')}_${(r.propertyAddress || 'Property').replace(/[^a-zA-Z0-9]/g, '_')}.pdf`,
+    property: `${r.propertyAddress || 'Property'}${r.postcode ? `, ${r.postcode}` : ''}`,
+    date: r.inspectionDate ? new Date(r.inspectionDate).toLocaleDateString('en-GB') : 'Completed',
+    size: 'PDF',
+    surveyor: r.surveyor?.name || 'Assigned Chartered Surveyor',
+    status: 'Certified Copy',
+  })) : completedReports.map((j) => ({
+    refs: [j?.id, j?.jobNo, j?.reference],
+    jobId: null,
     id: `RPT-${(j?.id || '880').toString().replace('JOB-2026-', '')}`,
     title: `RICS_${(j?.surveyType || 'Survey').toString().replace(/[^a-zA-Z0-9]/g, '_')}_${(j?.property || 'Property').toString().replace(/[^a-zA-Z0-9]/g, '_')}.pdf`,
     property: `${j?.property || 'Property'}${j?.location ? `, ${j.location}` : ''}`,
@@ -864,7 +917,7 @@ export const CustomerDashboardPage = () => {
                 <span className="text-xs font-semibold text-emerald-200">Official RICS Final Report</span>
               </div>
               <h3 className="text-sm sm:text-base font-bold text-white mt-1">
-                Your RICS Survey Report for {resolvedCustomerJob?.property || 'Subject Property'} is Ready
+                Your RICS Survey Report for {deliveredProperty} is Ready
               </h3>
               <p className="text-xs text-blue-100/80 mt-0.5 max-w-xl">
                 On-site inspection and Quality Assurance audit have concluded. Your official signed survey document with photographic defect evidence is archived and ready for download.
@@ -874,9 +927,7 @@ export const CustomerDashboardPage = () => {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
             <button
               onClick={() => handleDownloadReport(
-                `RICS_Survey_${(resolvedCustomerJob?.property || 'Report').replace(/[^a-zA-Z0-9]/g, '_')}.pdf`,
-                resolvedCustomerJob?.property,
-                resolvedCustomerJob?.surveyor
+                `RICS_Survey_${deliveredProperty.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`
               )}
               className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
             >
@@ -1258,7 +1309,7 @@ export const CustomerDashboardPage = () => {
                     </div>
 
                     <button
-                      onClick={() => handleDownloadReport(report.title, report.property, report.surveyor)}
+                      onClick={() => handleDownloadReport(report.title, report.property, report.refs, report.jobId)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B1F4D] hover:bg-[#162E6E] text-white text-xs font-bold transition-all shadow-xs cursor-pointer shrink-0"
                     >
                       <Download className="w-3 h-3" />
@@ -1276,8 +1327,7 @@ export const CustomerDashboardPage = () => {
                 <p className="text-[11.5px] text-slate-600 leading-relaxed">
                   Your official RICS survey report with photographic defect evidence will become available for instant PDF download once on-site inspection and Quality Assurance (QA) are finalized.
                 </p>
-                <div className="pt-2 border-t border-slate-200/50 flex items-center justify-between text-[10.5px] text-slate-500">
-                  <span>Standard SLA: 48–72 hours post-visit</span>
+                <div className="pt-2 border-t border-slate-200/50 text-[10.5px]">
                   <span className="font-semibold text-emerald-700 flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                     RICS Accredited

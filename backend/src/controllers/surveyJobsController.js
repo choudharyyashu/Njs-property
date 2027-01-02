@@ -430,22 +430,16 @@ export const updateJobStage = async (req, res, next) => {
     }
 
     if (targetStage === 'COMPLETE') {
-      const hasReportUrl = Boolean(job.reportPdfUrl && String(job.reportPdfUrl).trim());
-      const [reportDoc, releasedVersion] = hasReportUrl
-        ? [null, null]
-        : await Promise.all([
-            prisma.document.findFirst({
-              where: { jobId: job.id, type: { in: ['REPORT_FINAL', 'REPORT_DRAFT'] } },
-              select: { id: true },
-            }),
-            prisma.reportVersion.findFirst({
-              where: { jobId: job.id, status: { in: ['APPROVED', 'RELEASED'] } },
-              select: { id: true },
-            }),
-          ]);
-      if (!hasReportUrl && !reportDoc && !releasedVersion) {
+      // "Report Delivered" must mean the client can download it: approved, final and visible to them
+      const releasedDoc = job.qaApprovedAt
+        ? await prisma.document.findFirst({
+            where: { jobId: job.id, type: 'REPORT_FINAL', visibleToCustomer: true },
+            select: { id: true },
+          })
+        : null;
+      if (!releasedDoc) {
         throw ApiError.badRequest(
-          'Cannot move job to Stage 6 (Complete) before a report PDF has been uploaded and issued to the client.'
+          'Cannot move job to Stage 6 (Complete) before the report PDF has been approved and released to the client. Please use "Approve & Release" or "Upload & Send Report".'
         );
       }
     }

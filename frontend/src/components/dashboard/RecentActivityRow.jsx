@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   FileCheck2,
-  Receipt,
+  ReceiptPoundSterling as Receipt,
   CreditCard,
   Send,
   UserCheck,
