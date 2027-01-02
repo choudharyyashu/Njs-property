@@ -4,6 +4,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { ApiResponse } from '../../utils/ApiResponse.js';
 import { isValidTransition, ALLOWED_TRANSITIONS } from '../../utils/jobStages.js';
 import { formatLondonDate } from '../../utils/londonTime.js';
+import { saveDocumentBlob } from '../../services/documentBlobService.js';
 import { maskSurveyorJobReference } from '../../utils/dto.js';
 import {
   buildDocumentDownloadUrl,
@@ -147,6 +148,7 @@ export const submitDraftReport = async (req, res, next) => {
           version: existingCount + 1,
         },
       });
+      if (req.file?.path) await saveDocumentBlob(createdDoc.id, req.file.path);
       targetDocumentId = createdDoc.id;
       reportPdfUrl = buildDocumentDownloadUrl(createdDoc.id);
     } else if (req.body?.documentId) {

@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import PDFDocument from 'pdfkit';
 import { prisma } from '../config/db.js';
+import { saveDocumentBlob } from './documentBlobService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { realPhoneOrEmpty } from '../utils/phoneNormalizer.js';
 import { getCompanyConfig } from '../config/companyConfig.js';
@@ -1068,6 +1069,7 @@ export const generateAndStoreSignedTermsPdf = async ({
       version: existingCount + 1,
     },
   });
+  await saveDocumentBlob(createdDoc.id, absPath);
 
   return {
     document: createdDoc,
