@@ -42,7 +42,6 @@ export const CUSTOMER_JOB_SELECT = {
 
 export const SURVEYOR_JOB_SELECT = {
   id: true,
-  reference: true,
   stage: true,
   surveyorId: true,
   serviceType: true,
@@ -234,7 +233,6 @@ export const toSurveyorJobDTO = (job) => {
   if (!job) return null;
   const dto = {
     id: job.id,
-    reference: maskSurveyorJobReference(job.reference, job.id),
     stage: job.stage,
     surveyorId: job.surveyorId ?? null,
     surveyor: job.surveyor ? { id: job.surveyor.id ?? null, name: job.surveyor.name } : null,

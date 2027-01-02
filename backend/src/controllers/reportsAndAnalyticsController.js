@@ -808,8 +808,7 @@ export const getDueReports = async (req, res, next) => {
     const jobs = await prisma.job.findMany({
       where: {
         cancelled: false,
-        isHistorical: false,
-        stage: { in: ['INSPECTED', 'DRAFTING', 'QA_REVIEW'] },
+        stage: { not: 'COMPLETE' },
         reportDueDate: { not: null },
       },
       include: {

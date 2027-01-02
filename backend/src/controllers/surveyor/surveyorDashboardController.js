@@ -54,7 +54,6 @@ export const getSurveyorDashboard = async (req, res, next) => {
       },
       select: {
         id: true,
-        reference: true,
         serviceType: true,
         propertyAddress: true,
         postcode: true,
